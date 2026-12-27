@@ -1,0 +1,125 @@
+{
+  "state_seed": 20270143,
+  "noise_seed": 20270144,
+  "n_per_stratum": 500,
+  "angle_noise_deg": 2.0,
+  "k_max": 8,
+  "mujoco_version": "4.2.0",
+  "pre_impact": {
+    "legacy": {
+      "mean_world_spin_error_rad_s": 10.933331195429709,
+      "max_world_spin_error_rad_s": 46.691187101918175
+    },
+    "s2": {
+      "mean_world_spin_error_rad_s": 1.7069034816412868e-15,
+      "max_world_spin_error_rad_s": 1.5587468005037626e-14
+    }
+  },
+  "files": {
+    "paired_legacy.npz": "0088bcd848bbe0b9a6b8b06d1f4d5daaf07baa16f6b96216bd066a4ccbc72373",
+    "paired_s2.npz": "802141faa9a615ff7c264cfe316d0eeab746630aaacd79336bd4fd7cfce731b4",
+    "paired_s3.npz": "8775c8f5829412c176e16e2374fea06aef8680b57e1e18dcecad169ef71cfb24"
+  },
+  "by_release": {
+    "low": {
+      "n": 500,
+      "mean_detected_impacts": {
+        "legacy": 3.83,
+        "s2": 3.854,
+        "s3": 1.934
+      },
+      "face_pairs": {
+        "legacy_vs_s2": {
+          "flips": 93,
+          "flip_rate": 0.186,
+          "agreement": 0.814
+        },
+        "legacy_vs_s3": {
+          "flips": 128,
+          "flip_rate": 0.256,
+          "agreement": 0.744
+        },
+        "s2_vs_s3": {
+          "flips": 124,
+          "flip_rate": 0.248,
+          "agreement": 0.752
+        }
+      }
+    },
+    "mid": {
+      "n": 500,
+      "mean_detected_impacts": {
+        "legacy": 6.676,
+        "s2": 6.708,
+        "s3": 4.988
+      },
+      "face_pairs": {
+        "legacy_vs_s2": {
+          "flips": 413,
+          "flip_rate": 0.826,
+          "agreement": 0.174
+        },
+        "legacy_vs_s3": {
+          "flips": 421,
+          "flip_rate": 0.842,
+          "agreement": 0.158
+        },
+        "s2_vs_s3": {
+          "flips": 415,
+          "flip_rate": 0.83,
+          "agreement": 0.17
+        }
+      }
+    },
+    "high": {
+      "n": 500,
+      "mean_detected_impacts": {
+        "legacy": 8.104,
+        "s2": 8.194,
+        "s3": 5.954
+      },
+      "face_pairs": {
+        "legacy_vs_s2": {
+          "flips": 410,
+          "flip_rate": 0.82,
+          "agreement": 0.18
+        },
+        "legacy_vs_s3": {
+          "flips": 424,
+          "flip_rate": 0.848,
+          "agreement": 0.152
+        },
+        "s2_vs_s3": {
+          "flips": 425,
+          "flip_rate": 0.85,
+          "agreement": 0.15
+        }
+      }
+    },
+    "overall": {
+      "n": 1500,
+      "mean_detected_impacts": {
+        "legacy": 6.203333333333333,
+        "s2": 6.252,
+        "s3": 4.292
+      },
+      "face_pairs": {
+        "legacy_vs_s2": {
+          "flips": 916,
+          "flip_rate": 0.6106666666666667,
+          "agreement": 0.3893333333333333
+        },
+        "legacy_vs_s3": {
+          "flips": 973,
+          "flip_rate": 0.6486666666666666,
+          "agreement": 0.35133333333333333
+        },
+        "s2_vs_s3": {
+          "flips": 964,
+          "flip_rate": 0.6426666666666667,
+          "agreement": 0.35733333333333334
+        }
+      }
+    }
+  }
+}

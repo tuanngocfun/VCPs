@@ -1,0 +1,70 @@
+{
+  "train": {
+    "views": 2466,
+    "recordings": 822,
+    "views_per_recording": {
+      "3": 822
+    },
+    "sha256": "9786fe84683f2cc6c153eabd8690a7e14821ee7ca7d6ae6db3fc9cf866742aa7"
+  },
+  "val": {
+    "views": 992,
+    "recordings": 332,
+    "views_per_recording": {
+      "2": 4,
+      "3": 328
+    },
+    "sha256": "b13b3aab95e9728e68d8ec2c330bde2772b53bf78e73fd4afb9b43b1ed54e231"
+  },
+  "shared_exact": {
+    "camera_id": 0,
+    "imu_id": 0,
+    "target_id": 0
+  },
+  "study": "Post-hoc OnHW modality comparison on reused single-writer validation data",
+  "kernel_loop": "loop-013_kernel",
+  "kernel_grid_sha256": "27bb3df1ed22ea995bd4a26da63de24cfb96e913f6065ec9b764393a323dbbff",
+  "selected": {
+    "kernel_fusion": {
+      "gamma": 0.5,
+      "camera_weight": 0.5,
+      "alpha": 0.1,
+      "objective": 0.014822202614052912,
+      "clean_mse": 0.014564241999264895,
+      "burst_mse": 0.01508016322884093
+    },
+    "kernel_pen": {
+      "gamma": 0.5,
+      "camera_weight": 0.0,
+      "alpha": 0.1,
+      "objective": 0.01633241,
+      "clean_mse": 0.01633241,
+      "burst_mse": 0.01633241
+    },
+    "kernel_video": {
+      "gamma": 2.0,
+      "camera_weight": 1.0,
+      "alpha": 0.1,
+      "objective": 0.02618645,
+      "clean_mse": 0.02336969,
+      "burst_mse": 0.02900322
+    }
+  },
+  "replayed_grid_for_ties": false,
+  "threads": 3,
+  "criterion": "Internal grouped train split, equal clean and burst coordinate MSE",
+  "selection": "Joint model searches all 45 settings. Each single modality searches 9 gamma/alpha settings at its own fixed camera weight. Refit all three on complete training data.",
+  "split_seed": 513401,
+  "tune_gap_seed": 513402,
+  "gap_seed": 481961,
+  "gap_length": 25,
+  "fusion_max_abs_case_mse_difference": {
+    "clean": 0.0,
+    "burst": 0.0
+  },
+  "pen_camera_gap_invariance_verified": true,
+  "bootstrap_repetitions": 4000,
+  "bootstrap_seed": 481962,
+  "intervals": "Paired 95% recording percentiles conditional on fitted models and camera gap. No training, writer or multiplicity adjustment.",
+  "units": "Normalized target coordinates. Negative RMSE differences favor the first model."
+}

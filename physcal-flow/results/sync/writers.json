@@ -1,0 +1,14 @@
+{
+  "sha256": "25e25e6ae2066ff136c80856361f9646a87ba248455b9b5c66be0d706a9482f1",
+  "seed": 7259120,
+  "folds": 5,
+  "gaps": [
+    2,
+    8,
+    24
+  ],
+  "grouping": "Deduplicated, file-linked groups, disjoint folds within each task",
+  "xy": "Central samples, eight known neighbors on each side. Equal group MSE before square root.",
+  "pressure": "Task 2 only. Pressure > 0 proxy. Pooled frame scores and inclusive two-sample events.",
+  "bootstrap": "4000 paired group draws of out-of-fold scores. Conditional on fits and folds."
+}

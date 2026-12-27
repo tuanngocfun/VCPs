@@ -1,0 +1,277 @@
+{
+  "campaign": "2026-12-26_physcal-robustness",
+  "jobs": [
+    {
+      "loop": "loop-001_datasets",
+      "slurm_log": "phys-data-4477.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 42.031332,
+      "log_sha256": "5da85f6f075c91d20285f83719cad743e701ff9f926ddef5279e8f530f2a3bcd"
+    },
+    {
+      "loop": "loop-002_fit",
+      "slurm_log": "phys-fit-4480.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 138.043118,
+      "log_sha256": "c5bc723e7c66a58a01d15e63dfc2a6097d400b45d7cacb3fba59178fded11722"
+    },
+    {
+      "loop": "loop-003_stress",
+      "slurm_log": "phys-stress-4478.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 42.024068,
+      "log_sha256": "d13c956af7471ccdec285a10f15bbcb761ceafea440552f57474a8db274b582f"
+    },
+    {
+      "loop": "loop-004_replay",
+      "slurm_log": "phys-replay-4479.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 10.027103,
+      "log_sha256": "d935cd3baa94c866f4b44e50493583b2818b6480539ad1327fe9857f35ff3734"
+    },
+    {
+      "loop": "loop-005_real",
+      "slurm_log": "phys-real-4483.out",
+      "status": "failed",
+      "exit_code": 1,
+      "duration_s": 10.024908,
+      "log_sha256": "c53d048daa3ad077ecc039ec7c0c4cfdd6b54dd565a3204108888ad5b5dc83cd",
+      "note": "GPU counter initialization failed before training. See real-retry."
+    },
+    {
+      "loop": "loop-006_evaluate",
+      "slurm_log": "phys-evaluate-4482.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 42.029277,
+      "log_sha256": "b240bc3eba44ad02f63ee66f4bd8be14177d11bd5f1382fa8a1025f1afb14f1e"
+    },
+    {
+      "loop": "loop-007_tests",
+      "slurm_log": "phys-tests-4492.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 10.025143,
+      "log_sha256": "aac8692d2f435d99f3d178e11f8eb1ba75ad03d0904d7aaa87c1f37f7081c56e",
+      "tests": "71 passed in 5.59s"
+    },
+    {
+      "loop": "loop-008_real-retry",
+      "slurm_log": "phys-real-4484.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 138.039454,
+      "log_sha256": "ee28e0ee03021087c3528a899fe7a49d14c5357ac4a9479b9218c34b70a34415"
+    },
+    {
+      "loop": "loop-009_sound",
+      "slurm_log": "phys-sound-4486.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 74.025404,
+      "log_sha256": "794eb6af38f4c32ff4cc730dab8b76d216e8ccf0968bcec7472b40a8b0d45d8b"
+    },
+    {
+      "loop": "loop-010_audio",
+      "slurm_log": "phys-audio-4487.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 106.037314,
+      "log_sha256": "142aeee5d88659eacd412148204de061695643167762e8cdf3af2190090e50d9"
+    },
+    {
+      "loop": "loop-011_dice",
+      "slurm_log": "phys-dice-4485.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 10.023228,
+      "log_sha256": "872f3e1374542cbdc71a208fdad2e91d8796d25db22c5a177ffe9cee030191f0"
+    },
+    {
+      "loop": "loop-012_figures",
+      "slurm_log": "phys-figs-4488.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 10.02558,
+      "log_sha256": "065f667712d3b48d34465528d5e11d6cd24111793be6566971040c6cadef3916"
+    },
+    {
+      "loop": "loop-013_kernel",
+      "slurm_log": "phys-kernel-4489.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 42.028182,
+      "log_sha256": "1904334c2c949d4a80bcd3b5bcc0b54d6ce52478c7ff0e5968c90848000b8c56"
+    },
+    {
+      "loop": "loop-014_confirmation",
+      "slurm_log": "phys-confirm-4490.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 42.02877,
+      "log_sha256": "f1f0d859bd6197c46b11f41759765e6ab9f9d40ee181a77a1cc3432d6716e047"
+    },
+    {
+      "loop": "loop-015_finalplots",
+      "slurm_log": "phys-plots-4491.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 10.027944,
+      "log_sha256": "038202a0fd4b84fbc7d06a35e473d62e5e49373cefbf9fbee5cda00628ef47fc"
+    },
+    {
+      "loop": "loop-016_modalities",
+      "slurm_log": "phys-modalities-4493.out",
+      "status": "passed",
+      "exit_code": 0,
+      "duration_s": 42.030815,
+      "log_sha256": "eeadb98f662032486d0953f8a6ff2cdbaa971d8412f73a00175d613fddf5d656"
+    }
+  ],
+  "artifacts": {
+    "sources.json": {
+      "loop": "loop-001_datasets",
+      "sha256": "a8a7678076850713e9481a7766586cb8b2212f72fc8d58f54bdc4c20d3b78b96"
+    },
+    "fits.json": {
+      "loop": "loop-002_fit",
+      "sha256": "d97c5d22db6db460dba4e25aca8656772bac7957325872160273ec8fad733da8"
+    },
+    "stress.json": {
+      "loop": "loop-003_stress",
+      "sha256": "ea2d6eeb7eb7e9d2907bb5c2de1fb5188e338bf1ceda9706e0371c597abc3da2"
+    },
+    "uji.json": {
+      "loop": "loop-004_replay",
+      "sha256": "52433a5158d77e31314f87211667af57dfb8099f42d4b9053e8098444cc36019"
+    },
+    "real_contrasts.csv": {
+      "loop": "loop-008_real-retry",
+      "sha256": "8b78d756fcd4cca0f093ab78efd0e638a71d1c4062dffb90aec4a3db17a4eae4"
+    },
+    "real_scores.csv": {
+      "loop": "loop-008_real-retry",
+      "sha256": "35fac426f1409cb9778b29221160e602839154725cfba8d1a60dd470039095da"
+    },
+    "real_seeds.csv": {
+      "loop": "loop-008_real-retry",
+      "sha256": "e564c6a0819219c5e0d5ced1b1ed61bff6ce2ce538ffaded22f2c1a949c71cc1"
+    },
+    "real_manifest.json": {
+      "loop": "loop-008_real-retry",
+      "sha256": "f8e4554433b07745d3bd78387540bbb93082d36ae38d1bd1de6951d4801433af"
+    },
+    "contrasts.csv": {
+      "loop": "loop-006_evaluate",
+      "sha256": "6f633b6d4d2a9be4223d56ca21656f72e1424d2f3badde69ee7d588308f5451a"
+    },
+    "scores.csv": {
+      "loop": "loop-006_evaluate",
+      "sha256": "68f32cfc33b103a49b04f7a7ad1c242f31dda776cfa9350528334bc2fba859b5"
+    },
+    "seeds.csv": {
+      "loop": "loop-006_evaluate",
+      "sha256": "5ea9296374f493cfaec33720229bf52a1ca61fb57745e80794640bdf0a86cd0d"
+    },
+    "uji_writers.csv": {
+      "loop": "loop-006_evaluate",
+      "sha256": "5c33934cf16cd1822c055f2084891df4a7434436e4b83d32c9c4c88d9ee442a3"
+    },
+    "evaluation.json": {
+      "loop": "loop-006_evaluate",
+      "sha256": "1bff174c0e56971853487be738395fc8d5594fc54f9a37057dc2e04db8f57839"
+    },
+    "sound.json": {
+      "loop": "loop-009_sound",
+      "sha256": "5bbcfef10e826c35ab8efe2655ee6f491f8e025788a664bc3daad225829a3bad"
+    },
+    "audio_fits.json": {
+      "loop": "loop-010_audio",
+      "sha256": "e1616faa876b65aebc32525bf43150aa0b5e82f3d4d49686fbfdfc0455ed2a38"
+    },
+    "audio_manifest.json": {
+      "loop": "loop-010_audio",
+      "sha256": "11f03efe69dc3163e2d5fc223f2fbc74408b0c3e00bac091365eae8fd641a6b5"
+    },
+    "audio_contrasts.csv": {
+      "loop": "loop-010_audio",
+      "sha256": "dc3b814785a5b2a9a4d690d47abd06621466f052ac4d031e96238c98b2dceee0"
+    },
+    "audio_scores.csv": {
+      "loop": "loop-010_audio",
+      "sha256": "c3c4289878af370aee8cd11dc0d5d31450a7e506d7ba75997b4abaecfbd26f94"
+    },
+    "audio_seeds.csv": {
+      "loop": "loop-010_audio",
+      "sha256": "b3bc3f594ac43349540b14c6497456a25e30ad7c9c40cd4e6adc6e3a0f46d561"
+    },
+    "dice_contrasts.csv": {
+      "loop": "loop-011_dice",
+      "sha256": "f438324567da241e6cb33aeff6fa70494f5d3a1d5d36e11a805d21a3520a149e"
+    },
+    "dice_scores.csv": {
+      "loop": "loop-011_dice",
+      "sha256": "1e747cc6389df492dbb79f2cadc59de48490ecb82f748be1cb9d3a25f7cc8a58"
+    },
+    "dice_manifest.json": {
+      "loop": "loop-011_dice",
+      "sha256": "f9ae288ae40c763de309362bdb0517756391fe452b80e9777c4d899d73fcb352"
+    },
+    "tracking.png": {
+      "loop": "loop-015_finalplots",
+      "sha256": "b50ac4d4a73cd5720d0eeff37c9df914656d932e05b510026a66b13c56430933"
+    },
+    "real.png": {
+      "loop": "loop-015_finalplots",
+      "sha256": "bd4eaa24bfc39c3594245e2fec5b199df0274abf5e0c72d756910fdcc8b459fc"
+    },
+    "kernel_contrasts.csv": {
+      "loop": "loop-013_kernel",
+      "sha256": "07aafaa82f221bf76089769c5f66547d0603b0677cbffe0e92701d6df3ccab6e"
+    },
+    "kernel_grid.csv": {
+      "loop": "loop-013_kernel",
+      "sha256": "27bb3df1ed22ea995bd4a26da63de24cfb96e913f6065ec9b764393a323dbbff"
+    },
+    "kernel_scores.csv": {
+      "loop": "loop-013_kernel",
+      "sha256": "ff8cfbed947ade494aded5e3730fdfea265b6ee22de4b5f007b73486e3af65da"
+    },
+    "kernel_manifest.json": {
+      "loop": "loop-013_kernel",
+      "sha256": "37a14b7e647a9160401b9bb365c397148f7bf98637b8691e2b34b22dff6c6131"
+    },
+    "confirmation_contrasts.csv": {
+      "loop": "loop-014_confirmation",
+      "sha256": "ace71d3d3e07667c30107bc8cc8d00d5e3d54191abd6fb18c03c10852204e9d0"
+    },
+    "confirmation_scores.csv": {
+      "loop": "loop-014_confirmation",
+      "sha256": "6d8d47f41cb630cf33cc1e9f5a2cecf2de238e2f2dbe73539966f1ecaf6fd17d"
+    },
+    "confirmation_seeds.csv": {
+      "loop": "loop-014_confirmation",
+      "sha256": "0aa3fe940e72c78f9a205a8a26f00b64cad80a896e32fe14a4034c2ccfbfb627"
+    },
+    "confirmation.json": {
+      "loop": "loop-014_confirmation",
+      "sha256": "9c6d59d1826e508ad4955cf63b71e0801639e1e0ea080d2aacff6d3415f23ffb"
+    },
+    "modalities_contrasts.csv": {
+      "loop": "loop-016_modalities",
+      "sha256": "32dc9bede33690a5a83d5e9bdd4b87c8fd0cb9412d812a0e91ce6e48616cf6a2"
+    },
+    "modalities_scores.csv": {
+      "loop": "loop-016_modalities",
+      "sha256": "e0e2127b00fa49bbcf8374ebf71e56c40e90c70440999166cf28d6a7e1c75575"
+    },
+    "modalities.json": {
+      "loop": "loop-016_modalities",
+      "sha256": "d23b3e676058fe6b430e77f2810e29bc5bd802f67c69f63a45163c12dafe8324"
+    }
+  }
+}

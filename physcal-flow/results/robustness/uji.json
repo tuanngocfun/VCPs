@@ -1,0 +1,45 @@
+{
+  "source": "Llorens, D., Prat, F., Marzal, A., & Vilar, J. (2007). UJI Pen Characters. UCI Machine Learning Repository.",
+  "doi": "https://doi.org/10.24432/C5731G",
+  "url": "https://archive.ics.uci.edu/dataset/160/uji%2Bpen%2Bcharacters",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source_sha256": "06e484103d21ead80ec7675059d3ffe66f39f51bfcb9c77a00fbbfb1c85546dc",
+  "sha256": "6bd9b7bb47200558a32a93245d52b59bbbf89a3fac4380b16f183efaf3ea7121",
+  "seed": 659802,
+  "n": 1364,
+  "writers": 11,
+  "glyphs": 62,
+  "repetitions_per_writer_glyph": 2,
+  "stroke_count_histogram": {
+    "1": 925,
+    "2": 388,
+    "3": 51
+  },
+  "excluded_samples": 0,
+  "contact_frames": 64686,
+  "contact_fraction": 0.7409961510263929,
+  "keypoint_order": [
+    "cap",
+    "rim"
+  ],
+  "visible_fraction": [
+    0.996918530058651,
+    0.996918530058651
+  ],
+  "tracked_fraction": [
+    0.9505246517595308,
+    0.9502955461876833
+  ],
+  "measured": "Tablet stroke XY shapes and stroke order only",
+  "modifications": [
+    "Drop consecutive duplicate positions and artificial DT 100 markers",
+    "Invert screen Y, center the glyph, scale uniformly by longest box side, shift by up to 5 mm per axis",
+    "Resample by stroke arc length and synthesize 2\u201312 lead/tail frames and 4\u201310 frames per interstroke lift",
+    "Generate force, slant, azimuth, pen length, camera projections, noise and tracking loss in simulation"
+  ],
+  "simulated_longest_box_side_mm": 22.0,
+  "simulated_fps": 60.0,
+  "endpoint": "XY RMSE on resampled contact frames in simulated mm, clustered by writer",
+  "limits": "No measured physical scale, timing, lift paths, camera observations or audio"
+}

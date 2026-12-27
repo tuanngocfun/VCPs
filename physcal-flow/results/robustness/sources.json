@@ -1,0 +1,49 @@
+{
+  "sources": {
+    "uji": [
+      "https://archive.ics.uci.edu/static/public/160/uji+pen+characters.zip",
+      "06e484103d21ead80ec7675059d3ffe66f39f51bfcb9c77a00fbbfb1c85546dc"
+    ],
+    "onhw": [
+      "https://huggingface.co/datasets/FelixOtt/OnHW_datasets/resolve/main/WACV2022_suppl_mat.zip",
+      "f43eac0a91fa81fd0a5abb84a32047aacf4dde3b86d853aec7a29f29327bd31d"
+    ]
+  },
+  "train": {
+    "n": 2466,
+    "duplicate_histograms": {
+      "camera": {
+        "1": 2466
+      },
+      "imu": {
+        "3": 822
+      },
+      "target": {
+        "3": 822
+      }
+    },
+    "labels": 83
+  },
+  "val": {
+    "n": 992,
+    "duplicate_histograms": {
+      "camera": {
+        "1": 992
+      },
+      "imu": {
+        "3": 328,
+        "2": 4
+      },
+      "target": {
+        "3": 328,
+        "2": 4
+      }
+    },
+    "labels": 83
+  },
+  "shared_exact_sequences": {
+    "camera": 0,
+    "imu": 0,
+    "target": 0
+  }
+}

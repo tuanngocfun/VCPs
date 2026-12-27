@@ -1,0 +1,7 @@
+subset,first,second,delta,lo,hi,valid_repetitions
+all,clock,positive,0.57979594,0.40482828,0.72312019,4000
+all,logistic,positive,0.66125206,0.5435598,0.77451833,4000
+all,trees,positive,0.70567414,0.6119804,0.80046458,4000
+mixed,clock,positive,0.29839704,0.08055162,0.49698342,4000
+mixed,logistic,positive,0.5271861,0.43477497,0.62575171,4000
+mixed,trees,positive,0.6436837,0.5936519,0.70612205,4000

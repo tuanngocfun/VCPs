@@ -1,0 +1,10 @@
+first,first_condition,second,second_condition,metric,recordings,delta,cases_lo,cases_hi
+kernel_fusion,clean,kernel_pen,clean,rmse,332,-0.03551437,-0.0417644,-0.02922497
+kernel_fusion,clean,kernel_video,clean,rmse,332,-0.01921217,-0.02716616,-0.01148487
+kernel_pen,clean,kernel_video,clean,rmse,332,0.01630219,0.00396269,0.02836831
+kernel_fusion,burst,kernel_pen,burst,rmse,332,-0.03289914,-0.03912788,-0.02668834
+kernel_fusion,burst,kernel_video,burst,rmse,332,-0.04108081,-0.04886218,-0.03317575
+kernel_pen,burst,kernel_video,burst,rmse,332,-0.00818167,-0.02010302,0.00388135
+kernel_fusion,burst,kernel_fusion,clean,rmse,332,0.00261523,0.00165853,0.00359455
+kernel_pen,burst,kernel_pen,clean,rmse,332,0.0,0.0,0.0
+kernel_video,burst,kernel_video,clean,rmse,332,0.02448386,0.02007408,0.02918053

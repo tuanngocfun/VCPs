@@ -1,0 +1,48 @@
+{
+  "seed": 781923,
+  "draws_per_corruption": 32,
+  "bootstrap": 4000,
+  "bootstrap_seed": 781924,
+  "n_releases": 1500,
+  "levels_extra_sd_mm_deg": {
+    "unchanged": [
+      0,
+      0
+    ],
+    "joint_1x": [
+      4,
+      2
+    ],
+    "joint_2x": [
+      8,
+      4
+    ],
+    "joint_4x": [
+      16,
+      8
+    ],
+    "height_4x": [
+      16,
+      0
+    ],
+    "angle_4x": [
+      0,
+      8
+    ]
+  },
+  "n_train": 12000,
+  "train_sha256": "c2f2904f53440c242806d9ab216cf4b50762534a23bdb1e892f27576abd3a2e1",
+  "paired_sha256": {
+    "paired_s2.npz": "802141faa9a615ff7c264cfe316d0eeab746630aaacd79336bd4fd7cfce731b4",
+    "paired_s3.npz": "8775c8f5829412c176e16e2374fea06aef8680b57e1e18dcecad169ef71cfb24"
+  },
+  "archive_scores_verified": true,
+  "loss_axes": [
+    "paired_release",
+    "scenario",
+    "model",
+    "solver",
+    "metric"
+  ],
+  "interval": "Paired percentile 95% by release within fixed strata, conditional on perturbations and fits"
+}

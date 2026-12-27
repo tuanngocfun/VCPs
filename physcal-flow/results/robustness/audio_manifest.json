@@ -1,0 +1,29 @@
+{
+  "sound_sha256": "d20d061a240b791a8520a1dc0eee5fb4dc5d09e61a52a845f6dd97d2ddcb458b",
+  "stress_sha256": "09fdc858b93e232c03556cd3969c2c84c64fec35ec9bd64b10c188a3010b8d2e",
+  "independent_cases": 900,
+  "masks": "tracked only",
+  "seeds": [
+    811,
+    812,
+    813,
+    814,
+    815
+  ],
+  "modes": [
+    "video",
+    "audio",
+    "av",
+    "energy",
+    "drop"
+  ],
+  "snrs_db": [
+    20.0,
+    10.0,
+    0.0
+  ],
+  "control": "np.roll(audio,173,axis=0) within SNR, no fixed points",
+  "bootstrap": "4000 paired seed and whole-clip draws, RNG 844116, percentile limits",
+  "training": "Two fixed retimed views with keypoint interruptions, no original view",
+  "parameters": "Matched 20-input residual TCN, 18 epochs, 256 batch size, AdamW .003 cosine"
+}

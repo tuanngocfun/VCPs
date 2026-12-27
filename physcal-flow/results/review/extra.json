@@ -1,0 +1,15 @@
+{
+  "n_per_snr": 500,
+  "snrs_db": [
+    10.0
+  ],
+  "seq_len": 64,
+  "fps": 60.0,
+  "occluder_height_mm": 85.0,
+  "pen_length_range_mm": [
+    130.0,
+    160.0
+  ],
+  "seed": 631907,
+  "sha256": "e7dd0584506da45ff3dbec86b2b1fb7bb32db731eebae06577a39eede107d027"
+}

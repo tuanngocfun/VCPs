@@ -1,0 +1,282 @@
+[
+  {
+    "mode": "video",
+    "seed": 911,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 4.269
+  },
+  {
+    "mode": "shared",
+    "seed": 911,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.431
+  },
+  {
+    "mode": "separate",
+    "seed": 911,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.191
+  },
+  {
+    "mode": "shared_jitter",
+    "seed": 911,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.502
+  },
+  {
+    "mode": "separate_jitter",
+    "seed": 911,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.044
+  },
+  {
+    "mode": "wide",
+    "seed": 911,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.198
+  },
+  {
+    "mode": "wide_jitter",
+    "seed": 911,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.672
+  },
+  {
+    "mode": "video",
+    "seed": 912,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.678
+  },
+  {
+    "mode": "shared",
+    "seed": 912,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.627
+  },
+  {
+    "mode": "separate",
+    "seed": 912,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.307
+  },
+  {
+    "mode": "shared_jitter",
+    "seed": 912,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.608
+  },
+  {
+    "mode": "separate_jitter",
+    "seed": 912,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.55
+  },
+  {
+    "mode": "wide",
+    "seed": 912,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.537
+  },
+  {
+    "mode": "wide_jitter",
+    "seed": 912,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.532
+  },
+  {
+    "mode": "video",
+    "seed": 913,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.666
+  },
+  {
+    "mode": "shared",
+    "seed": 913,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.653
+  },
+  {
+    "mode": "separate",
+    "seed": 913,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.416
+  },
+  {
+    "mode": "shared_jitter",
+    "seed": 913,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.563
+  },
+  {
+    "mode": "separate_jitter",
+    "seed": 913,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.408
+  },
+  {
+    "mode": "wide",
+    "seed": 913,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.486
+  },
+  {
+    "mode": "wide_jitter",
+    "seed": 913,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.545
+  },
+  {
+    "mode": "video",
+    "seed": 914,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.626
+  },
+  {
+    "mode": "shared",
+    "seed": 914,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.674
+  },
+  {
+    "mode": "separate",
+    "seed": 914,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.453
+  },
+  {
+    "mode": "shared_jitter",
+    "seed": 914,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.638
+  },
+  {
+    "mode": "separate_jitter",
+    "seed": 914,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.452
+  },
+  {
+    "mode": "wide",
+    "seed": 914,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.502
+  },
+  {
+    "mode": "wide_jitter",
+    "seed": 914,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.566
+  },
+  {
+    "mode": "video",
+    "seed": 915,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.641
+  },
+  {
+    "mode": "shared",
+    "seed": 915,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.596
+  },
+  {
+    "mode": "separate",
+    "seed": 915,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.516
+  },
+  {
+    "mode": "shared_jitter",
+    "seed": 915,
+    "parameters": 16195,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 2.669
+  },
+  {
+    "mode": "separate_jitter",
+    "seed": 915,
+    "parameters": 16278,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.577
+  },
+  {
+    "mode": "wide",
+    "seed": 915,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.69
+  },
+  {
+    "mode": "wide_jitter",
+    "seed": 915,
+    "parameters": 32259,
+    "epochs": 18,
+    "batch": 256,
+    "seconds": 3.584
+  }
+]

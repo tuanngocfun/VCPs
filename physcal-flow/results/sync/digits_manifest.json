@@ -1,0 +1,110 @@
+{
+  "train": {
+    "digits": 7494,
+    "strokes": 9433,
+    "writers": 30,
+    "stroke_lengths": [
+      1,
+      185
+    ],
+    "short_strokes": 55,
+    "native_windows": 238259,
+    "digits_with_windows": 7494,
+    "digits_per_writer": [
+      249,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      247,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      249,
+      250,
+      250,
+      249
+    ]
+  },
+  "test": {
+    "digits": 3498,
+    "strokes": 4257,
+    "writers": 14,
+    "stroke_lengths": [
+      1,
+      231
+    ],
+    "short_strokes": 38,
+    "native_windows": 108843,
+    "digits_with_windows": 3498,
+    "digits_per_writer": [
+      250,
+      249,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      250,
+      249
+    ]
+  },
+  "shared_exact_published_digits": 0,
+  "source": "https://archive.ics.uci.edu/static/public/81/pen+based+recognition+of+handwritten+digits.zip",
+  "sha256": "1e02bea023613c2b11c9492f6f34caf975420455934f3527d270cee9a1f03b64",
+  "seed": 519807,
+  "credit": "Alpaydin & Alimoglu (1996). Pen-Based Recognition of Handwritten Digits. UCI. CC BY 4.0.",
+  "doi": "https://doi.org/10.24432/C5MG6K",
+  "writer_definition": "Split-local writer code inferred from the middle COMMENT field and unique contiguous sample numbers. Writer separation follows the UCI split.",
+  "primary": "native: all length-8 overlapping windows within one pen-down stroke. Hide positions 3 and 4 (zero-indexed). Divide XY by 500.",
+  "secondary": "published: divide XY by 100 and test all five interior two-position gaps. Whole-digit normalization and arc-length resampling precede masking.",
+  "interpretation": "Offline missing-coordinate proxy. No camera, digit labels or writer IDs supplied to predictors.",
+  "estimand": "Square root of mean radial squared error. Average points and gaps within digit, then digits within writer, then writers equally.",
+  "inference": "Paired 95% percentile intervals from resampling 14 test writers, conditional on the training set. First minus second. Exploratory unadjusted comparisons.",
+  "bootstrap_repetitions": 10000,
+  "fit": "Train only, separate models by dataset and gap start. Standardized visible start point and five inter-sample velocities predict residuals to linear interpolation.",
+  "methods": [
+    "linear",
+    "cubic",
+    "pchip",
+    "ridge",
+    "knn",
+    "fourier_ridge"
+  ],
+  "cubic": "natural",
+  "ridge_alpha": 1.0,
+  "knn": {
+    "k": 32,
+    "weights": "uniform",
+    "train_bank_cap": 32000
+  },
+  "fourier_ridge": {
+    "kernel": "RBF random Fourier features plus linear inputs",
+    "frequencies": 256,
+    "gamma": 0.08333333333333333,
+    "alpha": 1.0
+  },
+  "cases": "gap by test digit by method by axis. Native losses average all eligible windows per digit."
+}
