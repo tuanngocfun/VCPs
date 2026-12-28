@@ -1,3 +1,5 @@
+> **Correction after independent review.** Startup calibration raised lift F1 by about .10 over video alone (.769), a stronger control than misaligned audio. The separate-model improvement fell below the 0.15 mm margin (character error unmeasured), and the interval includes zero when resampling glyphs. No useful advantage was established. The digit result improved about 12% over a cubic spline. See the [simulator note](../docs/SIMULATOR_NOTE.md).
+
 # What timing errors do to pen tracking
 
 **Use video for position and a separate contact estimator. Preserve hardware timestamps.** A compact two-network model reduced position error by 0.107 mm compared with the shared model under artificial audio offsets. When a stable offset was unknown, estimating it from nine calibration clips improved lift detection. When the streams already matched, automatic correction made them worse.

@@ -1,3 +1,5 @@
+> **Correction after independent review.** Loudness alone scores .963–.973 lift F1 because simulated contact gates the sound. The acoustic result tests synchronization and cannot establish a learning advantage. OnHW kernel regression searched 45 settings while the neural models used fixed settings. Within the kernel comparison, adding the pen signal reduced normalized error by .019 for one writer with a visible tip. See the [simulator note](../docs/SIMULATOR_NOTE.md).
+
 # PhysCal-Flow under sensor loss
 
 The [next study](SYNC.md) tests timing correction, separate position and contact predictors, and additional tablet data from held-out writers.

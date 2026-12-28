@@ -1,3 +1,5 @@
+> **Correction after independent review.** The 29.7% headline changes training views and model together. With equal randomized training views, the video TCN improved over the video flow by 0.85 mm (character error unmeasured). The original protocol was edited after fitting began. Treat the comparison as exploratory. See the [simulator note](../docs/SIMULATOR_NOTE.md).
+
 # PhysCal-Flow review and replication
 
 The [second study](ROBUSTNESS.md) tests the recommendations below on new simulations and a separate measured handwriting dataset. The results on this page describe the first review.

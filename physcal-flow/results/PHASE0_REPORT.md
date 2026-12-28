@@ -1,3 +1,5 @@
+> **Correction after independent review.** The physics model lost to video alone. Withdraw the 1.42 mm audio claim (character error unmeasured). The probe supplies true angles and never uses audio. Both G1 and G2 failed as written. G1 required halting RL, and GRPO’s contact F1 of .745 fell below rejection sampling’s .776. The original report also omitted timed-out job 4407. The historical text below is preserved. See the [simulator note](../docs/SIMULATOR_NOTE.md).
+
 # PhysCal-Flow — Phase-0 Pilot Empirical Report
 
 > **Hardware:** `NVIDIA A100-PCIE-40GB MIG 2g.10gb` (9.75 GiB) · **Exp 1 Peak VRAM:** `3.364 GiB` (1208.29s) · **Exp 2 Peak VRAM:** `0.378 GiB` (1528.56s) · **Test Sampler Parity:** `Heun-ODE NFE=20` across ALL models.
