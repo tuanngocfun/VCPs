@@ -1,0 +1,373 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "physcal-session-1.0",
+ "title": "session.json: one writer, one visit, one phone, one pen",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "stage",
+  "writer",
+  "session_id",
+  "recorded_utc",
+  "consent",
+  "camera",
+  "audio",
+  "tablet",
+  "pen",
+  "paper",
+  "operator_id"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "1.0"
+  },
+  "stage": {
+   "enum": [
+    "rehearsal",
+    "self",
+    "pilot",
+    "main"
+   ],
+   "description": "rehearsal = simulated; it never enters a score"
+  },
+  "writer": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "handedness"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^W[0-9]{3}$"
+    },
+    "handedness": {
+     "enum": [
+      "right",
+      "left"
+     ]
+    },
+    "first_script": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "session_id": {
+   "type": "string",
+   "pattern": "^S[0-9]{2}$"
+  },
+  "recorded_utc": {
+   "type": "string",
+   "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+  },
+  "consent": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "form_version",
+    "research_use",
+    "external_ai_upload",
+    "publish_path",
+    "publish_video"
+   ],
+   "properties": {
+    "form_version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "research_use": {
+     "const": true
+    },
+    "external_ai_upload": {
+     "type": "boolean",
+     "description": "false means no clip, no sound and no picture of the path of this writer may reach an outside model"
+    },
+    "publish_path": {
+     "type": "boolean"
+    },
+    "publish_video": {
+     "type": "boolean"
+    }
+   }
+  },
+  "camera": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "phone_model",
+    "app",
+    "width_px",
+    "height_px",
+    "fps_nominal",
+    "shutter_s",
+    "locked",
+    "stabilization",
+    "intrinsics",
+    "line_delay_us"
+   ],
+   "properties": {
+    "phone_model": {
+     "type": "string",
+     "minLength": 1
+    },
+    "app": {
+     "type": "string",
+     "minLength": 1
+    },
+    "width_px": {
+     "type": "integer",
+     "minimum": 1080,
+     "description": "size of the frame as stored in the file, before any rotation flag"
+    },
+    "height_px": {
+     "type": "integer",
+     "minimum": 1080
+    },
+    "fps_nominal": {
+     "enum": [
+      120,
+      240
+     ]
+    },
+    "shutter_s": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 0.002
+    },
+    "locked": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "focus",
+       "exposure",
+       "white_balance",
+       "lens"
+      ]
+     },
+     "uniqueItems": true,
+     "minItems": 4
+    },
+    "stabilization": {
+     "const": false
+    },
+    "intrinsics": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "fx",
+      "fy",
+      "cx",
+      "cy",
+      "dist",
+      "views_fit",
+      "views_test",
+      "test_rms_px"
+     ],
+     "properties": {
+      "fx": {
+       "type": "number",
+       "exclusiveMinimum": 100
+      },
+      "fy": {
+       "type": "number",
+       "exclusiveMinimum": 100
+      },
+      "cx": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "cy": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "dist": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 4,
+       "maxItems": 14,
+       "description": "OpenCV order"
+      },
+      "views_fit": {
+       "type": "integer",
+       "minimum": 20
+      },
+      "views_test": {
+       "type": "integer",
+       "minimum": 5
+      },
+      "test_rms_px": {
+       "type": "number",
+       "exclusiveMinimum": 0,
+       "maximum": 0.5
+      }
+     }
+    },
+    "line_delay_us": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "time between image rows. null = not measured, never 0 by default"
+    }
+   }
+  },
+  "audio": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rate_hz",
+    "codec",
+    "processing_off",
+    "distance_mm"
+   ],
+   "properties": {
+    "rate_hz": {
+     "const": 48000
+    },
+    "codec": {
+     "enum": [
+      "pcm",
+      "alac",
+      "aac"
+     ]
+    },
+    "processing_off": {
+     "enum": [
+      true,
+      null
+     ],
+     "description": "gain control and voice processing. null = the app does not say"
+    },
+    "distance_mm": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "phone microphone to page centre"
+    }
+   }
+  },
+  "tablet": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "model",
+    "driver",
+    "counts_per_mm",
+    "acceptance_report"
+   ],
+   "properties": {
+    "model": {
+     "type": "string",
+     "minLength": 1
+    },
+    "driver": {
+     "type": "string",
+     "minLength": 1
+    },
+    "counts_per_mm": {
+     "type": "number",
+     "exclusiveMinimum": 1
+    },
+    "acceptance_report": {
+     "type": "string",
+     "minLength": 1,
+     "description": "results of tests D1 to D9: path of the file, relative to the session folder"
+    }
+   }
+  },
+  "pen": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "model",
+    "refill_id",
+    "length_mm",
+    "mark_from_tip_mm",
+    "mark_repeats_mm",
+    "straight"
+   ],
+   "properties": {
+    "model": {
+     "type": "string",
+     "minLength": 1
+    },
+    "refill_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "length_mm": {
+     "type": "number",
+     "minimum": 80,
+     "maximum": 200,
+     "description": "tip to top end"
+    },
+    "mark_from_tip_mm": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 3,
+     "maxItems": 3,
+     "description": "lowest mark first"
+    },
+    "mark_repeats_mm": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3
+     },
+     "description": "one row per independent caliper repeat"
+    },
+    "straight": {
+     "const": true
+    }
+   }
+  },
+  "paper": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "gsm",
+    "sheets",
+    "writing_box_mm"
+   ],
+   "properties": {
+    "gsm": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "sheets": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "writing_box_mm": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    }
+   }
+  },
+  "operator_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "notes": {
+   "type": "string"
+  }
+ }
+}

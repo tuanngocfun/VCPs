@@ -1,0 +1,144 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "physcal-take-1.0",
+ "title": "take.json: one continuous recording with one camera position",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "take_id",
+  "purpose",
+  "condition",
+  "camera_pose",
+  "barrier_edge_mm",
+  "tap_target_mm",
+  "quiet_ns"
+ ],
+ "properties": {
+  "take_id": {
+   "type": "string",
+   "pattern": "^T[0-9]{2}$"
+  },
+  "purpose": {
+   "enum": [
+    "truth_check",
+    "scored"
+   ],
+   "description": "truth_check = open take T00. scored = all others"
+  },
+  "condition": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "hiding",
+    "view",
+    "marks_on_pen",
+    "noise"
+   ],
+   "properties": {
+    "hiding": {
+     "enum": [
+      "none",
+      "barrier"
+     ],
+     "description": "barrier = a real card. Cropping the picture afterwards does not count"
+    },
+    "view": {
+     "enum": [
+      "A",
+      "B"
+     ],
+     "description": "A = 35 deg up, 225 deg round. B = webcam-like, 25 deg up, 180 deg round"
+    },
+    "marks_on_pen": {
+     "type": "boolean"
+    },
+    "noise": {
+     "const": "quiet"
+    }
+   }
+  },
+  "camera_pose": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "elevation_deg",
+    "azimuth_deg",
+    "distance_mm"
+   ],
+   "properties": {
+    "elevation_deg": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 90
+    },
+    "azimuth_deg": {
+     "type": "number",
+     "minimum": 0,
+     "exclusiveMaximum": 360,
+     "description": "from above: 0 = writer's side, 90 = writer's right, 180 = opposite, 270 = writer's left"
+    },
+    "distance_mm": {
+     "type": "number",
+     "exclusiveMinimum": 50
+    }
+   }
+  },
+  "barrier_edge_mm": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "minItems": 2,
+   "maxItems": 2,
+   "items": {
+    "type": "array",
+    "items": {
+     "type": "number"
+    },
+    "minItems": 3,
+    "maxItems": 3
+   },
+   "description": "[x, y, height] of both ends of the card's top edge, page mm"
+  },
+  "tap_target_mm": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "[-55, 0] on the normal sheet, [55, 0] on the sheet for left-handed writers"
+  },
+  "quiet_ns": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   },
+   "minItems": 2,
+   "maxItems": 2,
+   "description": "start and end of the silent stretch before the first tap, in ns of the tablet computer's clock"
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "condition": {
+      "properties": {
+       "hiding": {
+        "const": "barrier"
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "barrier_edge_mm": {
+      "type": "array"
+     }
+    }
+   }
+  }
+ ]
+}
