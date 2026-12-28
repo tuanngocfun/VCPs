@@ -1,5 +1,7 @@
 # PhysCal-Flow
 
+**[Real-size rehearsal · Gate 1 failed](results/REHEARSAL.md)**. Calibrated geometry reduced character error from 17.11% to 12.94% on simulated strings. The 4.17-point gain missed the five-point requirement. [Protocol](docs/STEP1_PROTOCOL.md) · [Reproduction](docs/REHEARSAL.md)
+
 **[Simulator audit and corrections](docs/SIMULATOR_NOTE.md)** covers the four historical rounds and the simple controls. The pilot failed both written gates. Character error on real recordings with a hidden pen tip remains unknown.
 
 PhysCal-Flow studies synthetic pen-tip reconstruction and dice release inference. A separate OnHW benchmark evaluates recorded camera and pen signals against tablet coordinates.
