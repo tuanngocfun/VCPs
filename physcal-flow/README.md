@@ -16,6 +16,13 @@ This project asks a narrower question: how much does it help to calculate the pe
 
 Real recordings. [The recording standard](realdata/DATA_SPEC.md) describes how to film a hidden pen while a tablet measures the true path, and [the kit](realdata/README.md) checks each session. Both have only been tested on simulated sessions. Record only people who have agreed to it, and never real passwords or names.
 
+## License
+
+- **Code:** [MIT](LICENSE). This includes scripts, configuration files and JSON schemas.
+- **Documents, figures, result tables and printable sheets:** [CC BY 4.0](LICENSE-docs). Please credit "PhysCal-Flow by tuanngocfun" and link to this folder.
+
+Both licenses cover this folder only. The datasets named in the documents are not included and keep their own licenses. One figure, `realdata/figures/example_session.png`, shows letter shapes from [UJI Pen Characters v2](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2) (CC BY 4.0).
+
 ## Detailed results
 
 **[Real-size rehearsal · Gate 1 failed](results/REHEARSAL.md)**. Calibrated geometry reduced character error from 17.11% to 12.94% on simulated strings. The 4.17-point gain missed the five-point requirement. On development writers, about half of the gain disappeared when the position networks trained five times longer. [Protocol](docs/STEP1_PROTOCOL.md) · [Reproduction](docs/REHEARSAL.md)
