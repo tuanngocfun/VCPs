@@ -1,5 +1,23 @@
 # PhysCal-Flow
 
+**Can someone read what you write from video and sound, even when the pen tip is hidden?** A small study suggests yes. In [MotionLeak](https://arxiv.org/abs/2612.35017), an AI model read 15 of 20 handwritten messages exactly from silent video in which the page and the pen tip were hidden. Its authors recommend shielding your hand and pen when you write something sensitive.
+
+This project asks a narrower question: how much does it help to calculate the pen's position from measurements? **So far, all results for a hidden pen are simulated. There is no real recording with a hidden tip yet.**
+
+## What the study shows so far
+
+1. **Geometry helped, but less than required.** With the calculated pen position, character error fell from 17.1% to 12.9% for 20 unseen simulated writers. The gain of 4.2 points missed the limit of 5 points that was set before the test. [Report](results/REHEARSAL.md)
+2. **Training length changes the answer.** On eight other writers, the gain fell from 3.65 to 1.91 points when the position networks trained five times longer. Comparing networks that have not finished learning can exaggerate a benefit. [Numbers](results/rehearsal/training_length.json)
+3. **Millimetres do not tell you whether text is readable.** Two methods had position errors of 4.4 mm and 1.1 mm, and both misread 17.1% of the characters. [Table](results/REHEARSAL.md)
+4. **Simulated sound makes the task too easy.** In the simulator, the scratching sound starts exactly when the pen touches the paper. A simple loudness threshold then finds pen lifts almost perfectly (F1 0.96 to 0.97). [Audit](docs/SIMULATOR_NOTE.md)
+5. **Try a simple method first.** On simulated dice, a lookup table gave better forecasts than the neural model. [Audit](docs/SIMULATOR_NOTE.md)
+
+## What is missing
+
+Real recordings. [The recording standard](realdata/DATA_SPEC.md) describes how to film a hidden pen while a tablet measures the true path, and [the kit](realdata/README.md) checks each session. Both have only been tested on simulated sessions. Record only people who have agreed to it, and never real passwords or names.
+
+## Detailed results
+
 **[Real-size rehearsal · Gate 1 failed](results/REHEARSAL.md)**. Calibrated geometry reduced character error from 17.11% to 12.94% on simulated strings. The 4.17-point gain missed the five-point requirement. On development writers, about half of the gain disappeared when the position networks trained five times longer. [Protocol](docs/STEP1_PROTOCOL.md) · [Reproduction](docs/REHEARSAL.md)
 
 **[Simulator audit and corrections](docs/SIMULATOR_NOTE.md)** covers the four historical rounds and the simple controls. The pilot failed both written gates. Character error on real recordings with a hidden pen tip remains unknown.
