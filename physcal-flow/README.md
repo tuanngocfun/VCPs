@@ -1,5 +1,7 @@
 # PhysCal-Flow
 
+**[Simulator audit and corrections](docs/SIMULATOR_NOTE.md)** covers the four historical rounds and the simple controls. The pilot failed both written gates. Character error on real recordings with a hidden pen tip remains unknown.
+
 PhysCal-Flow studies synthetic pen-tip reconstruction and dice release inference. A separate OnHW benchmark evaluates recorded camera and pen signals against tablet coordinates.
 
 **[Synchronization and writer generalization](results/SYNC.md)** compares shared and separate predictors, checks whether correcting audio delays helps, and evaluates missing tablet coordinates across writers. [Reproduce the study](docs/sync_reproduce.md).
