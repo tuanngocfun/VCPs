@@ -14,6 +14,9 @@ def inputs(loop_dir, loop):
     paths += list((ROOT / "docs").glob("robustness*.md"))
     paths += list((ROOT / "tests").glob("test_robustness*.py"))
     paths += list((ROOT / "docs").glob("sync*.md"))
+    paths += list((ROOT / "realdata").glob("*.py"))
+    paths += list((ROOT / "tests").glob("test_rehearsal*.py"))
+    paths += [ROOT / name for name in ("docs/STEP1_PROTOCOL.md", "slurm/rehearse.sh") if (ROOT / name).exists()]
     paths += list((ROOT / "tests").glob("test_sync*.py"))
     # run_loop's final check also expects its two standard workspace keys.
     workspace = mh.workspace_root()
