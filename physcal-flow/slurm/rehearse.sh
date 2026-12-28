@@ -39,11 +39,12 @@ stage() {
     python3 -Bu ops/review_loop.py "$campaign" "$(basename "$loop")"
 }
 
-for part in data prepare true compare; do
+for part in data prepare true compare replay; do
     [[ ${1:-all} == all || $1 == "$part" ]] || continue
     case "$part" in
         data) stage data --cpus-per-task=5 bash slurm/review.sh realdata.generate fit dev test ;;
         prepare) stage prepare --cpus-per-task=5 bash slurm/review.sh physics.rehearsal_inputs ;;
+        replay) stage replay --cpus-per-task=3 --gres=gpu:a100_2g.10gb:1 bash slurm/review.sh ops.replay_rehearsal ;;
         true|compare) stage "$part" --cpus-per-task=3 --gres=gpu:a100_2g.10gb:1 bash slurm/review.sh models.rehearsal "$part" ;;
     esac
 done
