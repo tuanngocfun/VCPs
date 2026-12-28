@@ -1,5 +1,7 @@
 # Recording kit
 
+Start with the [Linux guide](LINUX.md) and [day-one checklist](DAY_ONE.md). The [tool checks](../results/STEP2_TOOLS.md) use drawings and a phone media sample. Both real self-recording days remain open.
+
 This kit goes with `DATA_SPEC.md`. It checks whether a recorded session is good enough to use, before anyone looks at a result.
 
 ## Files

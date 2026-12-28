@@ -1,5 +1,7 @@
 # PhysCal-Flow
 
+**[Step 2 recording kit](realdata/LINUX.md)** · [Software checks](results/STEP2_TOOLS.md). Hardware verification and both real recording days are still pending.
+
 **Can someone read what you write from video and sound, even when the pen tip is hidden?** A small study suggests yes. In [MotionLeak](https://arxiv.org/abs/2612.35017), an AI model read 15 of 20 handwritten messages exactly from silent video in which the page and the pen tip were hidden. Its authors recommend shielding your hand and pen when you write something sensitive.
 
 This project asks a narrower question: how much does it help to calculate the pen's position from measurements? **So far, all results for a hidden pen are simulated. There is no real recording with a hidden tip yet.**
