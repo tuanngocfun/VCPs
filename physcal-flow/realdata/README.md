@@ -6,6 +6,7 @@ This kit goes with `DATA_SPEC.md`. It checks whether a recorded session is good 
 
 | File | Use |
 |---|---|
+| `DATA_SPEC.md` | The recording standard: equipment, sessions, labels, file formats and limits |
 | `print/sheet_a5.pdf`, `print/sheet_a5_left.pdf` | Writing sheet with 20 crosses, tap target and two 100 mm bars, for right-handed and left-handed writers. One new sheet per take. Print at 100% |
 | `print/charuco_a4.pdf` | Board for the lens calibration. Glue it to something flat |
 | `session.schema.json`, `take.schema.json` | Exact definition of the two JSON files |
