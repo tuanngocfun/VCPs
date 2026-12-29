@@ -1,0 +1,542 @@
+[
+  {
+    "company": "FAANG · undisclosed",
+    "author": "Kev Lopez",
+    "year": "2026",
+    "location": "Zurich",
+    "role": "Research engineer · post-training",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "Eight interviews, one surprise coding round",
+    "story": "Lopez went from modeling verifiable rewards as a decision process to deriving a density for two uniforms. The coding screen switched to concurrent scoring. Some workers could fail, and he had to show they actually overlapped. A five-interview onsite followed. The hiring committee declined to make an offer.",
+    "lesson": "Ask how to normalize weights after failures. If the contract is a weighted mean over successes, drop failed weights from the denominator and define what happens at zero. Time two delayed workers and compare elapsed time with their sum.",
+    "url": "https://kevlopez.com/posts/faang-research-engineer-interviews-zurich/",
+    "topics": [
+      "RLVR",
+      "Concurrency",
+      "Probability"
+    ]
+  },
+  {
+    "company": "Google DeepMind",
+    "author": "Silvia Sapora",
+    "year": "2026",
+    "location": "UK search",
+    "role": "Research scientist",
+    "kind": "Interview",
+    "outcome": "Offer accepted",
+    "title": "From a PhD to five offers",
+    "story": "Sapora accepted DeepMind and also reports offers from Isomorphic Labs, Cohere, Meta and a stealth startup. Across her search, theory, debugging and hands-on implementations called for different preparation. She concentrated on the next round and used real code to rehearse finding bugs.",
+    "lesson": "Take a working attention layer, transpose one pair of axes and explain what breaks. Check shapes first. Then vary a future token and verify that earlier causal outputs stay fixed with dropout off.",
+    "url": "https://silviasapora.github.io/blog/ml-interviews",
+    "topics": [
+      "Attention",
+      "Debugging",
+      "Research"
+    ]
+  },
+  {
+    "company": "OpenAI",
+    "author": "Anonymous · Taro",
+    "year": "2026",
+    "location": "Undisclosed",
+    "role": "ML engineer",
+    "kind": "Interview",
+    "outcome": "Offer declined",
+    "title": "Express nearest neighbor as a layer",
+    "story": "This candidate describes turning a nearest-neighbor query into a vectorized forward pass. Later discussions shifted to streaming features and asynchronous video generation. The contributor says they turned down the offer.",
+    "lesson": "For squared Euclidean distance, give each stored point p a weight 2p and bias −‖p‖². Argmax on query x finds a nearest point because ‖x‖² cancels across candidates. Specify how equal scores resolve.",
+    "url": "https://www.jointaro.com/interviews/companies/openai/experiences/machine-learning-engineer-september-3-2026-declined-offer-negative-8e3774d7/",
+    "topics": [
+      "Vectorization",
+      "Inference",
+      "System design"
+    ]
+  },
+  {
+    "company": "Anthropic",
+    "author": "Anonymous · Interview Query",
+    "year": "2025",
+    "location": "Undisclosed",
+    "role": "Research engineer / scientist",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "Can a model help evaluate models?",
+    "story": "The candidate recalls writing about safety motivation, taking a coding assessment and doing a phone screen. A later interview explored evaluating a language model on a small task and using generated examples to extend the evaluation.",
+    "lesson": "Keep a human-checked test set separate. Use the generator to propose difficult slices, deduplicate them against the test set, check labels independently and report performance by data source.",
+    "url": "https://www.interviewquery.com/guides/anthropic-ai-research-scientist/experiences/3990",
+    "topics": [
+      "Evaluation",
+      "Synthetic data",
+      "AI safety"
+    ]
+  },
+  {
+    "company": "Cohere",
+    "author": "Yury Kashnitsky",
+    "year": "2024",
+    "location": "Undisclosed",
+    "role": "Member of technical staff",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "Sampling code meets evaluation design",
+    "story": "Kashnitsky describes speeding up Python, building a decoder with three selection strategies and proposing an evaluation system. He also reviewed a paper on evaluation before the final behavioral round. He reports no Cohere offer.",
+    "lesson": "Implement greedy, top-k and nucleus sampling on one logits vector. At p = 0.8 with sorted probabilities 0.6, 0.3 and 0.1, keep the first two and renormalize to 2/3 and 1/3. Test ties and boundary cases.",
+    "url": "https://yorko.github.io/2024/interviews-23-24/",
+    "topics": [
+      "Sampling",
+      "LLMs",
+      "Evaluation"
+    ]
+  },
+  {
+    "company": "Mistral AI",
+    "author": "Max Mynter",
+    "year": "2025",
+    "location": "Undisclosed",
+    "role": "Research engineer",
+    "kind": "Interview",
+    "outcome": "Offer accepted",
+    "title": "Learning to defend an unfinished implementation",
+    "story": "Mynter signed with Mistral after a long search. Across employers he encountered open-ended exercises where the explanation carried weight, including how to sort a text file larger than memory. He does not attribute that exercise to Mistral.",
+    "lesson": "Assume bounded record sizes. Sort chunks that fit in memory, write runs to disk, then merge with a heap. Limit the number of open files and count the extra passes if the runs exceed that limit.",
+    "url": "https://www.maxmynter.com/pages/blog/jobhunt",
+    "topics": [
+      "Coding",
+      "Data pipelines",
+      "System design"
+    ]
+  },
+  {
+    "company": "Meta",
+    "author": "Mimansa Jaiswal",
+    "year": "2024",
+    "location": "US search",
+    "role": "Research scientist / engineer",
+    "kind": "Interview",
+    "outcome": "Offer received",
+    "title": "One project, three design discussions",
+    "story": "Jaiswal presented her work and faced three ML design discussions, one in her specialty and two about broader LLM applications. Technical and behavioral interviews followed. When the original team filled its role, the recruiter helped her find another match.",
+    "lesson": "Practice the same design for a specialist and for a product team. Keep the success metric consistent. For the specialist, isolate a training failure. For the product team, state the user impact and rollout threshold.",
+    "url": "https://mimansajaiswal.github.io/posts/llm-ml-job-interviews-fall-2024-process/",
+    "topics": [
+      "LLMs",
+      "System design",
+      "Communication"
+    ]
+  },
+  {
+    "company": "Multiple labs",
+    "author": "Yong Zheng-Xin",
+    "year": "2026",
+    "location": "US academic search",
+    "role": "Research scientist",
+    "kind": "Interview",
+    "outcome": "Multiple offers",
+    "title": "A research pivot meets asynchronous code",
+    "story": "After an AI safety fellowship, Yong reopened his search and received offers. His account describes surprises across interviews, including system design, concurrent Python tasks and open-ended work trials. The employers behind those prompts are unnamed.",
+    "lesson": "Scope a short work trial before coding. Name the baseline, the smallest result that could change your mind and a stopping rule. For concurrent experiments, record each failure alongside its seed so a partial result stays interpretable.",
+    "url": "https://yongzx.github.io/blog/2026/06/24/job-search/",
+    "topics": [
+      "AI safety",
+      "Concurrency",
+      "Research"
+    ]
+  },
+  {
+    "company": "Multiple labs",
+    "author": "Alisa Liu",
+    "year": "2026",
+    "location": "US academic search",
+    "role": "Research scientist / technical staff",
+    "kind": "Interview",
+    "outcome": "Multiple offers",
+    "title": "Two very different ways to test research",
+    "story": "Liu counted 57 interviews across 11 companies. Some discussions stayed with a single experiment and its hypothetical outcomes. Others moved quickly between position encodings, parallelism and policy optimization. She also encountered backward-pass coding in NumPy.",
+    "lesson": "Give a short PPO versus GRPO comparison, then zoom in. In a group where every response earns the same reward, the centered signal vanishes. Explain the need for a zero-variance safeguard and how you would measure the frequency of such groups.",
+    "url": "https://alisawuffles.github.io/blog/job-search/",
+    "topics": [
+      "GRPO",
+      "Research",
+      "ML coding"
+    ]
+  },
+  {
+    "company": "Google DeepMind",
+    "author": "Ziyue Wang",
+    "year": "2025",
+    "location": "US search",
+    "role": "Research engineer · alignment",
+    "kind": "Interview",
+    "outcome": "Joined after initial rejection",
+    "title": "A second route into an alignment team",
+    "story": "Wang describes missing an offer after completing interviews with the safety team. While working on Gemini coding, Wang later contributed through an internal part-time project. The safety team eventually invited Wang to join full-time.",
+    "lesson": "Outline one contribution a team could evaluate in a week. For an alignment evaluation, deliver a reproducible baseline, a reviewed set of failure cases and one limitation. Explain how the team could reuse the work.",
+    "url": "https://ziyuewang.substack.com/p/how-i-become-a-research-engineer",
+    "topics": [
+      "AI safety",
+      "Projects",
+      "Research"
+    ]
+  },
+  {
+    "company": "Sony",
+    "author": "Andrey Zharkov",
+    "year": "2025",
+    "location": "UK search",
+    "role": "ML / research engineer",
+    "kind": "Interview",
+    "outcome": "Outcome undisclosed",
+    "title": "When the panel reads your paper",
+    "story": "Zharkov describes a conversation about efficient architectures with two engineers. One had read his papers closely and pressed him on details. He reports offers across his search. The result for Sony is unspecified.",
+    "lesson": "Pick one figure from a paper you know. Reconstruct the baseline, compute budget and error bars from memory. Identify which ablation would separate a change in architecture from a change in training budget.",
+    "url": "https://reyzharkov.com/blog/posts/interviews-2025-ml-research-engineer-uk",
+    "topics": [
+      "Research",
+      "Ablation",
+      "Efficiency"
+    ]
+  },
+  {
+    "company": "Apple",
+    "author": "Mimansa Jaiswal",
+    "year": "2024",
+    "location": "US search",
+    "role": "AI / ML research",
+    "kind": "Interview",
+    "outcome": "Offer from one team",
+    "title": "One company, very different team screens",
+    "story": "Jaiswal describes a twelve-stage process with one team, from screening and a presentation to ML implementation, systems design and leadership conversations. That team made an offer. A separate Apple team eliminated her at an algorithm screen.",
+    "lesson": "Prepare two versions of your strongest project story. In one, derive the training objective and identify data leakage risks. In the other, trace a single request, estimate cost and explain a safe rollback.",
+    "url": "https://mimansajaiswal.github.io/posts/llm-ml-job-interviews-fall-2024-process/",
+    "topics": [
+      "ML coding",
+      "System design",
+      "Projects"
+    ]
+  },
+  {
+    "company": "Amazon",
+    "author": "Candidate · GeeksforGeeks",
+    "year": "2023",
+    "location": "India",
+    "role": "Applied scientist",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "What does a larger test error prove?",
+    "story": "An applicant at a college hiring event recalls questions about dropout, input scaling, clustering and comparing two models on fresh data. A gap between training and test error prompted a deeper discussion. The candidate reports a rejection.",
+    "lesson": "Check that both datasets use the same label definitions, preprocessing and evaluation mode. Compare matched cohorts first. A shift in the test population can widen the gap even if model complexity stays fixed. Use validation data for selection.",
+    "url": "https://www.geeksforgeeks.org/interview-experiences/amazon-interview-experience-for-applied-scientist/",
+    "topics": [
+      "Generalization",
+      "Regularization",
+      "K-means"
+    ]
+  },
+  {
+    "company": "Netflix",
+    "author": "Anonymous · Interview Query",
+    "year": "2026",
+    "location": "Undisclosed",
+    "role": "Data scientist",
+    "kind": "Interview",
+    "outcome": "Offer received",
+    "title": "When homepage rows compete for credit",
+    "story": "This applicant describes a SQL task and an experiment for a personalized homepage. Rows could show overlapping titles, and retention would take time to observe. The interviewer asked how to read an earlier signal.",
+    "lesson": "Randomize by account and measure total qualified viewing per assigned account. Counting clicks within each row can mistake redistribution for growth. Track retention through a longer holdout before trusting any short-term proxy.",
+    "url": "https://www.interviewquery.com/guides/netflix-data-scientist/experiences/10514",
+    "topics": [
+      "A/B tests",
+      "Ranking",
+      "SQL"
+    ]
+  },
+  {
+    "company": "Google Cloud",
+    "author": "Yury Kashnitsky",
+    "year": "2024",
+    "location": "Undisclosed",
+    "role": "GenAI field solutions architect",
+    "kind": "Interview",
+    "outcome": "Offer received",
+    "title": "One language model, three audiences",
+    "story": "Kashnitsky reports an offer for a customer-facing role. His interviews covered coding and systems, plus how to explain LLMs to executives, engineers and clients. Rehearsing behavioral answers changed the examples he chose to tell.",
+    "lesson": "Explain a retrieval miss twice. Tell the customer which answers need review. Tell the engineer how to compare retrieval recall against answer quality with the correct passage supplied. Name one action each audience can take.",
+    "url": "https://yorko.github.io/2024/interviews-23-24/",
+    "topics": [
+      "LLMs",
+      "Communication",
+      "System design"
+    ]
+  },
+  {
+    "company": "ByteDance",
+    "author": "Anonymous · Taro",
+    "year": "2020",
+    "location": "Singapore",
+    "role": "ML engineer",
+    "kind": "Interview",
+    "outcome": "Offer accepted",
+    "title": "Find a cycle, then defend your code",
+    "story": "The contributor recalls three technical interviews. Interviewers returned to project implementation details after coding. One task involved detecting a cycle in a directed graph. The report records an accepted offer.",
+    "lesson": "Treat preprocessing jobs as a directed graph. Track unseen, active and finished nodes in DFS. An edge to an active node proves a cycle. Test two branches joining at a finished node to avoid false positives.",
+    "url": "https://www.jointaro.com/interviews/companies/bytedance/experiences/machine-learning-engineer-singapore-november-5-2020-accepted-offer-positive-0ccb9d16/",
+    "topics": [
+      "Graphs",
+      "ML pipelines",
+      "Coding"
+    ]
+  },
+  {
+    "company": "Swiggy",
+    "author": "Candidate · GeeksforGeeks",
+    "year": "2024",
+    "location": "Undisclosed",
+    "role": "Data scientist",
+    "kind": "Interview",
+    "outcome": "Offer received",
+    "title": "From boosting residuals to matching ads",
+    "story": "The applicant describes a first conversation covering boosting, similarity measures and ROC curves. In the next, the discussion moved from résumé metrics to matching ads to users. The applicant reports an offer after that round.",
+    "lesson": "For binary log loss with score z, the negative gradient is y − sigmoid(z). Explain how a tree can fit this signal. Then ask whether the logs contain only impressions selected by the old ranker and how that affects offline evaluation.",
+    "url": "https://www.geeksforgeeks.org/interview-experiences/swiggy-interview-experience-for-data-scientist-1-role/",
+    "topics": [
+      "Boosting",
+      "Recommendations",
+      "Metrics"
+    ]
+  },
+  {
+    "company": "Microsoft Research",
+    "author": "Mimansa Jaiswal",
+    "year": "2024",
+    "location": "US search",
+    "role": "AI research",
+    "kind": "Interview",
+    "outcome": "No offer from either MSR team",
+    "title": "Research interviews still test software abstractions",
+    "story": "Jaiswal describes a presentation, object-oriented coding and three ML research interviews with one Microsoft Research team. She felt confident but received no offer. Her account describes a separate rejection after a manager screen with another research team.",
+    "lesson": "Design an evaluation runner with interchangeable dataset, model and metric interfaces. Keep model inference independent of aggregation. Demonstrate with a fake model and a failed batch, and state how the denominator changes.",
+    "url": "https://mimansajaiswal.github.io/posts/llm-ml-job-interviews-fall-2024-process/",
+    "topics": [
+      "Software design",
+      "Evaluation",
+      "Research"
+    ]
+  },
+  {
+    "company": "OpenAI",
+    "author": "Anonymous · Taro",
+    "year": "2024",
+    "location": "United States",
+    "role": "Staff research engineer",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "What happens after a training job finishes?",
+    "story": "The contributor reports speaking with hiring managers for training and inference and drawing a webhook system, down to the payload format. Their entry records no offer. The account does not disclose the scoring criteria.",
+    "lesson": "Define a versioned event with job ID, event ID, timestamp and state. A durable outbox can preserve events across crashes. Retry with backoff and deduplicate by event ID so a second delivery does not repeat the effect.",
+    "url": "https://www.jointaro.com/interviews/companies/openai/experiences/staff-aiml-research-engineer-united-states-october-27-2024-no-offer-neutral-bb8d8045/",
+    "topics": [
+      "System design",
+      "Reliability",
+      "Training"
+    ]
+  },
+  {
+    "company": "Netflix",
+    "author": "Anonymous · Taro",
+    "year": "2021",
+    "location": "United States",
+    "role": "ML engineer",
+    "kind": "Interview",
+    "outcome": "Offer accepted",
+    "title": "Foundations behind a production ML role",
+    "story": "This contributor recalls coding and introductory ML questions in an online assessment, followed by phone interviews. The reported topics included bias and variance, along with how TF-IDF represents text. The entry records an accepted offer.",
+    "lesson": "For squared loss at fixed x, separate squared bias, estimator variance over training sets and irreducible noise. Relate this to a sparse text model. Stronger regularization may stabilize rare-term weights while shrinking useful signals.",
+    "url": "https://www.jointaro.com/interviews/companies/netflix/experiences/machine-learning-engineer-united-states-january-1-2021-accepted-offer-positive-d9769305/",
+    "topics": [
+      "Bias and variance",
+      "Text features",
+      "ML theory"
+    ]
+  },
+  {
+    "company": "NVIDIA",
+    "author": "Yury Kashnitsky",
+    "year": "2024",
+    "location": "Undisclosed",
+    "role": "Senior applied scientist",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "A transformer discussion turns into systems fundamentals",
+    "story": "Kashnitsky recounts discussing model parallelism, DPO and transformers. He found later questions about memory allocation and a backtracking puzzle difficult. He describes the interview as unsuccessful.",
+    "lesson": "Explain where the state of a recursive search lives. Draw the active call frames and the objects they reference. Then implement an explicit stack and compare the maximum number of outstanding states.",
+    "url": "https://yorko.github.io/2024/interviews-23-24/",
+    "topics": [
+      "Systems",
+      "Backtracking",
+      "Parallelism"
+    ]
+  },
+  {
+    "company": "TikTok",
+    "author": "Anonymous · Taro",
+    "year": "2025",
+    "location": "Singapore",
+    "role": "ML engineer",
+    "kind": "Interview",
+    "outcome": "Offer accepted",
+    "title": "An internship story before the coding test",
+    "story": "The contributor reports discussing papers, projects and internship experience, then solving a coding exercise identified as LeetCode 43. The interview ended with questions about the role and team. The entry records an accepted offer.",
+    "lesson": "For decimal strings of lengths m and n, accumulate pairwise digit products in m + n slots and propagate carries from right to left. Normalize a zero result. Practice explaining the O(mn) cost before writing code.",
+    "url": "https://www.jointaro.com/interviews/companies/tiktok/experiences/machine-learning-engineer-singapore-august-27-2025-accepted-offer-positive-db1324e8/",
+    "topics": [
+      "Coding",
+      "Projects",
+      "Complexity"
+    ]
+  },
+  {
+    "company": "OpenAI",
+    "author": "OpenAI",
+    "year": "Undated",
+    "location": "Company-wide",
+    "role": "Engineering",
+    "kind": "Guide",
+    "outcome": "Hiring guide",
+    "title": "How to make a coding decision visible",
+    "story": "OpenAI describes a team-dependent assessment that can involve pairing, a project or a technical test. Its engineering guidance emphasizes design, performance, testing and how candidates communicate. Permitted AI tools vary with the interview.",
+    "lesson": "Before optimizing a batched predictor, state the latency target and show an untuned baseline. Add a test for an empty batch and a malformed record, then explain the throughput trade-off. Confirm tooling rules in advance.",
+    "url": "https://openai.com/interview-guide/",
+    "topics": [
+      "Coding",
+      "Performance",
+      "Testing"
+    ]
+  },
+  {
+    "company": "Anthropic",
+    "author": "Anthropic",
+    "year": "Undated",
+    "location": "Company-wide",
+    "role": "Technical roles",
+    "kind": "Guide",
+    "outcome": "Hiring guide",
+    "title": "Practice in a live coding environment",
+    "story": "Anthropic’s careers page mentions live environments including Colab and CodeSignal. It advises fluency with common syntax and library functions and describes conversations about prior experience and motivation.",
+    "lesson": "Rehearse writing a stable softmax in a fresh notebook. Subtract the maximum along the intended axis before exponentiating finite logits. Check row sums and extreme inputs. Explain what your application should do for an entirely masked row.",
+    "url": "https://www.anthropic.com/careers",
+    "topics": [
+      "ML coding",
+      "Numerics",
+      "Motivation"
+    ]
+  },
+  {
+    "company": "Google DeepMind",
+    "author": "Google DeepMind",
+    "year": "Undated",
+    "location": "Company-wide",
+    "role": "Research and engineering",
+    "kind": "Guide",
+    "outcome": "Hiring guide",
+    "title": "Turn a research disagreement into evidence",
+    "story": "DeepMind outlines initial, skills and final interviews before a decision. Its preparation guide recommends a situation, task, action and result structure for competency questions. The detailed process depends on the role.",
+    "lesson": "Choose a disagreement over an evaluation metric. Give one sentence of context, state your responsibility, describe the analysis you personally ran and report what changed. Explain any remaining uncertainty without inventing a win.",
+    "url": "https://storage.googleapis.com/deepmind-media/DeepMind.com/Assets/Docs/interviewing-at-google-deepmind.pdf#page=2",
+    "topics": [
+      "Behavioral",
+      "Research",
+      "Communication"
+    ]
+  },
+  {
+    "company": "Amazon",
+    "author": "Amazon",
+    "year": "Undated",
+    "location": "Company-wide",
+    "role": "Applied scientist",
+    "kind": "Guide",
+    "outcome": "Hiring guide",
+    "title": "Prepare the science and the decision",
+    "story": "Amazon’s applied scientist guide describes technical screening and a loop that evaluates scientific range, depth, coding and behaviors linked to its Leadership Principles. A project can supply evidence for more than one area.",
+    "lesson": "Use a late-delivery predictor. Define the promise time, exclude features recorded after dispatch if scoring at dispatch, and quantify the cost of a false alarm. Then explain who changed the operating policy and why.",
+    "url": "https://atoz.amazon/en-us/jobs/hiring-process/interview-prep/applied-scientist",
+    "topics": [
+      "Logistics",
+      "Leakage",
+      "Behavioral"
+    ]
+  },
+  {
+    "company": "Meta",
+    "author": "Meta · mirrored PDF",
+    "year": "Undated",
+    "location": "Company-wide",
+    "role": "ML initial screen",
+    "kind": "Guide",
+    "outcome": "Hiring guide",
+    "title": "Explain and test under a short clock",
+    "story": "This copy of Meta’s ML screening handout describes an initial coding session with two problems in roughly 35 minutes. It recommends practicing aloud across several problem families. Check the format for your current role with your recruiter.",
+    "lesson": "Pair a tree traversal with a hash-map task. Budget time to clarify input size, narrate your invariant, write a solution and run a counterexample. Identify which part consumed the most time after the session.",
+    "url": "https://d3no4ktch0fdq4.cloudfront.net/public/course/files/Meta_ML_initial_interview_prep.pdf#page=1",
+    "topics": [
+      "Algorithms",
+      "Coding",
+      "Communication"
+    ]
+  },
+  {
+    "company": "ML hiring",
+    "author": "Eugene Yan & Jason Liu",
+    "year": "2024",
+    "location": "Cross-company",
+    "role": "Interviewer perspective",
+    "kind": "Guide",
+    "outcome": "Practitioner guide",
+    "title": "What interviewers see beyond passing tests",
+    "story": "Yan and Liu discuss interviewing ML engineers. Their examples include validating a warehouse route, exposing an inference service and adapting batch processing to streams. They emphasize how candidates divide work, handle edge cases and respond to feedback.",
+    "lesson": "Design a route validator. First ask whether diagonal moves are legal and whether blocked cells change over time. Separate bounds checks from movement rules. Test a one-cell warehouse and a path that crosses an obstacle.",
+    "url": "https://eugeneyan.com/writing/how-to-interview",
+    "topics": [
+      "Logistics",
+      "Testing",
+      "Software design"
+    ]
+  },
+  {
+    "company": "Frontier labs",
+    "author": "Vlad Feinberg",
+    "year": "2026",
+    "location": "New York",
+    "role": "Pretraining engineering",
+    "kind": "Guide",
+    "outcome": "Practitioner guide",
+    "title": "Make a scaling claim measurable",
+    "story": "Feinberg suggests implementing a small transformer and investigating how scaling changes with architecture. His article connects accelerator limits to measurable performance. A later update says the recruiting invitation in the original post closed.",
+    "lesson": "Compare dense and sparse feed-forward blocks at matched active compute. Report total parameters separately, include routing and communication time, and check whether throughput changes with batch size. Explain any gap between predicted and observed speed.",
+    "url": "https://vladfeinberg.com/2026/05/10/how-to-land-a-job-at-a-frontier-lab.html",
+    "topics": [
+      "Scaling",
+      "MoE",
+      "Performance"
+    ]
+  },
+  {
+    "company": "Google SRE",
+    "author": "Sebastian Kirsch",
+    "year": "2018",
+    "location": "Singapore · conference",
+    "role": "System design interviewer",
+    "kind": "Guide",
+    "outcome": "Practitioner guide",
+    "title": "Put numbers on the system diagram",
+    "story": "In a talk about Google SRE interviews, Kirsch describes asking candidates to design at a concrete scale, provision resources and plan for failures and change. This historical format offers a useful exercise for ML serving.",
+    "lesson": "A replica sustains 80 requests per second at the target latency. At 800 requests per second, ten replicas cover steady load. With a policy limiting planned utilization to 70% and one replica down, provision sixteen total. Round 800 ÷ 56 up to fifteen and add one spare.",
+    "url": "https://research.google/pubs/interviewing-for-systems-design-skills/",
+    "topics": [
+      "Capacity",
+      "System design",
+      "Reliability"
+    ]
+  }
+]

@@ -1,0 +1,1122 @@
+[
+  {
+    "id": "music",
+    "title": "One song at login",
+    "brief": "A listener opens the app on the train. You own one tile. Choose a song the listener will actually play, even with no history or a weak connection.",
+    "constraints": [
+      "10 million tracks",
+      "5,000 requests/s peak",
+      "100 ms server p95"
+    ],
+    "interview": "Before choosing a model, ask who starts playback, what counts as a good listen and whether there is room to explore. Assume a deliberate tap followed by at least 30 seconds of playback. Optimize qualified plays per eligible home open. Watch first-week retention, short skips and exposure concentration by artist.",
+    "tradeoff": "Start with regional popularity and a repeat cap. A two-tower model lets us precompute track vectors and search with one user vector per request. A 128-dimensional FP16 table costs 2.56 GB for 10 million tracks before indexing or replication. A larger sequence model could capture session intent. Test it on the shortlist only if its incremental play lift pays for tail latency and serving cost.",
+    "incident": "Qualified plays per displayed tile rise 8%, but total qualified plays per home open fall. Would you ship?",
+    "mitigation": "Hold the rollout. Decompose plays per open into display rate times plays per displayed tile, assuming one tile per open. A drop in display rate from 100% to 90% turns an 8% relative lift into a 2.8% relative loss. Compare timeouts, eligibility rejects and missing impressions by experiment arm, then analyze all assigned users.",
+    "refs": [
+      {
+        "name": "Google Research · Two-stage recommendation",
+        "url": "https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/"
+      },
+      {
+        "name": "Google · Candidate generation and re-ranking",
+        "url": "https://developers.google.com/machine-learning/recommendation/overview/types"
+      },
+      {
+        "name": "C4 model · Diagram levels",
+        "url": "https://c4model.com/diagrams"
+      }
+    ],
+    "levels": [
+      {
+        "scope": "Home picks",
+        "summary": "The recommendation service owns the choice. The app owns display, playback and the evidence of what happened next.",
+        "nodes": [
+          {
+            "name": "Listener",
+            "type": "Person",
+            "detail": "Opens Home, sees at most one featured track and decides whether to play it."
+          },
+          {
+            "name": "Music app",
+            "type": "External system",
+            "detail": "Requests a choice for this open and reports display and playback separately."
+          },
+          {
+            "name": "Home picks",
+            "type": "Software system",
+            "detail": "Returns one eligible track ID and a decision ID, or a reason for leaving the tile empty."
+          },
+          {
+            "name": "Rights catalog",
+            "type": "External system",
+            "detail": "Owns availability by market and time, including immediate removals."
+          },
+          {
+            "name": "Activity log",
+            "type": "External system",
+            "detail": "Collects home opens, impressions, starts, skips and listening duration under the same decision ID."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Opens Home",
+            "Assign the experiment by listener so repeated visits stay in the same arm. Log eligible opens even when the tile fails."
+          ],
+          [
+            1,
+            2,
+            "Requests one track",
+            "Pass a pseudonymous listener ID, market and current session context. Set a deadline before requesting the tile."
+          ],
+          [
+            2,
+            3,
+            "Checks availability",
+            "Filter the shortlist by current rights and account restrictions. If availability is uncertain, leave the slot empty."
+          ],
+          [
+            1,
+            4,
+            "Logs interactions",
+            "Record display only after the tile actually renders. Deduplicate playback retries before constructing labels."
+          ],
+          [
+            4,
+            2,
+            "Supplies examples",
+            "After the outcome window closes, join decisions to impressions and subsequent listening. Unshown tracks have unknown reactions."
+          ]
+        ],
+        "quiz": "How can a recommender learn about a new artist with no exposure?",
+        "answer": "Seed a candidate from text or audio features and reserve a small randomized share of eligible traffic. Log the exact probability of the displayed choice. Compare qualified plays and skips under this policy before expanding exposure."
+      },
+      {
+        "scope": "Home picks",
+        "summary": "Separate offline learning from online selection. Follow a model release into a live request, then trace the resulting impression back to training.",
+        "nodes": [
+          {
+            "name": "Trainer",
+            "type": "Container · Python",
+            "detail": "Builds time-correct examples and exports a matched user tower, track vectors, ranker and feature schema."
+          },
+          {
+            "name": "Model store",
+            "type": "Container · Object",
+            "detail": "Holds immutable releases. Each manifest identifies the user tower and its compatible retrieval index."
+          },
+          {
+            "name": "Vector search",
+            "type": "Container · ANN",
+            "detail": "Hosts the active approximate nearest-neighbor index and returns a shortlist of up to 200 track IDs."
+          },
+          {
+            "name": "Decision API",
+            "type": "Container · Go",
+            "detail": "Encodes the current listener, calls search, scores candidates and applies eligibility rules before returning the winner."
+          },
+          {
+            "name": "Feature store",
+            "type": "Container · Redis",
+            "detail": "Caches session state, recent artists and regional popularity lists with freshness timestamps."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Writes release",
+            "Split examples by time. Compare retrieval recall at 200 and ranker quality on the same fixed shortlist before a canary."
+          ],
+          [
+            1,
+            2,
+            "Loads track index",
+            "Warm the new index beside the old one. Reject queries that carry an incompatible embedding version."
+          ],
+          [
+            1,
+            3,
+            "Loads model bundle",
+            "Route a small cohort to the matching user encoder and ranker. Preserve the previous bundle for rollback."
+          ],
+          [
+            3,
+            4,
+            "Reads session",
+            "Bound this read to 10 ms. Use a market-specific candidate list when history is absent, stale or unavailable."
+          ],
+          [
+            3,
+            2,
+            "Finds candidates",
+            "Allow 30 ms for retrieval, 40 ms for scoring and checks, and 20 ms for overhead after the session read. Measure the full request distribution."
+          ]
+        ],
+        "quiz": "At peak load, how much scoring capacity is needed?",
+        "answer": "At 5,000 requests per second and 200 candidates per request, provision for up to one million candidate scores per second before retries. Benchmark batched scoring at realistic concurrency, then leave headroom for traffic skew and failover."
+      },
+      {
+        "scope": "Decision API",
+        "summary": "Trace one online request. The score estimates a response, while the final policy decides what the product may show.",
+        "nodes": [
+          {
+            "name": "Request handler",
+            "type": "Component",
+            "detail": "Validates the request, establishes its time budget and binds an experiment arm and release ID."
+          },
+          {
+            "name": "Candidate mixer",
+            "type": "Component",
+            "detail": "Combines personalized retrieval with regional candidates, preserving source and deduplicating by track ID."
+          },
+          {
+            "name": "Play predictor",
+            "type": "Component",
+            "detail": "Estimates the probability of a qualified play given display using a compact model over listener, item and context features."
+          },
+          {
+            "name": "Selection policy",
+            "type": "Component",
+            "detail": "Applies rights, block lists and artist fatigue before selecting a track or returning an empty result."
+          },
+          {
+            "name": "Decision logger",
+            "type": "Component",
+            "detail": "Records the candidate set, selected item, policy version, selection probability and reason codes."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Sets deadline",
+            "Keep enough time for eligibility and logging. A timeout in personalized search falls back to the local regional list."
+          ],
+          [
+            1,
+            2,
+            "Batches features",
+            "Build one bounded feature matrix for the shortlist. Avoid a separate remote read per track."
+          ],
+          [
+            2,
+            3,
+            "Passes probabilities",
+            "Compare probability calibration by market and history depth. The selection policy can still exclude a highly scored track."
+          ],
+          [
+            3,
+            4,
+            "Records decision",
+            "Log any fallback and exploration choice. Attach the decision ID to the app response so later events can be attributed."
+          ]
+        ],
+        "quiz": "Retrieval recall rises but qualified plays stay flat. Where do you look?",
+        "answer": "Trace positive items through deduplication, eligibility, scoring and display. Compare the old and new ranker on identical sets. Check whether recalled tracks survive the policy, whether scores shifted by source and whether the app displayed them."
+      },
+      {
+        "scope": "Selection policy",
+        "summary": "A small typed contract makes the one-slot policy replayable. Walk through 5% uniform exploration over eligible tracks.",
+        "nodes": [
+          {
+            "name": "SelectionPolicy",
+            "type": "Class",
+            "detail": "choose(context, scores, random) returns either a Decision or an explicit no-selection reason."
+          },
+          {
+            "name": "Eligibility",
+            "type": "Interface",
+            "detail": "allow(track, context) returns a verdict and a reason. Unknown rights always exclude a track."
+          },
+          {
+            "name": "EligiblePool",
+            "type": "Value object",
+            "detail": "Stores unique surviving IDs and adjusted scores, with a deterministic tie break by track ID."
+          },
+          {
+            "name": "EpsilonGreedy",
+            "type": "Class",
+            "detail": "pick(pool, ε, random) selects the highest adjusted score with probability 1 − ε and samples uniformly otherwise."
+          },
+          {
+            "name": "Decision",
+            "type": "Record",
+            "detail": "Holds track ID, overall selection probability, candidate count, model version and policy version."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Evaluates filters",
+            "Apply market, user and licensing rules to both normal and fallback candidates. Keep rejection counts for debugging."
+          ],
+          [
+            1,
+            2,
+            "Builds valid pool",
+            "Deduplicate first. Apply a repeat penalty to eligible scores only. An empty pool ends the request without sampling."
+          ],
+          [
+            2,
+            3,
+            "Supplies K tracks",
+            "Use an injected random source so tests can reproduce either branch. With a single candidate, selection is certain."
+          ],
+          [
+            3,
+            4,
+            "Stores probability",
+            "For K eligible tracks, the top item has probability 1 − ε + ε/K. Every other item has probability ε/K. Both paths can select the top item."
+          ]
+        ],
+        "quiz": "With five eligible tracks and ε = 0.05, what probability is logged when the random branch also chooses the top track?",
+        "answer": "Log 0.96. The greedy branch contributes 0.95 and the random branch adds 0.01. Each other track has probability 0.01. Test that the probabilities sum to one and that a forbidden track never appears."
+      }
+    ]
+  },
+  {
+    "id": "grpo",
+    "title": "Train a math solver",
+    "brief": "A university lab can check final integer answers cheaply. Build a Group Relative Policy Optimization (GRPO) loop to improve single-attempt reasoning under a fixed token budget.",
+    "constraints": [
+      "128 prompts per batch",
+      "4 samples per prompt",
+      "512 new tokens per sample"
+    ],
+    "interview": "Ask which answers a verifier can grade, how much generation the budget buys and whether the evaluator allows retries. Assume one attempt at evaluation, a fixed supervised checkpoint as the baseline, and arithmetic prompts split by problem family. Report held-out accuracy, tokens per solution and uncertainty over paired examples.",
+    "tradeoff": "Use a 1B-parameter pilot to validate the verifier and the learning signal. In BF16, weights alone cost roughly 2 GB per copy versus 14 GB for 7B. GRPO removes a learned value model, but generation still scales with group size. Count optimizer state, activations, reference inference and key-value caches before testing a larger policy at equal compute.",
+    "incident": "The training reward climbs from 0.45 to 0.83. Accuracy from an independent grader stays flat and outputs grow twice as long. Keep training?",
+    "mitigation": "Pause and compare the same saved outputs under both graders. Inspect disagreements for ambiguous final answers, permissive parsing and truncation. Check near-duplicates across splits and compare shorter and longer responses at equal decoding budgets. Fix the evaluator and replay a small run from the last validated checkpoint.",
+    "refs": [
+      {
+        "name": "DeepSeekMath · GRPO derivation",
+        "url": "https://arxiv.org/html/2402.03300v3"
+      },
+      {
+        "name": "TRL 0.17 · Loss variants",
+        "url": "https://huggingface.co/docs/trl/v0.17.0/en/grpo_trainer"
+      },
+      {
+        "name": "C4 model · Diagram levels",
+        "url": "https://c4model.com/diagrams"
+      }
+    ],
+    "levels": [
+      {
+        "scope": "GRPO pipeline",
+        "summary": "Three parties own different kinds of evidence. Researchers set the comparison, the training system learns, and a separate evaluator checks generalization.",
+        "nodes": [
+          {
+            "name": "Researcher",
+            "type": "Person",
+            "detail": "Defines the hypothesis, budget, baseline policy, stopping rule and acceptable regressions before training."
+          },
+          {
+            "name": "GRPO pipeline",
+            "type": "Software system",
+            "detail": "Samples completions, verifies them, updates the policy and produces auditable checkpoints."
+          },
+          {
+            "name": "Problem bank",
+            "type": "External system",
+            "detail": "Maintains versioned questions, canonical integer answers and split membership by problem family."
+          },
+          {
+            "name": "Model registry",
+            "type": "External system",
+            "detail": "Keeps the supervised starting checkpoint, tokenizer, candidate policies and associated manifests."
+          },
+          {
+            "name": "Evaluation lab",
+            "type": "External system",
+            "detail": "Loads candidates in a separate job and scores them on held-out tasks with fixed decoding settings."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Submits experiment",
+            "Specify which parameters are trainable, the random seeds and the maximum number of generated tokens."
+          ],
+          [
+            1,
+            2,
+            "Reads training split",
+            "Expose training answers only to the verifier. Keep the held-out family IDs out of the sampler."
+          ],
+          [
+            1,
+            3,
+            "Versions policies",
+            "Start from the agreed supervised model. Publish candidate checkpoints with dataset, code and grader revisions."
+          ],
+          [
+            3,
+            4,
+            "Provides candidates",
+            "Evaluate the baseline and candidate on the same examples. Use a development set for selection and reserve a final untouched test."
+          ],
+          [
+            4,
+            0,
+            "Reports paired scores",
+            "Estimate uncertainty by resampling independent problem families together with all their examples. Include failures and generation cost."
+          ]
+        ],
+        "quiz": "Why can a four-sample training success rate mislead a team shipping a one-attempt solver?",
+        "answer": "For independent draws with constant success probability 0.5, at least one of four succeeds with probability 1 − 0.5⁴ = 93.75%. The probability for one draw is 50%. Measure exactly the decoding policy and retry count the product will use."
+      },
+      {
+        "scope": "GRPO pipeline",
+        "summary": "Run synchronous batches first. A barrier between policy versions makes it possible to reconstruct exactly which distribution generated each token.",
+        "nodes": [
+          {
+            "name": "Coordinator",
+            "type": "Container · Python",
+            "detail": "Assigns prompt groups and unique completion IDs. It waits for a complete batch before advancing the policy version."
+          },
+          {
+            "name": "Rollout workers",
+            "type": "Container · GPU",
+            "detail": "Sample from a frozen behavior policy and retain the chosen token IDs, behavior log probabilities, masks and stopping reason."
+          },
+          {
+            "name": "Verifier pool",
+            "type": "Container · CPU",
+            "detail": "Parses a single final integer and checks it against the expected answer. Operational failures have a separate status."
+          },
+          {
+            "name": "Learner",
+            "type": "Container · PyTorch",
+            "detail": "Groups verified samples, updates the trainable policy and tracks clipping, divergence, gradient norms and effective tokens."
+          },
+          {
+            "name": "Run store",
+            "type": "Container · Object",
+            "detail": "Stores model weights, optimizer and scheduler state, sampling state, input position and committed group IDs."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Dispatches groups",
+            "Four samples for each of 128 prompts yield 512 completions. Draw from the untruncated policy at temperature one so logged probabilities match the learning objective."
+          ],
+          [
+            1,
+            2,
+            "Sends completions",
+            "Use a distinct sample ID for each draw, even if two draws produce identical text. Retry verification using the original output."
+          ],
+          [
+            2,
+            3,
+            "Returns scores",
+            "Reject duplicate sample IDs. Retry infrastructure errors separately from wrong answers, and monitor missing groups by length and difficulty."
+          ],
+          [
+            3,
+            4,
+            "Commits update",
+            "Write checkpoint shards first, then publish a manifest when every shard is durable. Resume only from complete manifests."
+          ],
+          [
+            4,
+            0,
+            "Releases next batch",
+            "Require rollout workers to acknowledge the new policy revision. On restart, restore the input cursor and reconcile already committed group IDs."
+          ]
+        ],
+        "quiz": "What size is the worst-case rollout and what does that tell you about memory?",
+        "answer": "128 × 4 × 512 gives up to 262,144 completion tokens per batch, excluding prompts. This is total work. Peak cache memory depends on concurrent sequences, prompt lengths and the model’s layers and key-value heads. Limit concurrency independently of batch size."
+      },
+      {
+        "scope": "Learner",
+        "summary": "Track three distributions. The old policy generated the tokens, the current policy receives gradients, and a fixed reference anchors the run.",
+        "nodes": [
+          {
+            "name": "Group assembler",
+            "type": "Component",
+            "detail": "Validates prompt ID, behavior revision, sample count, masks and ordered token histories before any reduction."
+          },
+          {
+            "name": "Advantage estimator",
+            "type": "Component",
+            "detail": "Centers the scalar reward within each prompt group and scales it by the population standard deviation with a small floor."
+          },
+          {
+            "name": "Token scorer",
+            "type": "Component",
+            "detail": "Uses teacher forcing on the saved tokens. Computes current and frozen reference log probabilities at the same prefix."
+          },
+          {
+            "name": "Objective",
+            "type": "Component",
+            "detail": "Combines the clipped policy surrogate and a reference penalty on completion tokens. Each response receives equal outer weight here."
+          },
+          {
+            "name": "Update controller",
+            "type": "Component",
+            "detail": "Backpropagates, checks finite gradients, applies the optimizer and commits the next revision."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Groups rewards",
+            "A batch-wide baseline can confuse prompt difficulty with response quality. Keep all four responses together or gather their rewards across workers."
+          ],
+          [
+            1,
+            2,
+            "Attaches advantages",
+            "Broadcast each detached sequence advantage across its generated tokens. Exclude prompt and padding positions."
+          ],
+          [
+            2,
+            3,
+            "Aligns log scores",
+            "Compare each chosen token against its previous prefix. A one-position shift corrupts the ratio even when the policies match."
+          ],
+          [
+            3,
+            4,
+            "Supplies loss",
+            "Use two optimization passes on a fixed rollout in this exercise. Keep behavior scores fixed and recompute current scores after the first pass."
+          ]
+        ],
+        "quiz": "What happens for rewards [1, 1, 0, 0] and for [1, 1, 1, 1]?",
+        "answer": "The first group has mean 0.5 and population deviation 0.5, giving advantages [1, 1, −1, −1]. The second group has zero centered rewards, so the floor yields zero advantages. A separate reference penalty can still contribute gradients. Track how often groups are flat."
+      },
+      {
+        "scope": "Objective",
+        "summary": "Follow a single token into the original per-response reduction. Other GRPO variants change the denominator, which changes the relative influence of long answers.",
+        "nodes": [
+          {
+            "name": "TokenBatch",
+            "type": "Record",
+            "detail": "Contains aligned current, old and reference log probabilities, detached advantages and valid completion masks."
+          },
+          {
+            "name": "policyRatio",
+            "type": "Function",
+            "detail": "Returns ρ = exp(log πcurrent − log πold). Only the current policy receives a gradient."
+          },
+          {
+            "name": "clippedGain",
+            "type": "Function",
+            "detail": "Returns min(ρA, clip(ρ, 1 − ε, 1 + ε)A). Clipping removes some incentives to move further, without imposing a hard bound."
+          },
+          {
+            "name": "referenceCost",
+            "type": "Function",
+            "detail": "For d = log πref − log πcurrent, compute exp(d) − d − 1. This sampled penalty vanishes when both probabilities match."
+          },
+          {
+            "name": "maskedLoss",
+            "type": "Function",
+            "detail": "Averages −gain + β × cost over valid tokens in each completion, then averages across the group. Reject empty masks explicitly."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Pairs old and new",
+            "Use full precision for sensitive log differences. On the first pass, identical policies and matching numerics should give ratios near one."
+          ],
+          [
+            1,
+            2,
+            "Applies sign of A",
+            "With ε = 0.2, ρ = 1.4 and A = 1, gain is 1.2. With A = −1, the minimum is −1.4. The sign matters."
+          ],
+          [
+            0,
+            3,
+            "Compares reference",
+            "Keep the reference frozen. The expression estimates forward KL in expectation under current-policy draws at a fixed prefix. Reused old samples can bias that estimate."
+          ],
+          [
+            2,
+            4,
+            "Negates gain",
+            "A minimizer needs the negative surrogate. Verify with a tiny batch where a positive-advantage action should become more likely."
+          ],
+          [
+            3,
+            4,
+            "Adds penalty",
+            "Set β explicitly. Track the sampled penalty, output lengths and held-out accuracy together when tuning it."
+          ]
+        ],
+        "quiz": "A two-token answer and an eight-token answer share the batch. Which one contributes more weight?",
+        "answer": "Under the per-response average each gets half. Each token in the short answer carries four times the weight of a token in the long one. A global token mean instead gives the long answer 80% of the weight. Compare length distributions when changing the reduction."
+      }
+    ]
+  },
+  {
+    "id": "eta",
+    "title": "Parcel delivery ETA",
+    "brief": "A courier leaves the depot with 70 stops. A recipient is deciding when to leave work. Predict when the courier will first attempt delivery and update the estimate as the route changes.",
+    "constraints": [
+      "70 stops per route",
+      "90% on-time target",
+      "60 s update target"
+    ],
+    "interview": "Clarify whether the label means a first attempt or a successful handoff. Ask what a late promise costs relative to an overly cautious one. Assume a typical arrival estimate plus a ‘by’ time targeting 90% coverage. Track the fraction of first attempts by that time alongside excess waiting, missed attempts and repeated forecast changes.",
+    "tradeoff": "Start with the planned route plus a historical buffer by depot and hour. Train shallow quantile trees on residual minutes to capture interactions among traffic, stop count and service time on CPU. A sequence model may learn how delays propagate across stops. Adopt it only if later-week tests show better tail calibration and tighter promises at the same coverage after including feature and serving costs.",
+    "incident": "Network-wide coverage is 90%. A new depot is at 68% and many parcels have no final scan. Can you just widen its promises?",
+    "mitigation": "Audit whether missing scans cluster on delayed routes. Compare mature cohorts with dispatch records, and bound coverage by treating unresolved cases first as all late and then as all on time. Use a conservative regional fallback while collecting reliable outcomes. Recalibrate on recent complete routes and check the tradeoff with waiting time.",
+    "refs": [
+      {
+        "name": "Instacart · Delivery quantile regression",
+        "url": "https://tech.instacart.com/how-instacart-delivers-on-time-using-quantile-regression-2383e2e03edb"
+      },
+      {
+        "name": "Uber Engineering · Routing residuals",
+        "url": "https://www.uber.com/gb/en/blog/deepeta-how-uber-predicts-arrival-times/"
+      },
+      {
+        "name": "C4 model · Diagram levels",
+        "url": "https://c4model.com/diagrams"
+      }
+    ],
+    "levels": [
+      {
+        "scope": "ETA service",
+        "summary": "A prediction is a customer commitment. Preserve the first promise as well as later updates so a moving deadline cannot hide misses.",
+        "nodes": [
+          {
+            "name": "Courier",
+            "type": "Person",
+            "detail": "Follows the route, confirms actual stops and records the first attempt, including unsuccessful handoffs."
+          },
+          {
+            "name": "Dispatch platform",
+            "type": "External system",
+            "detail": "Owns planned stops, route revisions, departure scans and actual outcomes. It labels both occurrence and receipt times."
+          },
+          {
+            "name": "ETA service",
+            "type": "Software system",
+            "detail": "Publishes a typical arrival and a conservative by-time for every pending parcel. Owns forecast history and calibration."
+          },
+          {
+            "name": "Tracking app",
+            "type": "External system",
+            "detail": "Shows current estimates in local time and asks for notification consent. It can display uncertainty when data is stale."
+          },
+          {
+            "name": "Recipient",
+            "type": "Person",
+            "detail": "Uses the forecast to plan availability. A late promise can waste a trip or cause a missed handoff."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Scans a stop",
+            "A scan records progress even if the handset uploads it later. Keep route revision and scan ID for replay."
+          ],
+          [
+            1,
+            2,
+            "Emits route update",
+            "Send remaining stop order, a routing baseline and observed service times. A route change invalidates predictions for all affected parcels."
+          ],
+          [
+            2,
+            3,
+            "Publishes estimates",
+            "Attach the forecast timestamp, route revision and quality flag. The app ignores superseded revisions."
+          ],
+          [
+            3,
+            4,
+            "Shows a by-time",
+            "Explain the estimate as uncertain. Suppress tiny changes in notifications while keeping actual delays visible."
+          ]
+        ],
+        "quiz": "Why score the dispatch forecast and the latest update separately?",
+        "answer": "The dispatch promise guides planning. A forecast issued one minute before arrival has far more information. Freeze the first promise, then compare later forecasts at matched horizons and report revision counts. This prevents frequent updates from manufacturing better scores."
+      },
+      {
+        "scope": "ETA service",
+        "summary": "An event stream feeds online prediction and offline replay. The historical path must reconstruct exactly what was knowable when the forecast was made.",
+        "nodes": [
+          {
+            "name": "Route stream",
+            "type": "Container · Kafka",
+            "detail": "Partitions events by route. Each event carries occurrence time, receipt time, event ID and dispatch revision."
+          },
+          {
+            "name": "State builder",
+            "type": "Container · Flink",
+            "detail": "Deduplicates scans and emits a snapshot of pending stops, route order, traffic and observed service times."
+          },
+          {
+            "name": "Forecast worker",
+            "type": "Container · Python",
+            "detail": "Scores all remaining stops together, checks feature freshness and publishes versioned predictions to tracking."
+          },
+          {
+            "name": "History store",
+            "type": "Container · Parquet",
+            "detail": "Persists immutable snapshots, model versions, displayed estimates and later outcomes. Keeps the original prediction for each cohort."
+          },
+          {
+            "name": "Training job",
+            "type": "Container · Python",
+            "detail": "Reconstructs point-in-time examples, fits quantile models and tests them on later routes before releasing a bundle."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Delivers scans",
+            "Process duplicate event IDs once. A delayed scan can update current state while preserving earlier snapshots unchanged."
+          ],
+          [
+            1,
+            2,
+            "Sends route state",
+            "Coalesce bursts for the same route within the freshness budget. Compute shared route features once and score pending stops as a batch."
+          ],
+          [
+            2,
+            3,
+            "Logs predictions",
+            "Write a stable key derived from route revision, snapshot and parcel. Preserve exactly what the recipient was shown."
+          ],
+          [
+            0,
+            3,
+            "Appends outcomes",
+            "Link first-attempt events to prior forecasts. Distinguish cancellation, missing evidence and parcels still in transit."
+          ],
+          [
+            3,
+            4,
+            "Replays history",
+            "Hold out complete routes from later weeks. Fit feature statistics only on the training period, then calibrate on a separate time window."
+          ],
+          [
+            4,
+            2,
+            "Releases model",
+            "Compare coverage, pinball loss and forecast stability with the incumbent on identical routes. Roll out by depot with a rollback threshold."
+          ]
+        ],
+        "quiz": "A van has 70 stops and sends one scan after each stop. How many remaining-stop predictions does a full refresh require?",
+        "answer": "Include departure and count 70 + 69 + … + 1 = 2,485 predictions per route. At 10,000 routes that is 24.85 million per day under these assumptions. Size for synchronized peaks and retries. Use route-level vectorization before adding workers."
+      },
+      {
+        "scope": "Forecast worker",
+        "summary": "Predict the residual between a routing estimate and the observed first attempt. A second quantile captures asymmetric delay costs.",
+        "nodes": [
+          {
+            "name": "Snapshot check",
+            "type": "Component",
+            "detail": "Verifies route revision, event freshness, pending parcel IDs and time units. Flags incomplete inputs for a fallback estimate."
+          },
+          {
+            "name": "Feature builder",
+            "type": "Component",
+            "detail": "Builds stop index, planned travel, observed service pace and local calendar features using the snapshot cutoff."
+          },
+          {
+            "name": "Residual predictor",
+            "type": "Component",
+            "detail": "Estimates the conditional median and 90th percentile of actual remaining minutes minus baseline minutes."
+          },
+          {
+            "name": "Promise policy",
+            "type": "Component",
+            "detail": "Restores absolute times, applies a calibrated offset to the upper estimate and enforces nonnegative ordered outputs."
+          },
+          {
+            "name": "Publisher",
+            "type": "Component",
+            "detail": "Writes estimates with model ID and fallback reason. Avoids notifying for negligible shifts and rejects stale writes."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Freezes inputs",
+            "Require receipt time at or before the forecast cutoff, including traffic revisions. A later correction is unavailable to an earlier prediction."
+          ],
+          [
+            1,
+            2,
+            "Batches stop rows",
+            "Carry the routing baseline as a feature. The residual model can learn that the same traffic delay matters more with many stops left."
+          ],
+          [
+            2,
+            3,
+            "Returns quantiles",
+            "Use pinball loss. At the 0.9 quantile an underestimate by ten minutes costs nine loss units and an overestimate by ten costs one."
+          ],
+          [
+            3,
+            4,
+            "Issues promise",
+            "Commit only if the input revision is still current. Store both raw and displayed values to measure the effect of rounding and adjustment."
+          ]
+        ],
+        "quiz": "The routing service receives a major upgrade. Can the residual model stay the same?",
+        "answer": "Re-evaluate first. A changed baseline shifts the target residual even if driving behavior stays fixed. Log both route estimates on the same snapshots, replay against actual times and recalibrate or retrain before switching the matched bundle."
+      },
+      {
+        "scope": "Promise policy",
+        "summary": "Convert duration predictions to customer-facing timestamps. Keep rounding, calibration and fallback decisions independently testable.",
+        "nodes": [
+          {
+            "name": "ForecastInput",
+            "type": "Record",
+            "detail": "Holds a UTC issue time, baseline minutes, median and upper residuals, calibration cohort and freshness flag."
+          },
+          {
+            "name": "restoreMinutes",
+            "type": "Function",
+            "detail": "Adds the known baseline to each residual quantile. A stale input uses a depot fallback from historically similar routes."
+          },
+          {
+            "name": "calibrateUpper",
+            "type": "Function",
+            "detail": "Adds a held-out 90th percentile of signed upper-bound errors for a sufficiently large cohort. Sparse depots use a broader region."
+          },
+          {
+            "name": "orderBounds",
+            "type": "Function",
+            "detail": "Clamps the median at zero and the upper value at least to the median. Logs every crossing so the model can be investigated."
+          },
+          {
+            "name": "Promise",
+            "type": "Record",
+            "detail": "Contains UTC timestamps, forecast version, original issue time, fallback flag and a customer-facing upper time rounded upward."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Restores baseline",
+            "For a 40-minute route estimate and residuals of −3 and +12 minutes, the raw forecasts are 37 and 52 minutes."
+          ],
+          [
+            1,
+            2,
+            "Adjusts upper tail",
+            "If actual minus predicted upper time has a held-out 90th percentile of +2 minutes, use 54 minutes. Recheck on later weeks for drift."
+          ],
+          [
+            2,
+            3,
+            "Checks ordering",
+            "The median stays at 37 and the upper bound at 54. A median and a 90th percentile would cover about 40% between them for a continuous, well-calibrated forecast."
+          ],
+          [
+            3,
+            4,
+            "Rounds for display",
+            "At 10:00 UTC, the median is 10:37 and the adjusted upper is 10:54. Rounding the latter up to five minutes gives 10:55. Score the displayed value too."
+          ]
+        ],
+        "quiz": "Would adding the 90th percentile of each remaining stop time yield the route’s 90th percentile?",
+        "answer": "Quantiles generally do not add. For two independent stops each taking zero extra minutes with probability 0.92 and ten otherwise, each 90th percentile is zero. Both are zero with probability 0.8464, so the summed delay has a 90th percentile of ten minutes. Model the total or simulate joint paths."
+      }
+    ]
+  },
+  {
+    "id": "rag",
+    "title": "Research copilot",
+    "brief": "A graduate student asks whether two papers used the same evaluation split. Build a retrieval-augmented generation (RAG) assistant that can cite each claim or say which evidence is missing.",
+    "constraints": [
+      "2 million passages",
+      "3 s p95 full answer",
+      "4,096 context tokens"
+    ],
+    "interview": "Ask whether a paper title alone suffices as evidence, who may read lab notes and how the team values abstention. Assume passage-level citations, access limited to the student’s collections, and a short comparison. Score retrieval recall for both papers, claim support, citation completeness and the fraction of answerable questions that receive a useful answer.",
+    "tradeoff": "Start with lexical search and highlighted excerpts. Add a dense encoder if paraphrases cause misses. Two million 384-dimensional FP16 vectors occupy 1.536 GB before index overhead. A cross-encoder can compare query and passage jointly but must run for each pair. Re-rank a small pool and test whether the citation improvement pays for the extra latency before scaling the generator.",
+    "incident": "Citation links all open, yet the assistant confidently says two papers share the same split. One source only names the dataset. What failed?",
+    "mitigation": "Check the trace in order. Did retrieval find both split definitions, did packing preserve their qualifiers, and did each claim follow from its cited span? Replace retrieved text with expert-selected passages to isolate generation errors. If one paper omits split details, answer only the supported part and explicitly leave equivalence unresolved.",
+    "refs": [
+      {
+        "name": "Lewis et al. · Retrieval-augmented generation",
+        "url": "https://arxiv.org/abs/2005.11401"
+      },
+      {
+        "name": "Sentence Transformers · Retrieve and re-rank",
+        "url": "https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html"
+      },
+      {
+        "name": "Microsoft Learn · Reciprocal rank fusion",
+        "url": "https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking"
+      },
+      {
+        "name": "Gao et al. · Citation evaluation",
+        "url": "https://arxiv.org/abs/2305.14627"
+      },
+      {
+        "name": "C4 model · Diagram levels",
+        "url": "https://c4model.com/diagrams"
+      }
+    ],
+    "levels": [
+      {
+        "scope": "Paper assistant",
+        "summary": "The student needs a verifiable comparison. The library owns source versions, the university controls access and the assistant owns the evidence behind each answer.",
+        "nodes": [
+          {
+            "name": "Student",
+            "type": "Person",
+            "detail": "Asks a comparison question, checks citations against the original and flags unsupported statements."
+          },
+          {
+            "name": "Paper assistant",
+            "type": "Software system",
+            "detail": "Finds relevant passages in permitted collections, synthesizes a short comparison and links evidence to each claim."
+          },
+          {
+            "name": "Campus identity",
+            "type": "External system",
+            "detail": "Provides verified group membership and collection permissions. Revocations must take effect for future responses."
+          },
+          {
+            "name": "Lab library",
+            "type": "External system",
+            "detail": "Maintains papers, internal notes, amendments, withdrawals, page anchors and document access rules."
+          },
+          {
+            "name": "Lab curator",
+            "type": "Person",
+            "detail": "Approves collections, corrects metadata and adds assessed examples for difficult comparisons."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Asks a comparison",
+            "Preserve both paper identifiers and the requested attribute, such as the test split. Resolve ambiguous titles before retrieval."
+          ],
+          [
+            1,
+            2,
+            "Checks permissions",
+            "Resolve collection scope for this request. Restrict search and generation to authorized material and fail closed if permissions are unknown."
+          ],
+          [
+            1,
+            3,
+            "Reads approved text",
+            "Consume versioned text and deletion updates. Recheck source status before releasing claims or opening a citation."
+          ],
+          [
+            4,
+            3,
+            "Maintains corpus",
+            "Keep revisions separate so a corrected appendix cannot silently change what an earlier answer cited."
+          ]
+        ],
+        "quiz": "What if the student can access one source but cannot establish the identity or availability of the other?",
+        "answer": "Provide evidence for the accessible paper and explain that the available sources cannot establish equivalence. Ask for a public reference or a more precise title. Avoid disclosing private collection titles or metadata."
+      },
+      {
+        "scope": "Paper assistant",
+        "summary": "Index passages asynchronously. At question time, retrieve and verify the evidence before presenting a short answer.",
+        "nodes": [
+          {
+            "name": "Indexer",
+            "type": "Container · Python",
+            "detail": "Parses documents by heading and paragraph, attaches page anchors and emits normalized text, embeddings and permission metadata."
+          },
+          {
+            "name": "Search index",
+            "type": "Container · Search",
+            "detail": "Stores lexical postings, dense vectors and immutable passage IDs tagged by source version, section and collection."
+          },
+          {
+            "name": "Answer API",
+            "type": "Container · Python",
+            "detail": "Resolves scope, orchestrates retrieval and evidence selection, validates generated citations and returns a structured answer."
+          },
+          {
+            "name": "Inference server",
+            "type": "Container · GPU",
+            "detail": "Runs a compact re-ranker and an instruction model inside the approved environment. Queues and token limits are explicit."
+          },
+          {
+            "name": "Trace store",
+            "type": "Container · SQL",
+            "detail": "Stores restricted request metadata, source revision IDs, stage timings and review labels with a short retention period."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Indexes revisions",
+            "Use stable passage IDs within a revision. Build parallel indexes during an embedding migration, then switch the query encoder and index together."
+          ],
+          [
+            2,
+            1,
+            "Queries both indexes",
+            "Run lexical and dense retrieval in parallel with the same access constraints. Retrieve exact paper codes and semantic matches in one candidate pool."
+          ],
+          [
+            2,
+            3,
+            "Ranks and drafts",
+            "Batch the top 24 candidate pairs for re-ranking. Pass only the selected passages for a short draft with explicit citation IDs."
+          ],
+          [
+            2,
+            4,
+            "Records evidence",
+            "Record authorized passage IDs considered, selected and cited, plus the fallback reason. Limit retention and keep private text out of general analytics."
+          ]
+        ],
+        "quiz": "How would you defend a three-second p95 target for the full response?",
+        "answer": "Set deadlines for access and search at 350 ms, re-ranking at 350 ms, generation at 2,000 ms and checks plus overhead at 300 ms. An 80-token answer in two seconds needs at least 40 tokens per second before accounting for prefill. Benchmark end to end under load and return excerpts if drafting would exceed the deadline."
+      },
+      {
+        "scope": "Answer API",
+        "summary": "Follow one two-paper question. Distinguish whether the right passages were found, selected and actually used.",
+        "nodes": [
+          {
+            "name": "Query planner",
+            "type": "Component",
+            "detail": "Resolves document versions and decomposes a comparison into one evidence requirement per paper."
+          },
+          {
+            "name": "Hybrid retriever",
+            "type": "Component",
+            "detail": "Retrieves authorized lexical and dense lists, fuses them by rank and removes duplicate passage IDs."
+          },
+          {
+            "name": "Evidence packer",
+            "type": "Component",
+            "detail": "Re-ranks, caps redundant passages and budgets space for both sources. Carries page and revision IDs into the prompt."
+          },
+          {
+            "name": "Draft adapter",
+            "type": "Component",
+            "detail": "Requests a compact structured response with claims, source IDs and an explicit missing-evidence field."
+          },
+          {
+            "name": "Citation checker",
+            "type": "Component",
+            "detail": "Validates IDs, current permissions and source versions. Flags weak support for abstention or review using a separately evaluated check."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Searches per paper",
+            "Use the paper identifier as a scope constraint and the split description as the query. Include appendix sections, where protocols often live."
+          ],
+          [
+            1,
+            2,
+            "Delivers candidates",
+            "Measure recall of both required spans before re-ranking. If one paper is missing, record the gap while preserving the useful evidence."
+          ],
+          [
+            2,
+            3,
+            "Allocates context",
+            "Reserve 768 tokens for instructions and question, 256 for output and 3,072 for evidence including citation headers. Check with the actual model tokenizer."
+          ],
+          [
+            3,
+            4,
+            "Validates claims",
+            "Reject IDs outside the evidence pack and require support for each side of a comparison. Route low-confidence claims to a partial answer with source excerpts."
+          ]
+        ],
+        "quiz": "A new re-ranker improves average relevance, but comparison accuracy drops. How could both be true?",
+        "answer": "The highest scores may all come from one paper. Measure both-source coverage at the retrieval and packing stages. Compare against a packer that reserves one supported span per required paper before filling the rest by relevance."
+      },
+      {
+        "scope": "Hybrid retriever",
+        "summary": "Implement reciprocal rank fusion (RRF) as a small deterministic function. Preserve the input ranks so a reviewer can explain each selection.",
+        "nodes": [
+          {
+            "name": "SearchPlan",
+            "type": "Record",
+            "detail": "Carries normalized query, allowed source revisions, candidate limit and a shared deadline for both retrieval paths."
+          },
+          {
+            "name": "LexicalSearch",
+            "type": "Interface",
+            "detail": "Returns one-based BM25 ranks over permitted passages. Particularly useful for paper acronyms and exact benchmark identifiers."
+          },
+          {
+            "name": "VectorSearch",
+            "type": "Interface",
+            "detail": "Returns one-based nearest-neighbor ranks from a query encoder paired with the active document index."
+          },
+          {
+            "name": "fuseRanks",
+            "type": "Function",
+            "detail": "For each passage, sum 1 / (60 + rank) over lists containing it. Deduplicate within lists and break score ties by passage ID."
+          },
+          {
+            "name": "CandidateSet",
+            "type": "Record",
+            "detail": "Returns ordered passage IDs, their source ranks, retrieval status and a flag when one search path timed out."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Finds exact terms",
+            "Issue a bounded lexical search. Suppose passage A ranks first and B ranks second."
+          ],
+          [
+            0,
+            2,
+            "Finds paraphrases",
+            "Search independently under the same scope. Suppose B ranks third and A is absent from the dense list."
+          ],
+          [
+            1,
+            3,
+            "Adds lexical ranks",
+            "The lexical list contributes 1/61 to A and 1/62 to B. A missing passage contributes zero in that list."
+          ],
+          [
+            2,
+            3,
+            "Adds dense ranks",
+            "B gains 1/63 and reaches about 0.0320. A remains around 0.0164. Their raw lexical and vector scores need no common scale."
+          ],
+          [
+            3,
+            4,
+            "Returns top matches",
+            "B outranks A under this rule. Preserve the lists and ranks for inspection. A higher fusion score alone cannot establish factual support."
+          ]
+        ],
+        "quiz": "What if the vector index times out on a question with exact paper IDs?",
+        "answer": "Return authorized lexical results with a degraded status. Continue only if each claim has sufficient evidence. Track incomplete answers by retrieval mode, and test paraphrase-heavy queries separately before treating this fallback as adequate."
+      }
+    ]
+  }
+]
