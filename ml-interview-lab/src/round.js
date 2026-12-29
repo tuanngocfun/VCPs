@@ -164,7 +164,10 @@ function roundView(q) {
       </div>
     </section>
 
-    <section data-trace aria-label="Interactive example"></section>
+    <section data-stage aria-label="Core idea animation"></section>
+    ${scenes[q.id] && q.id !== 'cache'
+      ? `<details class="panel numbers" data-numbers><summary>${q.category === 'Behavioral' ? 'Rehearse the wording' : 'Check the numbers'} <small class="muted">${q.category === 'Behavioral' ? 'Sample sentences, line by line' : 'Step through a small example with its pseudocode'}</small>${icon('down', 18)}</summary><section data-trace aria-label="Interactive example"></section></details>`
+      : '<section data-trace aria-label="Interactive example"></section>'}
     <section class="round-lab-slot" id="round-lab-slot" hidden></section>
 
     <section class="panel round-walkthrough" aria-label="3-stage interview walkthrough">
@@ -235,6 +238,10 @@ function roundView(q) {
 
   const traceSlot = qSel('[data-trace]');
   const stopTrace = mountTrace(q, traceSlot);
+  const numbers = qSel('[data-numbers]');
+  if (numbers) numbers.ontoggle = () => { if (!numbers.open) stopTrace(); };
+  const stageSlot = qSel('[data-stage]');
+  const stopStage = mountStage(q, stageSlot);
 
   // Mount interactive visual lab if available for this question
   const labSlot = qSel('#round-lab-slot');
@@ -288,7 +295,9 @@ function roundView(q) {
 
   function renderMockBar() {
     traceSlot.hidden = mock.active;
-    if (mock.active) stopTrace();
+    if (numbers) numbers.hidden = mock.active;
+    stageSlot.hidden = mock.active || !scenes[q.id];
+    if (mock.active) { stopTrace(); stopStage(); }
     const bar = qSel('[data-mock-bar]');
     const debriefEl = qSel('[data-mock-debrief]');
     syncMockClockUI();
