@@ -1,0 +1,64 @@
+.stage-core{padding:22px 24px;min-width:0}
+.cs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.cs-head h2{margin-top:4px;font-size:28px}
+.cs-idea{margin:8px 0 16px;color:#454a67;font-size:17px;max-width:82ch}
+.cs-screen{background:#14182b;color:#f3f4ff;border-radius:16px;overflow:hidden}
+.cs-bar{display:flex;gap:14px;align-items:stretch;padding:12px 16px;border-bottom:1px solid #343954}
+.cs-play{background:#efeaff;color:#292142;border-radius:9px;min-width:96px;min-height:40px;display:inline-flex;gap:7px;align-items:center;justify-content:center;font-size:14px}
+.cs-play:hover{background:#d0c1ff}
+.cs-beats{list-style:none;margin:0;padding:0;display:flex;flex:1;gap:6px;min-width:0}
+.cs-beats li{flex:1;min-width:0}
+.cs-beats button{width:100%;height:100%;position:relative;overflow:hidden;background:#222842;border-radius:9px;color:#c3cae6;font-size:13.5px;padding:7px 10px 10px;display:flex;gap:7px;align-items:center;text-align:left}
+.cs-beats button:hover{background:#323a5e}
+.cs-beats button[aria-current=step]{color:#fff;background:#373061}
+.cs-beats span{color:#a893ff;font-weight:800}
+.cs-beats b{font-weight:650}
+.cs-beats i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#a795ff;transform-origin:left;transform:scaleX(var(--fill,0))}
+.cs-panels{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#343954}
+.cs-panel{margin:0;min-width:0;display:flex;flex-direction:column;background:#181e33}
+.cs-panel figcaption{padding:12px 18px 2px;font:700 17px/1.3 Outfit,sans-serif;color:#ffb4c1}
+.cs-side1 figcaption{color:#7fe9d1}
+.cs-neutral figcaption{color:#d9dcf5}
+.cs-panel svg{display:block;width:100%;height:auto;flex:1}
+.cs-panel svg text{font-family:"DM Sans",sans-serif;font-variant-numeric:tabular-nums}
+.cs-panel svg .cs-mono{font-family:ui-monospace,Consolas,monospace}
+.cs-spin{cursor:grab;touch-action:pan-y}.cs-spin:active{cursor:grabbing}
+.cs-read{padding:9px 18px 13px;min-height:50px;border-top:1px solid #2b3150;font-size:16px;line-height:1.4;font-variant-numeric:tabular-nums}
+.cs-read .is-bad{color:#ff9fb0}.cs-read .is-good{color:#7fe9d1}.cs-read .is-plain{color:#d5daf4}
+.cs-read strong{font-weight:700}
+.cs-caption{display:flex;gap:14px;align-items:baseline;padding:15px 18px 17px;border-top:1px solid #343954;min-height:84px;background:#1b2038}
+.cs-caption>span{color:#a893ff;font-weight:800;font-size:13px;white-space:nowrap}
+.cs-caption p{font-size:16.5px;line-height:1.55;color:#eceefb;max-width:88ch}
+.cs-screen .eq-code{color:#ffdc94;background:#ffffff14}
+.cs-lock,.cs-lock body{overflow:hidden}
+.cs-large{position:fixed;inset:0;z-index:60;border-radius:0;overflow:auto;padding:14px 22px;display:flex;flex-direction:column}
+.cs-large .cs-screen{flex:1;display:flex;flex-direction:column;min-height:0}
+.cs-large .cs-panels{flex:1;min-height:0}
+.cs-large .cs-panel{min-height:0}
+.cs-large .cs-panel svg{min-height:0;height:100%}
+.cs-large .cs-idea{margin:4px 0 10px;max-width:none}
+.numbers{padding:0;overflow:hidden}
+.numbers>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:16px 24px;font-weight:700;font-size:16px}
+.numbers>summary::-webkit-details-marker{display:none}
+.numbers>summary small{font-weight:500;font-size:14px}
+.numbers>summary .icon{margin-left:auto;transition:transform .2s;color:var(--purple)}
+.numbers[open]>summary .icon{transform:rotate(180deg)}
+.numbers .trace{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+@media(max-width:760px){
+ .stage-core{padding:16px 12px}
+ .cs-head h2{font-size:24px}
+ .cs-idea{font-size:15.5px}
+ .cs-panels{grid-template-columns:1fr}
+ .cs-bar{padding:10px;gap:8px;flex-wrap:wrap}
+ .cs-play{width:100%}
+ .cs-beats{flex-basis:100%}
+ .cs-beats button{padding:8px 4px 11px;justify-content:center}
+ .cs-beats b{display:none}
+ .cs-panel figcaption{padding:11px 13px 0;font-size:16px}
+ .cs-read{padding:7px 13px 11px;min-height:0;font-size:15px}
+ .cs-caption{padding:13px;position:sticky;bottom:0;min-height:0}
+ .cs-caption p{font-size:15px}
+ .cs-large{padding:10px}.cs-large .cs-screen{overflow:visible;display:block}
+ .numbers>summary{padding:14px 14px}.numbers>summary small{display:none}
+}
+@media print{.stage-core .cs-bar,.cs-full{display:none}}
