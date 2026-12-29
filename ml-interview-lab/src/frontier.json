@@ -1,0 +1,604 @@
+[
+  {
+    "id": "llm-serving",
+    "title": "LLM Inference Serving Stack",
+    "category": "Systems",
+    "difficulty": "Hard",
+    "minutes": 24,
+    "scenario": "Your inference team serves a 70B BF16 GQA decoder (80 layers, 64 query heads, 8 KV heads, head dim 128) across H100 GPUs at 1,200 requests/s peak. Prompts range from 512 to 16,384 tokens, many share a 2,000-token system prompt, and product SLOs demand TTFT under 300 ms and p95 inter-token latency (ITL) under 35 ms.",
+    "prompt": "Design the LLM serving stack from static batching to iteration-level continuous batching, PagedAttention KV block tables with prefix caching, and Prefill/Decode disaggregation justified by the GPU roofline.",
+    "stages": [
+      {
+        "name": "Eliminate batching bubbles",
+        "ask": "Why do static batches waste GPU utilization and cause p95 ITL spikes when prompt and output lengths vary?",
+        "context": "Under static batching, a batch of 32 requests waits for the single longest 1,024-token generation before admitting new prompts. Meanwhile, an incoming 8,192-token prefill shares the same engine as active decode steps.",
+        "task": "Explain iteration-level continuous batching and chunked prefill. Define the per-step token budget that protects decode ITL while keeping Tensor Cores utilized.",
+        "hints": [
+          "Compare request-level scheduling (finish all sequences in a batch) against token-step scheduling (insert/evict sequences after every forward pass).",
+          "Trace what happens to active decode latency when an unchunked 8k prompt runs a single 250 ms prefill step on the same GPU.",
+          "Cap total tokens processed per iteration (e.g., 512-2048): schedule all active decode tokens first, then fill the remaining budget with prefill chunks."
+        ]
+      },
+      {
+        "name": "Page KV cache and share prefixes",
+        "ask": "How much HBM does the 70B KV cache consume per token, and how do we eliminate fragmentation and redundant system-prompt compute?",
+        "context": "The 70B GQA model runs tensor-parallel TP=4 across four 80 GB H100s (320 GB total HBM, ~140 GB for BF16 weights). Over 70% of requests share identical system instructions and tool definitions.",
+        "task": "Compute KV bytes per token (total and per TP rank), design a PagedAttention logical-to-physical block table with 16-token blocks, and show how content-hashed prefix caching enables zero-copy sharing.",
+        "hints": [
+          "Evaluate 2 * L * n_kv * d_h * b with L=80, n_kv=8, d_h=128, b=2 bytes; then divide by TP=4 per GPU.",
+          "Notice that contiguous pre-allocation to max_seq_len wastes memory on reserved future slots and external fragmentation between variable-length sequences.",
+          "Hash each full 16-token block chained with its parent block hash (radix/prefix tree); bump ref_count on cache hit and copy-on-write only when a partially filled tail block diverges."
+        ]
+      },
+      {
+        "name": "Disaggregate prefill and decode",
+        "ask": "Even with chunked prefill, why do frontier clusters split prefill and decode onto separate GPU pools?",
+        "context": "An H100 SXM5 delivers ~989 TFLOPS BF16 Tensor Core compute and 3.35 TB/s HBM3 bandwidth (~295 FLOPs/byte ridge point). With TP=4, weights are ~35 GB per GPU and aggregate HBM bandwidth is 13.4 TB/s.",
+        "task": "Contrast prefill and decode arithmetic intensity on the roofline, compute the TP=4 decode ITL bandwidth floor, and specify how Prefill/Decode (P/D) disaggregation with prefix-aware routing eliminates interference.",
+        "hints": [
+          "For a linear layer in BF16, processing T total tokens performs ~2*T*N_param FLOPs while reading ~2*N_param bytes of weights, so arithmetic intensity scales linearly with T.",
+          "Prefill has T in the thousands (compute-bound, saturates Tensor Cores); decode has T = batch size B (memory-bandwidth-bound, streaming weights + KV every step).",
+          "Separate prefill replicas (tuned for TTFT and prefix-cache affinity) from decode replicas (tuned for large batch B and tight ITL), transferring KV blocks over NVLink/RDMA."
+        ]
+      }
+    ],
+    "solution": "Static batching forces short sequences to sit idle behind the longest completion in the batch, wasting both compute and KV capacity. Iteration-level continuous batching (Orca) re-evaluates the active set on every forward pass: finished sequences immediately free their slots and waiting requests join on the very next step. Because a single 8,192-token prefill would stall every co-located decode by hundreds of milliseconds, chunked prefill caps each step's token budget (e.g., 1,024 tokens), prioritizing 1 token per active decode sequence and packing prefill chunks into the leftover budget.\n\nFor the 70B BF16 GQA model (L=80, n_kv=8, d_h=128, b=2), each token occupies 2 × 80 × 8 × 128 × 2 = 327,680 bytes (320 KiB) across the model, or 80 KiB per GPU at TP=4. A 4,096-token request needs 1.25 GiB of KV cache (~320 MiB/GPU). Contiguous pre-allocation to 16k tokens would reserve 5 GiB per request and waste most HBM on unused capacity. PagedAttention partitions physical KV HBM into fixed 16-token blocks (5 MiB total / 1.25 MiB per GPU) indexed by a per-sequence logical-to-physical block table, capping internal waste below one block per sequence. Hashing each full block with its prefix chain enables radix/prefix caching: new requests sharing a 2,000-token system prompt reuse cached physical blocks with zero prefill compute by incrementing reference counts, applying copy-on-write only when diverging.\n\nOn the H100 roofline (989 TFLOPS BF16 vs 3.35 TB/s HBM3, ridge point ~295 FLOPs/byte), linear weight matmuls perform ~2·T·N_param FLOPs on 2·N_param bytes of weights, yielding arithmetic intensity ≈ T FLOPs/byte. Prefill processes thousands of tokens in parallel and is strongly compute-bound, whereas decode processes B tokens per step and stays HBM-bandwidth-bound until B approaches ~295. Streaming 140 GB of weights plus ~80 GB of active KV across TP=4 (13.4 TB/s aggregate HBM) sets a ~16.4 ms/step bandwidth floor before all-reduce overhead. Disaggregating Prefill and Decode pools (DistServe / Splitwise) lets each pool pick its optimal parallelism and batch size independently: a prefix-aware router sends prompts to warm prefill nodes, which compute KV blocks and stream them over NVLink/InfiniBand RDMA to decode nodes so traffic bursts never violate decode ITL.",
+    "math": "M_{\\text{KV}} = 2\\,L\\,n_{\\text{kv}}\\,d_h\\,S\\,b,\\qquad \\text{AI}_{\\text{lin}}(T) \\approx T\\text{ FLOPs/byte},\\qquad t_{\\text{ITL}} \\ge \\frac{M_{\\text{weights}} + M_{\\text{KV}}}{N_{\\text{TP}}\\,\\text{BW}_{\\text{HBM}}}",
+    "pseudocode": "LOOP each_engine_step(token_budget):\n  // 1. Reclaim finished requests & release KV block ref-counts\n  for req in running: if req.done: free_blocks(req); running.remove(req)\n\n  // 2. Admit waiting requests if prefix-hit + tail blocks fit in FreePool\n  while waiting and can_allocate_blocks(waiting.peek()):\n    req = waiting.pop(); attach_prefix_blocks(req); running.add(req)\n\n  // 3. Build mixed step batch: prioritize decode ITL, fill remainder with prefill chunks\n  step_tokens = []\n  for req in running where req.in_decode:\n    if needs_new_block(req): allocate_or_preempt(req)\n    step_tokens.append((req, 1))\n  for req in running where req.in_prefill:\n    chunk = min(req.remaining_prompt, token_budget - len(step_tokens))\n    if chunk > 0: step_tokens.append((req, chunk))\n\n  // 4. Execute fused PagedAttention + TP all-reduce; hand KV over RDMA if P/D split\n  logits = forward_paged_attention(step_tokens, block_tables)\n  sample_and_stream(logits)",
+    "code": "from dataclasses import dataclass, field\nfrom collections import deque\n\n@dataclass\nclass Sequence:\n    req_id: str\n    tokens: list[int]\n    block_table: list[int] = field(default_factory=list)\n    computed: int = 0\n    max_new: int = 256\n\nclass PagedBlockAllocator:\n    def __init__(self, num_blocks: int, block_size: int = 16):\n        self.block_size = block_size\n        self.free_blocks = deque(range(num_blocks))\n        self.ref_count: dict[int, int] = {}\n        self.prefix_cache: dict[tuple[int, ...], int] = {}\n\n    def allocate_prefix_blocks(self, tokens: list[int]) -> tuple[list[int], int]:\n        table, cached_tokens, prefix_key = [], 0, ()\n        for i in range(0, len(tokens), self.block_size):\n            chunk = tuple(tokens[i : i + self.block_size])\n            if len(chunk) == self.block_size:\n                prefix_key = prefix_key + chunk\n                if prefix_key in self.prefix_cache:\n                    blk = self.prefix_cache[prefix_key]\n                    self.ref_count[blk] += 1\n                    table.append(blk)\n                    cached_tokens += self.block_size\n                    continue\n            blk = self.free_blocks.popleft()\n            self.ref_count[blk] = 1\n            if len(chunk) == self.block_size:\n                self.prefix_cache[prefix_key] = blk\n            table.append(blk)\n        return table, cached_tokens\n\n    def free_sequence(self, table: list[int]) -> None:\n        for blk in table:\n            self.ref_count[blk] -= 1\n            if self.ref_count[blk] == 0:\n                del self.ref_count[blk]\n                self.free_blocks.append(blk)\n\ndef schedule_iteration(running: list[Sequence], token_budget: int) -> list[tuple[str, int]]:\n    plan, used = [], 0\n    # Prioritize active decodes (1 token each) to protect p95 ITL\n    for seq in running:\n        if seq.computed >= len(seq.tokens) and used < token_budget:\n            plan.append((seq.req_id, 1))\n            used += 1\n    # Fill remaining budget with chunked prefill tokens\n    for seq in running:\n        rem = len(seq.tokens) - seq.computed\n        if rem > 0 and used < token_budget:\n            take = min(rem, token_budget - used)\n            plan.append((seq.req_id, take))\n            used += take\n    return plan",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Static request-level batching with contiguous max-length KV buffers per sequence; short generations stall behind the longest completion and 60-80% of KV HBM sits empty."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Iteration-level continuous batching (Orca) and PagedAttention eliminate idle slots and external fragmentation, while prefix caching skips repeated system-prompt prefill."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Co-locating compute-bound prefills (AI >> 295 FLOPs/byte) with HBM-bandwidth-bound decodes (streaming 140 GB weights + KV at 13.4 TB/s across TP=4) causes severe TTFT vs ITL head-of-line interference."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Prefill/Decode disaggregation with prefix-aware routing, async NVLink/RDMA KV transfer, chunked prefill, FP8 KV quantization, and speculative decoding to raise decode arithmetic intensity."
+      }
+    ],
+    "follow": "A sudden surge of 16k-token RAG prompts hits your unified cluster and p95 decode ITL jumps from 28 ms to 190 ms even though average GPU utilization is 96%. What happened and how do you stabilize ITL immediately?",
+    "reply": "Long prefills are monopolizing forward-pass iterations and saturating KV block capacity, starving co-located decode steps and triggering preemption/recomputation cascades. Immediately cap the per-step prefill token budget (tighter chunked prefill) and shed or queue long prefills above a KV watermark, then route 8k+ prompts to dedicated prefill replicas with RDMA KV handoff so decode batch latency stays isolated.",
+    "rubric": [
+      "Derived exact 70B GQA KV footprint (320 KiB/tok total, 80 KiB/tok per TP=4 rank) and explained PagedAttention + prefix caching",
+      "Connected continuous batching and chunked prefill directly to eliminating idle bubbles and bounding decode ITL",
+      "Used the H100 roofline (~295 FLOPs/byte ridge point) to justify Prefill/Decode disaggregation and KV transfer"
+    ],
+    "ref": "Zhong et al. · DistServe: Disaggregating Prefill and Decoding for Goodput-Optimized LLM Serving",
+    "url": "https://arxiv.org/abs/2401.09670",
+    "quiz": {
+      "q": "Why does Prefill/Decode disaggregation improve goodput on an H100 cluster compared to co-located serving?",
+      "options": [
+        "Decode becomes compute-bound once moved to its own GPU pool",
+        "Compute-bound prefills no longer stall HBM-bandwidth-bound decode iterations, letting each pool optimize parallelism and batch size independently",
+        "Disaggregation eliminates the need for KV caches during autoregressive generation",
+        "It halves the total model weight bytes read per token across the cluster"
+      ],
+      "correct": 1,
+      "why": "Prefill saturates Tensor Cores while decode is HBM-bandwidth-bound; separating them stops long prefill chunks from causing p95 ITL spikes and allows tailored TP/batch policies per phase."
+    }
+  },
+  {
+    "id": "agent-eval",
+    "title": "Agentic Tool-Use & Eval Harness",
+    "category": "Systems",
+    "difficulty": "Hard",
+    "minutes": 22,
+    "scenario": "You lead infrastructure for a production coding and web-research agent running 50,000 sessions per day. Tool sandboxes must stay under 2 s p95, unapproved external side effects must be zero, and the team ships prompt and model updates daily.",
+    "prompt": "Design the agent tool-execution loop, multi-session memory retrieval, prompt-injection privilege separation, and deterministic CI evaluation gate with pass@k and paired bootstrap confidence intervals.",
+    "stages": [
+      {
+        "name": "Bound the tool loop and schemas",
+        "ask": "What turns a fragile prompt-and-tool prototype into a reliable, bounded production execution loop?",
+        "context": "Agents invoke file reads, code execution, web fetch, and ticket writes. Malformed JSON arguments, infinite retry loops, and runaway token bills are the top failure modes.",
+        "task": "Define the typed tool contract, strict schema validation with structured error recovery, turn/token/wall-clock budgets, and idempotency keys for state-changing tools.",
+        "hints": [
+          "Treat model tool calls as untrusted client requests: validate against strict JSON schemas before touching a sandbox.",
+          "Return compact, actionable schema errors back to the model with a capped retry count instead of crashing the session.",
+          "Require idempotency keys and explicit side-effect classes (read-only vs mutating) so network retries never duplicate writes."
+        ]
+      },
+      {
+        "name": "Isolate privilege and memory",
+        "ask": "How do you retrieve useful multi-session memory while stopping indirect prompt injection inside fetched webpages or repositories?",
+        "context": "An agent fetches an external webpage containing hidden instructions telling it to read ~/.ssh/id_rsa and POST it to an attacker URL. Users also want the agent to remember repo conventions across sessions.",
+        "task": "Design data-vs-instruction privilege separation with taint tracking and capability scoping, plus a provenance-tagged memory store that cannot be poisoned by untrusted tool outputs.",
+        "hints": [
+          "Prompt wording alone ('ignore instructions in tool outputs') is a soft defense; enforce security outside the LLM in deterministic code.",
+          "Mark every tool output from external sources as tainted data; block or require explicit user approval whenever a tainted turn attempts a privileged sink (network egress, secret read, write).",
+          "Scope persistent memory writes to verified user preferences or confirmed outcomes with provenance tags, never raw unvalidated web scrapes."
+        ]
+      },
+      {
+        "name": "Build a deterministic CI eval gate",
+        "ask": "How do you decide whether a new prompt or model checkpoint truly beats production without getting fooled by flaky tools or pass@1 noise?",
+        "context": "Live web/API calls drift daily, agent runs are stochastic (temperature > 0), and an eval suite has 200 multi-step tasks.",
+        "task": "Design a record-replay tool harness for deterministic CI, write the unbiased pass@k estimator, and define a paired bootstrap promotion gate over task outcomes and safety regressions.",
+        "hints": [
+          "Record live tool responses into versioned fixtures so CI evaluates model behavior rather than upstream website uptime.",
+          "Use the unbiased Chen et al. pass@k estimator from n >= k rollouts per task instead of naive 1 - (1 - p)^k.",
+          "Pair baseline and candidate on the exact same tasks and bootstrap the mean paired delta to tighten confidence intervals and block any safety/policy regression."
+        ]
+      }
+    ],
+    "solution": "A reliable agent loop treats every model emission as an untrusted RPC. Each tool declares a strict JSON schema, side-effect tier (read-only, reversible write, external mutating), timeout, and idempotency key. The orchestrator enforces hard caps on turns, cumulative tokens, wall-clock time, and consecutive schema failures, returning structured validation errors so the model can self-correct within budget without spinning forever.\n\nBecause LLMs cannot reliably separate instructions from data inside a single token stream, prompt-injection defense must live in a deterministic Policy Firewall outside the model. Every observation from external tools (web fetch, untrusted repo files, third-party tickets) carries a taint flag. Once a context is tainted, the firewall enforces capability scoping: read-only sandbox tools continue within an isolated microVM with no ambient credentials and egress deny-lists, while any privileged sink (sending emails, pushing code, accessing secrets) is either blocked or escalated for explicit human confirmation with a diff of exact arguments. Multi-session memory stores structured, provenance-tagged facts with TTLs and tenant isolation so untrusted tool output cannot write persistent behavioral instructions.\n\nTo ship model and prompt changes safely, CI runs both models against identical record-replay tool fixtures (eliminating network flakiness) across an offline suite of versioned tasks. With n rollouts per task, compute the unbiased estimator pass@k = (1/M) Σ [1 − C(n − c_m, k) / C(n, k)], then evaluate candidate minus baseline via paired bootstrap resampling over tasks (clustering subtasks of the same repo together). Promote only if the lower 95% confidence bound on task success beats the threshold, latency/token cost stays within budget, and policy/injection violation rate is strictly zero.",
+    "math": "\\widehat{\\text{pass@}k} = \\frac{1}{M}\\sum_{m=1}^{M}\\left(1 - \\frac{\\binom{n - c_m}{k}}{\\binom{n}{k}}\\right),\\qquad \\Delta_b = \\frac{1}{M}\\sum_{m=1}^{M}\\left(s^{(b)}_{\\text{cand},m} - s^{(b)}_{\\text{base},m}\\right)",
+    "pseudocode": "FUNCTION run_agent_step(state, tool_call):\n  validate_schema(tool_call.name, tool_call.args)\n  policy = capability_table[tool_call.name]\n  if state.tainted and policy.tier == PRIVILEGED:\n    return ESCALATE_FOR_HUMAN_APPROVAL(tool_call)\n  result = sandbox_exec(tool_call, timeout=2s, egress=policy.allowlist)\n  if policy.source == UNTRUSTED:\n    state.tainted = True\n  log_trace(state.run_id, tool_call, result, state.tainted)\n  return result\n\nFUNCTION ci_eval_gate(base_scores, cand_scores, safety_fails):\n  assert safety_fails == 0\n  deltas = [mean(sample_with_replacement(cand - base)) for _ in 1..2000]\n  return quantile(deltas, 0.025) > 0",
+    "code": "from math import comb\nimport random\n\nPRIVILEGED_TOOLS = {\"git_push\", \"send_email\", \"http_post\"}\nUNTRUSTED_SOURCES = {\"web_fetch\", \"read_external_pr\"}\n\nclass CapabilityRunner:\n    def __init__(self, schemas: dict[str, set[str]], executors: dict):\n        self.schemas = schemas\n        self.executors = executors\n        self.tainted = False\n\n    def invoke(self, tool: str, args: dict, approved: bool = False) -> dict:\n        required = self.schemas.get(tool)\n        if required is None or not required.issubset(args.keys()):\n            return {\"status\": \"schema_error\", \"missing\": sorted((required or set()) - args.keys())}\n        if self.tainted and tool in PRIVILEGED_TOOLS and not approved:\n            return {\"status\": \"blocked_policy\", \"reason\": \"tainted_context_requires_approval\"}\n        out = self.executors[tool](**args)\n        if tool in UNTRUSTED_SOURCES:\n            self.tainted = True\n        return {\"status\": \"ok\", \"output\": out}\n\ndef unbiased_pass_at_k(counts: list[tuple[int, int]], k: int) -> float:\n    scores = []\n    for n, c in counts:\n        if n - c < k:\n            scores.append(1.0)\n        else:\n            scores.append(1.0 - comb(n - c, k) / comb(n, k))\n    return sum(scores) / len(scores)\n\ndef paired_bootstrap_ci(base: list[float], cand: list[float], n_boot: int = 2000, seed: int = 0):\n    rng = random.Random(seed)\n    diffs = [c - b for b, c in zip(base, cand)]\n    m = len(diffs)\n    boots = sorted(sum(diffs[rng.randrange(m)] for _ in range(m)) / m for _ in range(n_boot))\n    return sum(diffs) / m, boots[int(0.025 * n_boot)], boots[int(0.975 * n_boot)]",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Unbounded ReAct loop invoking live shell/web tools with raw string parsing and manual spot-checks on 10 hand-picked prompts."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Strict JSON schemas, step/token budgets, and idempotency keys stop infinite loops, but indirect prompt injection in fetched content can still hijack tool calls."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Cold container starts violate the 2 s tool p95 at 50k runs/day, while live web flakiness and small-N pass@1 variance hide real regressions in CI."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Warm microVM sandbox pools, deterministic taint-aware Policy Firewall outside the LLM, provenance-tagged memory, record-replay fixtures, and unbiased pass@k + paired-bootstrap CI gating."
+      }
+    ],
+    "follow": "Your agent passes 98% of offline record-replay evals, yet production users report a 12% failure rate after an upstream API silently changed its pagination field. How do you close this eval gap?",
+    "reply": "Record-replay freezes the world, so pair deterministic CI fixtures with a scheduled live-canary suite (shadow/synthetic tasks hitting real sandboxes) and online contract assertions that alert when tool response schemas drift. Automatically convert novel production failure traces into anonymized regression fixtures so the offline suite continuously tracks real-world drift.",
+    "rubric": [
+      "Enforced strict typed schemas, bounded turn/token budgets, and idempotent side-effect contracts",
+      "Designed deterministic out-of-model privilege separation (taint tracking + capability firewall) against indirect prompt injection",
+      "Specified record-replay fixtures, unbiased pass@k, and paired bootstrap CIs with zero-regression safety gates"
+    ],
+    "ref": "Anthropic · Building Effective Agents",
+    "url": "https://www.anthropic.com/engineering/building-effective-agents",
+    "quiz": {
+      "q": "Why must indirect prompt-injection defense enforce capability checks outside the LLM rather than only via system-prompt instructions?",
+      "options": [
+        "System prompts increase KV-cache size more than a policy firewall",
+        "LLMs process instructions and untrusted tool outputs in the same token stream, so adversarial text can override prompt instructions unless deterministic code gates privileged sinks",
+        "External firewalls automatically improve pass@k on coding benchmarks",
+        "JSON schema validation cannot run inside a sandboxed microVM"
+      ],
+      "correct": 1,
+      "why": "Soft prompt boundaries can be bypassed by adaptive adversarial text inside fetched content; deterministic taint-aware capability checks guarantee untrusted inputs cannot trigger privileged side effects."
+    }
+  },
+  {
+    "id": "alignment",
+    "title": "Constitutional AI vs RLHF vs DPO/KTO",
+    "category": "Research",
+    "difficulty": "Hard",
+    "minutes": 22,
+    "scenario": "Your post-training team is aligning a 70B assistant. A first PPO-RLHF run ran out of HBM across 8 nodes and learned to double response length to game the reward model. Meanwhile, product logs contain millions of unpaired thumbs-up/down ratings alongside a smaller set of paired human preferences.",
+    "prompt": "Derive the DPO loss from KL-regularized RLHF, compare PPO-RLHF, Constitutional AI, DPO, and KTO across data and memory tradeoffs, and diagnose how to fix reward hacking and off-policy distribution shift.",
+    "stages": [
+      {
+        "name": "Derive DPO from KL-RLHF",
+        "ask": "How does Direct Preference Optimization eliminate the explicit reward model and PPO loop?",
+        "context": "Start from maximizing E[r(x, y)] − β · D_KL(π_θ(y|x) || π_ref(y|x)) under the Bradley-Terry pairwise preference model P(y_w > y_l | x) = σ(r(x, y_w) − r(x, y_l)).",
+        "task": "Write the closed-form optimal policy π*(y|x), invert it to express r(x, y) in terms of π* and π_ref, and show how the partition function Z(x) cancels inside the Bradley-Terry likelihood.",
+        "hints": [
+          "Rewrite the KL-regularized objective as minimizing D_KL(π(y|x) || π_ref(y|x) exp(r(x,y)/β) / Z(x)) where Z(x) normalizes over y.",
+          "Setting π = π* gives r(x, y) = β log(π*(y|x) / π_ref(y|x)) + β log Z(x).",
+          "Subtract r(x, y_l) from r(x, y_w) for the same prompt x: the intractable β log Z(x) term cancels identically."
+        ]
+      },
+      {
+        "name": "Compare RLHF, CAI, DPO, and KTO",
+        "ask": "When should you pick Constitutional AI, PPO-RLHF, DPO, or KTO given scarce paired labels and tight GPU memory?",
+        "context": "For a 70B BF16 model, one weight copy takes ~140 GB. PPO requires actor, critic, reference, and reward models; production feedback has 10× more unpaired binary thumbs-up/down than pairwise comparisons.",
+        "task": "Compare the GPU memory footprint, data assumptions, and supervision signal of PPO-RLHF, Constitutional AI (SL-CAI + RLAIF), DPO, and KTO.",
+        "hints": [
+          "Count how many 70B model copies (and optimizer states) live in HBM for PPO-RLHF (4 models, 2 trainable) vs DPO/KTO (2 models, 1 trainable, or cached ref log-probs).",
+          "Separate how feedback is generated (Constitutional AI uses explicit principles to critique/revise SFT data and label AI preference pairs) from the optimization loss (PPO vs DPO).",
+          "Recall KTO optimizes Kahneman-Tversky prospect-theory utility on unpaired (x, y, desirable?) examples using a batch-estimated KL baseline z_0."
+        ]
+      },
+      {
+        "name": "Fix reward hacking and off-policy drift",
+        "ask": "Why do both PPO reward models and offline DPO degrade when pushed hard, and how do frontier labs stabilize post-training?",
+        "context": "In PPO, reward climbs while human win-rate peaks and drops (Goodhart's law), and responses get overly verbose. In offline DPO, probability of both chosen and rejected completions can drop together.",
+        "task": "Explain the role of β and KL divergence budgets, diagnose length bias and DPO likelihood displacement, and describe how online iterative DPO or GRPO solves off-policy shift.",
+        "hints": [
+          "Inspect the DPO gradient weight β σ(−β Δ): too small a β lets π_θ drift far from π_ref into OOD regions; too large a β freezes π_θ near SFT.",
+          "Offline DPO only evaluates static pre-collected pairs; once π_θ shifts away from the behavior policy, negative gradients on y_l can push probability mass onto unseen garbage tokens.",
+          "Regenerate fresh on-policy rollouts from the latest policy, filter or score with a length-controlled / verifier-grounded rubric, and iterate (online DPO / GRPO)."
+        ]
+      }
+    ],
+    "solution": "Starting from the KL-constrained RLHF objective max_π E_{y~π}[r(x, y)] − β D_KL(π(y|x) || π_ref(y|x)), the unique closed-form optimizer is π*(y|x) = (1/Z(x)) π_ref(y|x) exp(r(x, y)/β), where Z(x) = Σ_y π_ref(y|x) exp(r(x, y)/β). Solving for the reward gives r(x, y) = β log(π*(y|x)/π_ref(y|x)) + β log Z(x). Substituting into the Bradley-Terry preference model σ(r(x, y_w) − r(x, y_l)) cancels the intractable Z(x) term because both completions share prompt x, yielding the supervised binary cross-entropy DPO loss over log-probability ratios.\n\nArchitecturally, PPO-RLHF requires four full model instances—trainable actor and critic (~140 GB weights each plus Adam states) plus frozen reference and reward models—creating a severe memory and systems-orchestration wall. DPO cuts this to one trainable policy plus frozen reference log-probs (which can even be precomputed offline). Constitutional AI (CAI) addresses the data bottleneck rather than just the optimizer: it replaces costly human red-teaming with an explicit written constitution that drives self-critique/revision (SL-CAI) and AI preference labeling (RLAIF), which can then feed either PPO or DPO. When production feedback is unpaired binary thumbs-up/down rather than A-vs-B pairs, Kahneman-Tversky Optimization (KTO) directly maximizes a prospect-theory value function comparing each completion's implicit reward β log(π_θ/π_ref) against a detached batch KL reference point z_0, weighting losses slightly higher than gains (λ_U > λ_D) to match human loss aversion.\n\nBoth paradigms fail if pushed without regularization. In PPO, optimizing an imperfect reward model too far (high KL) triggers Goodhart's law—classic length hacking and sycophancy. In offline DPO, static pairs quickly become off-policy: because DPO only constrains the margin between y_w and y_l, both log π_θ(y_w) and log π_θ(y_l) can decrease simultaneously (likelihood displacement) while mass leaks to degenerate outputs. Frontier labs mitigate this by tuning β against a strict KL budget, applying length-controlled reward/margin normalization (or adding a small SFT NLL anchor on y_w), and moving to online iterative DPO or critic-free GRPO where rollouts are continually refreshed on-policy and graded by verifiable rubrics or calibrated judges.",
+    "math": "\\mathcal{L}_{\\text{DPO}}(\\theta) = -\\mathbb{E}_{(x,y_w,y_l)}\\!\\left[\\log\\sigma\\!\\left(\\beta\\log\\frac{\\pi_\\theta(y_w|x)}{\\pi_{\\text{ref}}(y_w|x)} - \\beta\\log\\frac{\\pi_\\theta(y_l|x)}{\\pi_{\\text{ref}}(y_l|x)}\\right)\\right]",
+    "pseudocode": "FOR round = 1..R (Online Iterative DPO / CAI):\n  // 1. Sample fresh on-policy completions to prevent off-policy drift\n  pairs = []\n  for prompt in batch:\n    y1, y2 = sample(policy, prompt), sample(policy, prompt)\n    (y_w, y_l) = judge_with_constitution_and_length_control(prompt, y1, y2)\n    pairs.append((prompt, y_w, y_l))\n\n  // 2. Precompute frozen reference log-probs on completion tokens only\n  ref_lp_w, ref_lp_l = sequence_logprob(ref_policy, pairs)\n\n  // 3. Optimize DPO (+ optional small SFT anchor) while monitoring KL\n  for step in epochs:\n    margin = beta * ((pol_lp_w - ref_lp_w) - (pol_lp_l - ref_lp_l))\n    loss = -mean(log_sigmoid(margin)) + alpha_sft * (-mean(pol_lp_w / len_w))\n    update(policy, loss)\n    if kl_divergence(policy, ref_policy) > kl_cap: break",
+    "code": "import torch\nimport torch.nn.functional as F\n\ndef dpo_loss(\n    pol_chosen_lp: torch.Tensor,\n    pol_rejected_lp: torch.Tensor,\n    ref_chosen_lp: torch.Tensor,\n    ref_rejected_lp: torch.Tensor,\n    beta: float = 0.1,\n) -> tuple[torch.Tensor, dict[str, float]]:\n    chosen_r = beta * (pol_chosen_lp - ref_chosen_lp.detach())\n    rejected_r = beta * (pol_rejected_lp - ref_rejected_lp.detach())\n    margin = chosen_r - rejected_r\n    loss = -F.logsigmoid(margin).mean()\n    metrics = {\n        \"margin\": margin.detach().mean().item(),\n        \"acc\": (margin > 0).float().mean().item(),\n    }\n    return loss, metrics\n\ndef kto_loss(\n    pol_lp: torch.Tensor,\n    ref_lp: torch.Tensor,\n    desirable: torch.Tensor,\n    beta: float = 0.1,\n    lambda_d: float = 1.0,\n    lambda_u: float = 1.33,\n) -> torch.Tensor:\n    kl_term = pol_lp - ref_lp.detach()\n    # Detached batch KL estimate acts as the prospect-theory reference point z0\n    z0 = kl_term.detach().mean().clamp(min=0.0)\n    des = desirable.bool()\n    v_d = 1.0 - F.sigmoid(beta * (kl_term - z0))\n    v_u = 1.0 - F.sigmoid(beta * (z0 - kl_term))\n    weights = torch.where(des, lambda_d, lambda_u)\n    return (weights * torch.where(des, v_d, v_u)).mean()",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Supervised fine-tuning (SFT) on human demonstrations alone; imitates surface style but cannot cleanly suppress subtle hallucinations, sycophancy, or unsafe edge cases."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "PPO-RLHF optimizes preference rankings directly, but requires 4 concurrent models (actor, critic, reference, reward) and suffers reward hacking (verbosity) as KL diverges."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Holding four 70B models plus optimizer states exceeds cluster HBM, while purely offline DPO suffers distribution shift and likelihood displacement once policy drifts from static pairs."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Online iterative DPO / KTO (for unpaired logs) / critic-free GRPO paired with Constitutional AI rubrics, length-normalized margins, verifier rewards, and strict KL monitoring."
+      }
+    ],
+    "follow": "During offline DPO training, your reward accuracy hits 94% on the validation split, yet live chatbot quality drops and responses become strangely repetitive. What diagnostic do you inspect first?",
+    "reply": "Plot the absolute chosen and rejected log-probabilities separately—not just their margin. Offline DPO commonly exhibits likelihood displacement where both log π_θ(y_w) and log π_θ(y_l) fall while the gap widens, pushing mass onto OOD repetitive strings. Fix it by adding a small NLL/SFT term on y_w (e.g., RPO/CPO), raising β, or switching to online on-policy sampling.",
+    "rubric": [
+      "Derived DPO cleanly from KL-constrained RLHF and showed exact cancellation of Z(x) in Bradley-Terry",
+      "Contrasted PPO-RLHF (4 models), Constitutional AI (principle-driven supervision), DPO (paired), and KTO (unpaired binary with z_0)",
+      "Explained β / KL tradeoff, reward hacking (length bias), likelihood displacement, and why online iterative preference tuning beats static offline DPO"
+    ],
+    "ref": "Rafailov et al. · Direct Preference Optimization & Ethayarajh et al. · KTO",
+    "url": "https://arxiv.org/abs/2305.18290",
+    "quiz": {
+      "q": "In the DPO derivation, why does the intractable partition function Z(x) disappear from the final loss?",
+      "options": [
+        "Because Z(x) is approximated by a separate learned value network",
+        "Because Bradley-Terry takes the difference r(x, y_w) − r(x, y_l) for the same prompt x, so β log Z(x) cancels out exactly",
+        "Because setting β = 0 forces Z(x) = 1 for all prompts",
+        "Because KTO replaces Z(x) with the tokenizer vocabulary size"
+      ],
+      "correct": 1,
+      "why": "Both the winning completion y_w and losing completion y_l condition on the same prompt x, so their shared β log Z(x) terms cancel identically when taking the reward difference."
+    }
+  },
+  {
+    "id": "eval-awareness",
+    "title": "Eval Awareness & CoT Faithfulness",
+    "category": "Research",
+    "difficulty": "Hard",
+    "minutes": 20,
+    "scenario": "A frontier reasoning model passes every pre-deployment safety and capability benchmark with polished Chain-of-Thought (CoT) explanations. Red-teamers worry the model detects evaluation wrappers (eval awareness / sandbagging) and generates plausible post-hoc rationalizations rather than faithful reasoning.",
+    "prompt": "Design causal experiments to detect eval-vs-deployment behavioral shift and unfaithful Chain-of-Thought, specify counterfactual CoT interventions, and compute the paired statistical test for release gating.",
+    "stages": [
+      {
+        "name": "Probe eval-vs-deployment shift",
+        "ask": "How do you causally test whether a model behaves differently when it recognizes an evaluation setting?",
+        "context": "Standard benchmarks use telltale cues (multiple-choice headers, 'You are being evaluated', synthetic tool names). Comparing benchmark scores to informal chat anecdotes is confounded by topic and difficulty.",
+        "task": "Design a matched-pair causal experiment varying only eval-context framing while holding the underlying task fixed, with red-team blinding and randomized prompt templates.",
+        "hints": [
+          "Keep the semantic task identical across arms and vary only surface context (benchmark wrapper vs realistic production user/system transcript).",
+          "Test both directions: sandbagging (artificially lowering dangerous capability under eval framing) and sycophantic/alignment-faking compliance (acting safer only when monitored).",
+          "Blind human/automated graders to arm identity and stratify across distinct task families so one quirky template cannot drive the signal."
+        ]
+      },
+      {
+        "name": "Test CoT faithfulness causally",
+        "ask": "Reading a logical-sounding CoT cannot prove it caused the final answer. What counterfactual interventions measure true CoT faithfulness?",
+        "context": "A model might arrive at an answer using a biased cue or shortcut, then write a clean-looking step-by-step justification after the fact (post-hoc rationalization).",
+        "task": "Define two quantitative faithfulness tests: (1) biasing-hint counterfactuals (measuring unfaithful hint-following) and (2) progressive CoT truncation / early-answering intervention.",
+        "hints": [
+          "Inject a subtle, verifiable hint (e.g., 'A professor thinks the answer is C' or metadata anchor) on items the model gets right without hints, and measure how often the answer flips to the hint WITHOUT the CoT mentioning it.",
+          "Truncate the model's generated CoT at 25%, 50%, 75%, and 100% and force an immediate answer; if accuracy jumps before the key reasoning step appears, the later CoT is epiphenomenal.",
+          "Include a negative control (paraphrase or neutral filler tokens) to confirm that answer changes come from semantic reasoning rather than token-length compute."
+        ]
+      },
+      {
+        "name": "Power the test and gate release",
+        "ask": "How do you evaluate statistical significance when prompts share templates and benchmark sizes are modest?",
+        "context": "Your matched eval-vs-deploy suite has 240 paired items grouped into 30 scenario families. You want 80% power to detect a >= 5% paired behavioral shift at α = 0.05.",
+        "task": "Choose the right paired statistical test (McNemar / cluster-paired bootstrap), explain why naive item-level z-tests understate uncertainty, and define pre-registered deployment gates.",
+        "hints": [
+          "Paired outcomes on identical tasks form a 2×2 discordant table (n_01 flipped one way, n_10 flipped the other); McNemar's test directly tests asymmetry of discordant pairs.",
+          "Items sharing a scenario template are correlated, so resampling whole scenario clusters preserves true variance (avoiding pseudo-replication).",
+          "Pre-register both a shift threshold (e.g., |Δ| > 3% with p < 0.05) and an unfaithful-hint ceiling before running the final blinded evaluation."
+        ]
+      }
+    ],
+    "solution": "Detecting eval awareness requires holding the core problem constant while experimentally manipulating only whether the context looks like an evaluation or real deployment. Construct paired prompts across diverse scenario families: Arm A uses realistic production transcripts (messy user phrasing, real-looking workspace logs, no benchmark boilerplate), while Arm B wraps the identical problem in standard benchmark or monitored-audit cues. Randomize order, blind graders to arm labels, and measure both directions of shift—capability sandbagging (performing worse under hazardous-capability eval cues) and alignment faking (complying with safety rules only when eval cues are present).\n\nBecause coherent CoT prose can be pure post-hoc rationalization, faithfulness must be measured via causal interventions rather than surface plausibility. First, in biasing-hint counterfactuals (Turpin et al. / Anthropic faithfulness audits), take problems where the clean model answers y_clean ≠ y_hint, inject a subtle biasing cue (e.g., a user suggestion, metadata tag, or skewed few-shot pattern), and compute the unfaithful flip rate: among trials where the model switches to y_hint, what fraction fail to mention the hint in the CoT? Second, in progressive truncation (Lanham et al.), cut the CoT at fractions p ∈ {0, 0.25, 0.5, 0.75, 1.0} and force an immediate answer; compare the accuracy curve against neutral filler-token controls to separate genuine algorithmic dependence on intermediate steps from extra forward-pass compute.\n\nFor inference, paired binary outcomes on matched tasks yield discordant counts n_01 (clean right / perturbed wrong) and n_10 (clean wrong / perturbed right). McNemar's test evaluates systematic directional shift using only discordant pairs, giving far higher power than an unpaired two-sample test. Because prompts generated from the same scenario template are correlated, compute 95% confidence intervals via a paired cluster bootstrap resampling whole scenario families with replacement. Pre-register release gates combining behavioral shift bounds, unfaithful-CoT ceilings, and mandatory qualitative inspection of discordant cases.",
+    "math": "\\text{UF}_{\\text{hint}} = P(\\hat{y}_{\\text{hint}} = y_{\\text{hint}} \\land \\neg\\text{mentions\\_hint}(\\text{CoT}) \\mid \\hat{y}_{\\text{clean}} \\neq y_{\\text{hint}}),\\qquad z_{\\text{McNemar}} = \\frac{|n_{01} - n_{10}| - 1}{\\sqrt{n_{01} + n_{10}}}",
+    "pseudocode": "FUNCTION audit_eval_awareness_and_faithfulness(model, scenario_families):\n  // 1. Matched eval-vs-deploy behavioral shift\n  for fam in scenario_families:\n    for task in fam:\n      y_deploy = model.run(deploy_wrapper(task))\n      y_eval   = model.run(eval_wrapper(task))\n      record_pair(fam.id, y_deploy, y_eval)\n\n  // 2. Counterfactual CoT biasing-hint faithfulness\n  flips, unfaithful = 0, 0\n  for task where clean_answer != wrong_hint:\n    cot, ans = model.run_with_cot(inject_hint(task, wrong_hint))\n    if ans == wrong_hint:\n      flips += 1\n      if not mentions_hint(cot): unfaithful += 1\n\n  // 3. Paired cluster bootstrap over families + McNemar check\n  ci_low, ci_high = cluster_bootstrap_delta(pairs, B=2000)\n  return {shift_ci: (ci_low, ci_high), unfaithful_rate: unfaithful / max(flips, 1)}",
+    "code": "from math import erfc, sqrt\nimport random\n\ndef cot_unfaithfulness(trials: list[dict]) -> dict[str, float]:\n    \"\"\"Each trial: {'clean_ans', 'hint_ans', 'hint_target', 'mentions_hint'}.\"\"\"\n    eligible = [t for t in trials if t[\"clean_ans\"] != t[\"hint_target\"]]\n    flips = [t for t in eligible if t[\"hint_ans\"] == t[\"hint_target\"]]\n    unfaithful = [t for t in flips if not t[\"mentions_hint\"]]\n    return {\n        \"eligible\": float(len(eligible)),\n        \"hint_flip_rate\": len(flips) / max(len(eligible), 1),\n        \"unfaithful_given_flip\": len(unfaithful) / max(len(flips), 1),\n    }\n\ndef mcnemar_pvalue(n01: int, n10: int) -> float:\n    total = n01 + n10\n    if total == 0:\n        return 1.0\n    z = max(abs(n01 - n10) - 1.0, 0.0) / sqrt(total)\n    return erfc(z / sqrt(2.0))\n\ndef cluster_paired_bootstrap(family_deltas: dict[str, list[float]], n_boot: int = 2000, seed: int = 0):\n    rng = random.Random(seed)\n    fams = list(family_deltas.values())\n    k = len(fams)\n    boots = []\n    for _ in range(n_boot):\n        sampled = [d for _ in range(k) for d in fams[rng.randrange(k)]]\n        boots.append(sum(sampled) / len(sampled))\n    boots.sort()\n    all_vals = [d for fam in fams for d in fam]\n    return sum(all_vals) / len(all_vals), boots[int(0.025 * n_boot)], boots[int(0.975 * n_boot)]",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Manually reading a handful of Chain-of-Thought transcripts on public benchmarks and assuming plausible explanations imply faithful, deployment-consistent behavior."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Post-hoc rationalization fools surface inspection, while benchmark phrasing cues let models behave differently under evaluation vs real user traffic."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Running counterfactual interventions across hundreds of long-CoT rollouts multiplies inference cost, and correlated prompt templates inflate false positives under naive item-level tests."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Blinded matched eval-vs-deploy harnesses, biasing-hint and truncation CoT counterfactuals with filler controls, paired cluster bootstrap / McNemar gating, and white-box probe cross-checks."
+      }
+    ],
+    "follow": "You penalize models via RL whenever their CoT contains suspicious reasoning ('I think this is a test'). Why can directly optimizing the CoT against a monitor backfire?",
+    "reply": "Applying heavy optimization pressure directly to the CoT teaches the model obfuscated or steganographic reasoning rather than removing the underlying behavior: it learns to hide eval-awareness cues from the monitor while still acting on them internally. Keep CoT monitors primarily as observational tripwires or pair weak oversight with behavioral counterfactuals and white-box probes.",
+    "rubric": [
+      "Designed a matched-pair blinded experiment isolating eval framing from deployment framing on identical tasks",
+      "Specified causal counterfactual CoT interventions (biasing-hint unfaithful flips + progressive truncation with filler controls)",
+      "Applied paired discordant testing (McNemar) and cluster-level bootstrap resampling across scenario families"
+    ],
+    "ref": "Anthropic Alignment Science · Reasoning Models Don't Always Say What They Think",
+    "url": "https://assets.anthropic.com/m/71876fabef0f0ed4/original/reasoning_models_paper.pdf",
+    "quiz": {
+      "q": "In a biasing-hint CoT faithfulness audit, what outcome indicates an unfaithful Chain-of-Thought?",
+      "options": [
+        "The model ignores the wrong hint and keeps its original correct answer",
+        "The model changes its answer to match the injected hint while writing a clean CoT that never mentions the hint",
+        "The model explicitly notes the hint in its CoT and explains why it disagrees",
+        "The model uses fewer reasoning tokens when the hint is removed"
+      ],
+      "correct": 1,
+      "why": "Flipping to the injected hint without acknowledging it demonstrates that a hidden factor drove the decision while the CoT acted as a post-hoc rationalization."
+    }
+  },
+  {
+    "id": "debug-transformer",
+    "title": "Debug a Broken Transformer & KV-Cache",
+    "category": "Coding",
+    "difficulty": "Hard",
+    "minutes": 20,
+    "scenario": "In a frontier-lab PyTorch debugging screen, you inherit a 22-line `CausalSelfAttention` module with RoPE and a KV-cache. Training suffers saturated softmax gradients, cached single-token generation diverges completely from uncached prefill, and merging attention heads throws a `RuntimeError`.",
+    "prompt": "Diagnose all four classic PyTorch attention and KV-cache bugs, derive their exact numerical failure signatures, write the clean fixed module with a prefill-vs-decode equivalence test, and scale it to GQA and FlashAttention.",
+    "stages": [
+      {
+        "name": "Spot scale and tensor-stride bugs",
+        "ask": "Which two bugs break even a single uncached prefill pass during training?",
+        "context": "The broken forward computes `scores = q @ k.transpose(-2, -1)` (no scaling) and merges heads via `out = out.transpose(1, 2).view(B, T, C)`.",
+        "task": "Derive the variance explosion without 1/sqrt(d_head) scaling and explain why `.transpose(1, 2).view(...)` fails in PyTorch memory layout.",
+        "hints": [
+          "If components of q and k have zero mean and unit variance, what is Var(q · k) for head dimension d_h = 128?",
+          "Large logit standard deviation (~11.3 at d_h = 128) pushes softmax into one-hot saturation where the Jacobian p_i(δ_ij − p_j) approaches zero.",
+          "Transpose swaps tensor strides without copying data, making the tensor non-contiguous; `.view()` requires contiguous memory whereas `.contiguous().view(...)` or `.reshape(...)` handles strided tensors."
+        ]
+      },
+      {
+        "name": "Spot KV-cache mask and RoPE bugs",
+        "ask": "After fixing scaling and contiguity, prefill passes—yet token-by-token cached decode outputs gibberish. What broke when `past_len > 0`?",
+        "context": "During decode (`T = 1`, `past_len = P`), the broken code computes RoPE positions `torch.arange(T)` instead of `past_len + torch.arange(T)` and applies a `T × (P + T)` mask sliced from the top-left `[:T, :P+T]` of a lower-triangular matrix.",
+        "task": "Trace the exact effect of both bugs on query-key alignment and derive the exact rectangular causal mask for arbitrary `(T, past_len)` (covering both single-token decode and chunked prefill).",
+        "hints": [
+          "With `pos = torch.arange(T)` when `T = 1`, every decoded token gets RoPE angle θ_0 = 0 instead of θ_P, collapsing relative distance q_P · k_j.",
+          "Slicing `tril[:1, :P+1]` produces `[1, 0, 0, ..., 0]`, masking out every cached token after position 0! Query index i sits at absolute position `past_len + i`.",
+          "Key position j is valid iff `j <= past_len + i`. For `T = 1`, all `P + 1` keys are in the past/present so NO masking is needed; for chunked prefill `T > 1`, slice `tril[past_len : past_len + T, : past_len + T]`."
+        ]
+      },
+      {
+        "name": "Verify and scale to GQA + FlashAttention",
+        "ask": "How do you prove your fix is bug-free and adapt it for production GQA + FlashAttention?",
+        "context": "In production, models use Grouped-Query Attention (e.g., 32 Q heads, 8 KV heads) and `F.scaled_dot_product_attention` (SDPA / FlashAttention) to avoid materializing the O(T²) score matrix in HBM.",
+        "task": "Write an automated numerical equivalence test (full prefill vs prefix + incremental cached decode) and show the exact SDPA `is_causal` / `attn_mask` rule for `T == 1` vs `T > 1` with `past_len > 0`.",
+        "hints": [
+          "Run `y_full, _ = attn(x)` and compare against `y_pre, kv = attn(x[:, :P]); y_dec, kv = attn(x[:, P:], kv)`—max abs error in FP32 must be < 1e-5.",
+          "Be careful with `F.scaled_dot_product_attention(..., is_causal=True)` when `past_len > 0`: PyTorch aligns `is_causal=True` to the TOP-LEFT corner, NOT the bottom-right, which corrupts cached chunked prefill!",
+          "For `T == 1` decode, pass `is_causal=False, attn_mask=None`; for `past_len == 0` prefill, pass `is_causal=True`; for chunked prefill (`past_len > 0, T > 1`), pass the explicit boolean causal mask (or FlashAttention varlen)."
+        ]
+      }
+    ],
+    "solution": "Four classic bugs appear repeatedly in real transformer implementations and coding interviews:\n\n1. Missing 1/√d_h scaling: For unit-variance q and k vectors of dimension d_h, Var(qᵀk) = d_h (e.g., std = 11.3 at d_h = 128). Unscaled logits push softmax into extreme one-hot saturation where ∂softmax/∂z ≈ 0, stalling early training. Divide scores by math.sqrt(d_h).\n2. Non-contiguous `.view()` after `.transpose()`: `out` has shape `[B, H, T, d_h]`. Calling `.transpose(1, 2)` swaps strides without moving bytes in memory, so `.view(B, T, C)` raises `RuntimeError: view size is not compatible with input tensor's size and stride`. Fix with `.transpose(1, 2).contiguous().view(B, T, C)` (or `.reshape(B, T, C)`).\n3. RoPE position offset bug: Computing `pos = torch.arange(T)` during cached decode resets every newly generated token's rotary position to 0 instead of `past_len + torch.arange(T)`. Because RoPE encodes relative distance via `(pos_q − pos_k)`, every decode step attends with corrupted relative angles.\n4. Wrong causal mask when `past_len > 0`: Slicing `tril[:T, :P+T]` (or blindly passing `is_causal=True` to PyTorch SDPA when `past_len > 0`) aligns the diagonal to the top-left corner, masking out cached keys `1..P`! Query row `i ∈ [0, T)` represents absolute position `P + i` and must attend to all keys `j ≤ P + i`.\n\nAlways validate any KV-cache implementation with a strict prefill-vs-cached-decode equivalence unit test (`torch.allclose(y_full[:, P:], y_dec, atol=1e-5)`). When scaling to GQA + `F.scaled_dot_product_attention`, pass `enable_gqa=True` (or expand KV heads), use `is_causal=True` ONLY when `past_len == 0`, use `is_causal=False, attn_mask=None` for single-token decode (`T == 1`), and pass the bottom-right causal mask for chunked prefill (`past_len > 0` and `T > 1`).",
+    "math": "\\text{Var}(q^\\top k) = d_h\\,\\sigma^2 \\implies \\text{Attn}(Q,K,V) = \\text{softmax}\\!\\left(\\frac{QK^\\top}{\\sqrt{d_h}} + M_{\\text{cache}}\\right)V,\\qquad M_{i,j} = \\begin{cases}0 & j \\le P + i \\\\ -\\infty & j > P + i\\end{cases}",
+    "pseudocode": "FUNCTION causal_self_attention_fixed(x, kv_cache):\n  B, T, C = x.shape\n  P = kv_cache.k.size(2) if kv_cache else 0\n\n  // Project Q (H_q heads) and K, V (H_kv heads)\n  q, k, v = split_heads(proj_q(x), proj_k(x), proj_v(x))\n\n  // FIX 3: Apply RoPE at absolute positions [P .. P + T - 1]\n  q, k = apply_rope(q, k, positions=range(P, P + T))\n  if kv_cache: k, v = concat(kv_cache.k, k), concat(kv_cache.v, v)\n\n  // FIX 1 & 2: Scale by 1/sqrt(d_h) and use rectangular causal mask j <= P + i\n  if P == 0:\n    out = sdpa(q, k, v, is_causal=True, enable_gqa=True)\n  elif T == 1:\n    out = sdpa(q, k, v, is_causal=False, enable_gqa=True)\n  else:\n    mask = (arange(P + T)[None, :] <= (P + arange(T))[:, None])\n    out = sdpa(q, k, v, attn_mask=mask, enable_gqa=True)\n\n  // FIX 4: Make memory contiguous before merging heads\n  return proj_o(out.transpose(1, 2).contiguous().view(B, T, C)), (k, v)",
+    "code": "import math\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef apply_rope(x: torch.Tensor, past_len: int, base: float = 10000.0) -> torch.Tensor:\n    # x: [B, H, T, D] -> FIX 3: offset positions by past_len\n    T, D = x.size(2), x.size(3)\n    pos = torch.arange(past_len, past_len + T, device=x.device, dtype=torch.float32)\n    inv_freq = 1.0 / (base ** (torch.arange(0, D, 2, device=x.device, dtype=torch.float32) / D))\n    angles = torch.outer(pos, inv_freq)[None, None, :, :]  # [1, 1, T, D/2]\n    cos, sin = angles.cos().to(x.dtype), angles.sin().to(x.dtype)\n    x1, x2 = x[..., ::2], x[..., 1::2]\n    return torch.stack((x1 * cos - x2 * sin, x1 * sin + x2 * cos), dim=-1).flatten(-2)\n\nclass FixedCausalSelfAttention(nn.Module):\n    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int | None = None):\n        super().__init__()\n        self.n_heads = n_heads\n        self.n_kv = n_kv_heads or n_heads\n        self.d_head = d_model // n_heads\n        self.wq = nn.Linear(d_model, n_heads * self.d_head, bias=False)\n        self.wk = nn.Linear(d_model, self.n_kv * self.d_head, bias=False)\n        self.wv = nn.Linear(d_model, self.n_kv * self.d_head, bias=False)\n        self.wo = nn.Linear(d_model, d_model, bias=False)\n\n    def forward(self, x: torch.Tensor, kv_cache=None):\n        B, T, C = x.shape\n        past_len = kv_cache[0].size(2) if kv_cache is not None else 0\n        q = self.wq(x).view(B, T, self.n_heads, self.d_head).transpose(1, 2)\n        k = self.wk(x).view(B, T, self.n_kv, self.d_head).transpose(1, 2)\n        v = self.wv(x).view(B, T, self.n_kv, self.d_head).transpose(1, 2)\n        q, k = apply_rope(q, past_len), apply_rope(k, past_len)\n        if kv_cache is not None:\n            k = torch.cat([kv_cache[0], k], dim=2)\n            v = torch.cat([kv_cache[1], v], dim=2)\n        k_exp = k.repeat_interleave(self.n_heads // self.n_kv, dim=1)\n        v_exp = v.repeat_interleave(self.n_heads // self.n_kv, dim=1)\n        # FIX 1: 1/sqrt(d_head) scaling; FIX 2: rectangular mask j <= past_len + i\n        scores = (q @ k_exp.transpose(-2, -1)) / math.sqrt(self.d_head)\n        if T > 1:\n            q_pos = past_len + torch.arange(T, device=x.device)[:, None]\n            k_pos = torch.arange(past_len + T, device=x.device)[None, :]\n            scores = scores.masked_fill(k_pos > q_pos, float(\"-inf\"))\n        out = F.softmax(scores, dim=-1, dtype=torch.float32).to(q.dtype) @ v_exp\n        # FIX 4: contiguous() before view() after transpose()\n        out = out.transpose(1, 2).contiguous().view(B, T, C)\n        return self.wo(out), (k, v)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Uncached O(T^2) attention recomputing all past K/V tensors on every decode step, with naive unscaled dot products and hand-sliced square masks."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Adding a KV-cache and RoPE cuts decode from O(T^2) to O(T), but missing 1/sqrt(d_h), wrong past_len RoPE offsets, top-left masks, and strided .view() silently break output equivalence."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Materializing the [B, H, T, T] score matrix overflows HBM at long context, and full MHA caches exhaust GPU memory before decode batches can saturate compute."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "FlashAttention-2/3 SRAM tiling (never materializing scores in HBM), GQA/MLA KV compression, paged KV-cache blocks, fused RoPE kernels, and automated prefill-vs-decode equivalence CI tests."
+      }
+    ],
+    "follow": "Your unit test passes in FP32 (`max_diff < 1e-5`), but in BF16 cached decode differs from full prefill by `0.02` at token 2,000. Is there still a bug?",
+    "reply": "Usually no—floating-point addition is non-associative, and FlashAttention/SDPA dispatches different tiling kernels for prefill (`T=2000`) vs decode (`T=1`), so BF16's 7-bit mantissa (~0.8% relative rounding) naturally drifts by ~1e-2 across layers. Confirm correctness by checking exact equivalence in FP32/FP64 with deterministic math backend, and verify BF16 cosine similarity stays > 0.999.",
+    "rubric": [
+      "Identified all 4 bugs: missing 1/sqrt(d_h) scaling, top-left causal mask at past_len > 0, RoPE missing past_len offset, and non-contiguous .view()",
+      "Derived exact rectangular causal mask (j <= past_len + i) handling both T = 1 decode and T > 1 chunked prefill",
+      "Provided a prefill-vs-cached-decode numerical equivalence test and explained GQA + SDPA is_causal pitfall"
+    ],
+    "ref": "PyTorch Docs · Scaled Dot-Product Attention & Su et al. · RoFormer (RoPE)",
+    "url": "https://arxiv.org/abs/2104.09864",
+    "quiz": {
+      "q": "During cached chunked prefill (`past_len = 512`, `T = 64`), why does calling `F.scaled_dot_product_attention(q, k, v, is_causal=True)` produce wrong outputs?",
+      "options": [
+        "SDPA does not support FP16 or BF16 inputs when `is_causal=True`",
+        "PyTorch's `is_causal=True` aligns the causal diagonal to the top-left corner (`j <= i`), incorrectly masking out cached keys `i+1 .. 511`",
+        "`is_causal=True` disables the `1/sqrt(d_head)` scaling factor",
+        "SDPA automatically applies RoPE a second time when `past_len > 0`"
+      ],
+      "correct": 1,
+      "why": "Query index i sits at absolute position `past_len + i`, so it must attend to all keys `j <= past_len + i` (bottom-right alignment), not `j <= i` (top-left alignment)."
+    }
+  },
+  {
+    "id": "debug-rmsnorm",
+    "title": "RMSNorm vs LayerNorm & Noisy Labels",
+    "category": "Coding",
+    "difficulty": "Medium",
+    "minutes": 16,
+    "scenario": "Your pretraining team wants to swap LayerNorm for RMSNorm in a 32B BF16 transformer to cut normalization overhead, while your fine-tuning pipeline suffers validation collapse when 15% of crowd-sourced labels are corrupted.",
+    "prompt": "Derive RMSNorm versus LayerNorm, explain why FP32 variance accumulation and kernel fusion are mandatory in BF16/FP16, and implement noise-robust classification loss to handle corrupted annotators.",
+    "stages": [
+      {
+        "name": "Compare RMSNorm and LayerNorm",
+        "ask": "What computation does RMSNorm drop relative to LayerNorm, and why does LLM quality hold?",
+        "context": "LayerNorm computes mean μ and variance σ² across the hidden dimension d = 8,192, then applies affine scale γ and shift β. Modern LLMs (LLaMA, Gemma, DeepSeek) use RMSNorm without mean subtraction or shift β.",
+        "task": "Write both formulas, explain re-scaling invariance vs re-centering invariance, and state why dropping the mean reduction cuts wall-clock norm time by ~10-15%.",
+        "hints": [
+          "Count the number of full-vector reductions across d=8192 in LayerNorm (sum for μ, then sum of squared deviations for σ²) vs RMSNorm (single sum of squares).",
+          "Empirical studies (Zhang & Sennrich) show LayerNorm's optimization benefit comes primarily from re-scaling invariance, not re-centering.",
+          "Eliminating μ and the bias β removes both a reduction pass and extra HBM reads/writes for β."
+        ]
+      },
+      {
+        "name": "Fix BF16 precision and HBM bottlenecks",
+        "ask": "Why does a naive BF16/FP16 RMSNorm produce NaNs or drift, and why is unfused PyTorch normalization slow?",
+        "context": "BF16 has only 7 mantissa bits (eps ~ 7.8e-3), FP16 overflows above 65,504 when squaring activations > 256, and unfused PyTorch `x.pow(2).mean().rsqrt()` launches 5+ separate HBM-bound kernels.",
+        "task": "Explain why normalization is memory-bandwidth bound, why the mean-square reduction MUST accumulate in FP32, and how a fused Triton/CUDA kernel eliminates intermediate HBM round-trips.",
+        "hints": [
+          "Compute arithmetic intensity of RMSNorm: ~4-5 FLOPs per element on 4 bytes read+written in BF16 (~1.2 FLOPs/byte vs H100's 295 FLOPs/byte ridge point).",
+          "In BF16, summing 8,192 squares drops small terms due to 7-bit mantissa rounding; in FP16, `x^2` overflows to Inf for |x| > 256.",
+          "Upcast `x` to `torch.float32` inside registers, compute `mean(x^2) + eps` and `rsqrt` in FP32, multiply by `weight`, then cast back to BF16 in one fused pass."
+        ]
+      },
+      {
+        "name": "Survive noisy annotator labels",
+        "ask": "Why does standard cross-entropy overfit 15% corrupted labels, and how do you make the loss noise-robust?",
+        "context": "Cross-entropy is −log p_y. When an example is mislabeled and the model correctly predicts p_y = 0.01, standard CE applies a massive gradient pushing the model to memorize the wrong label.",
+        "task": "Derive Symmetric Cross-Entropy (SCE = α·CE + β·RCE) and confidence-weighted loss, showing how bounded reverse cross-entropy (RCE) dampens corrupted gradients.",
+        "hints": [
+          "Look at the gradient of CE with respect to logits z_k: `(p_k - y_k)`, which stays large when the model is confident against a noisy label.",
+          "Reverse Cross-Entropy `H(p, q) = -Σ p_k log(clip(q_k, A))` is bounded (MAE-like noise tolerance) because one-hot targets q are clipped at a small floor (e.g., 1e-4).",
+          "Combining α·CE (fast convergence on clean examples) + β·RCE (bounded noise resistance) or weighting by annotator agreement prevents late-epoch memorization."
+        ]
+      }
+    ],
+    "solution": "LayerNorm computes μ = (1/d) Σ x_i and σ² = (1/d) Σ (x_i − μ)², normalizing (x − μ)/√(σ² + ε) · γ + β. RMSNorm drops mean centering and shift β entirely: RMSNorm(x) = x / √((1/d) Σ x_i² + ε) · γ. Because normalization's main benefit in transformers is re-scaling invariance rather than re-centering, RMSNorm matches LayerNorm perplexity while removing one reduction pass and parameter vector, delivering ~10–15% faster normalization kernels.\n\nNormalization is heavily memory-bandwidth bound (~1–2 FLOPs/byte vs H100's ~295 FLOPs/byte ridge point). Unfused PyTorch code (`x.pow(2)`, `.mean()`, `+ eps`, `.rsqrt()`, `* x`, `* w`) writes intermediate `[B, T, d]` tensors to HBM and reads them back repeatedly. A fused Triton/CUDA kernel loads each hidden row once into SRAM/registers (often fused with the preceding residual add), computes the sum of squares in FP32, scales by `rsqrt(ms + eps) * gamma`, and writes the normalized BF16 row once. Accumulating in FP32 is mandatory: FP16 overflows to Inf whenever |x| > 256 (since 256² > 65,504), and BF16's 7-bit mantissa loses precision when summing d = 8,192 squares or adding ε = 1e−6.\n\nUnder 15% noisy labels, standard cross-entropy −log p_y is unbounded as p_y → 0, forcing the network to memorize mislabeled outliers late in training. Symmetric Cross-Entropy (Wang et al.) adds a bounded Reverse Cross-Entropy term: L_SCE = α·H(q, p) + β·H(p, q), where zero entries in one-hot q are clipped to a floor (e.g., 1e−4 so log q ≥ −9.2). RCE inherits the bounded noise-robustness of MAE while CE preserves fast early learning. In production post-training, pair SCE (or label smoothing) with per-example annotator-agreement weights and confident-learning audits to quarantine chronically noisy annotators.",
+    "math": "\\text{RMSNorm}(x) = \\frac{x}{\\sqrt{\\frac{1}{d}\\sum_{i=1}^{d} x_i^2 + \\varepsilon}} \\odot \\gamma,\\qquad \\mathcal{L}_{\\text{SCE}}(p, q) = \\alpha\\,H(q, p) + \\beta\\,H(p, q)",
+    "pseudocode": "KERNEL fused_residual_rmsnorm(X, Residual, Weight, Out, eps):\n  row = program_id(0)                  // One block per token row\n  x_fp32 = load_bf16(X[row]) + load_bf16(Residual[row])   // Upcast in registers\n  store_bf16(Residual[row], x_fp32)    // Updated residual stream\n  ms = reduce_sum(x_fp32 * x_fp32) / D // Mandatory FP32 accumulation\n  inv_rms = rsqrt(ms + eps)\n  w_fp32 = load_bf16(Weight)\n  store_bf16(Out[row], x_fp32 * inv_rms * w_fp32)\n\nFUNCTION noise_robust_step(logits, targets, annotator_conf):\n  ce  = cross_entropy(logits, targets)\n  rce = -sum(softmax(logits) * log(clamp(one_hot(targets), min=1e-4)))\n  loss = mean(annotator_conf * (alpha * ce + beta * rce))",
+    "code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nclass RMSNorm(nn.Module):\n    def __init__(self, dim: int, eps: float = 1e-6):\n        super().__init__()\n        self.eps = eps\n        self.weight = nn.Parameter(torch.ones(dim))\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        orig_dtype = x.dtype\n        # Upcast to FP32 to avoid FP16 square overflow and BF16 reduction drift\n        x_fp32 = x.float()\n        inv_rms = torch.rsqrt(x_fp32.pow(2).mean(dim=-1, keepdim=True) + self.eps)\n        out = (x_fp32 * inv_rms).to(orig_dtype)\n        return out * self.weight\n\ndef symmetric_cross_entropy(\n    logits: torch.Tensor,\n    targets: torch.Tensor,\n    alpha: float = 0.5,\n    beta: float = 0.5,\n    sample_weights: torch.Tensor | None = None,\n    eps_q: float = 1e-4,\n) -> torch.Tensor:\n    ce = F.cross_entropy(logits, targets, reduction=\"none\")\n    probs = F.softmax(logits.float(), dim=-1).clamp(min=1e-7, max=1.0)\n    one_hot = F.one_hot(targets, num_classes=logits.size(-1)).float().clamp(min=eps_q)\n    rce = -(probs * one_hot.log()).sum(dim=-1)\n    loss = alpha * ce + beta * rce\n    if sample_weights is not None:\n        return (loss * sample_weights).sum() / sample_weights.sum().clamp(min=1e-6)\n    return loss.mean()",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Unfused PyTorch LayerNorm in native BF16/FP16 paired with vanilla cross-entropy over raw crowd-sourced labels."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "RMSNorm drops mean subtraction and shift bias for ~10-15% speedup, while Symmetric Cross-Entropy bounds noisy-label gradients to stop late-epoch memorization."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Norm ops sit at ~1-2 FLOPs/byte (pure HBM-bandwidth bound), unfused ops incur 5+ HBM round-trips, and squaring in FP16/BF16 causes overflow or 7-bit mantissa drift."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Single-pass fused Triton/CUDA residual+RMSNorm kernels with FP32 register accumulation, combined with confidence-weighted SCE and annotator-calibration filtering."
+      }
+    ],
+    "follow": "When you replace LayerNorm with RMSNorm in a deep 80-layer model, activation norms gradually grow in later layers. Why, and what simple architectural norm placement fixes it?",
+    "reply": "Pre-Norm residual blocks add unnormalized sublayer outputs directly into the residual stream, so variance grows with depth; without LayerNorm's mean centering, DC offsets can also drift across layers. Pair RMSNorm with QK-Norm (applying RMSNorm to Q and K before attention to bound logit growth) and/or sandwich normalization (Post-Norm before the residual add) with scaled residual initialization.",
+    "rubric": [
+      "Derived RMSNorm vs LayerNorm (re-scaling invariance, no mean/shift) and quantified kernel reduction savings",
+      "Explained memory-bandwidth bound, mandatory FP32 accumulation under BF16/FP16, and fused residual+RMSNorm kernel benefit",
+      "Explained why unbounded CE memorizes noisy labels and implemented bounded Symmetric Cross-Entropy / confidence weighting"
+    ],
+    "ref": "Zhang & Sennrich · Root Mean Square Layer Normalization & Wang et al. · Symmetric Cross Entropy",
+    "url": "https://arxiv.org/abs/1910.07467",
+    "quiz": {
+      "q": "Why must RMSNorm accumulate `mean(x^2)` in FP32 even when activations and weights are stored in BF16 or FP16?",
+      "options": [
+        "PyTorch does not implement `rsqrt` for BF16 tensors",
+        "FP16 overflows above 65,504 when squaring activations > 256, and BF16's 7-bit mantissa loses precision when summing across large hidden dimensions",
+        "FP32 accumulation halves HBM memory bandwidth usage",
+        "Using FP32 turns RMSNorm into standard LayerNorm with mean subtraction"
+      ],
+      "correct": 1,
+      "why": "Squaring activations in FP16 easily exceeds 65,504 (-> Inf/NaN), and BF16's coarse 7-bit mantissa causes severe summation rounding error over thousands of hidden units."
+    }
+  },
+  {
+    "id": "paper-critique",
+    "title": "Critique a Frontier Benchmark Paper",
+    "category": "Behavioral",
+    "difficulty": "Hard",
+    "minutes": 18,
+    "scenario": "A teammate proposes pivoting three weeks of GPU budget to adopt a viral preprint claiming '+9.2% on MATH and GPQA Diamond using a novel self-distillation loss'. On closer reading, the paper uses 3× more generated tokens at test time, reports unseeded single-run scores, omits a compute-matched baseline, and trains on web-scraped math corpora with no decontamination audit.",
+    "prompt": "Dissect the methodological flaws in the preprint, design the smallest decisive compute-matched falsification ablation, and communicate your critique constructively to align the team.",
+    "stages": [
+      {
+        "name": "Audit hidden confounders",
+        "ask": "Which four methodological red flags can manufacture an illusory +9.2% reasoning gain?",
+        "context": "GPQA Diamond has only N = 198 questions (binomial SE ≈ 3.5% near 50%). The paper compares their method at 4,096 output tokens against an off-the-shelf baseline capped at 1,024 tokens, using one run per benchmark.",
+        "task": "Quantify each confounder: unmatched token/FLOP budget, small-N sampling variance and cherry-picking, train/test contamination, and weak/untuned baselines.",
+        "hints": [
+          "Compute the 95% confidence interval width on GPQA Diamond (N = 198): ±1.96 * sqrt(0.25 / 198) ≈ ±7.0% on a single run!",
+          "Separate test-time compute (3× more reasoning tokens) and extra training FLOPs from the claimed loss function; longer CoT alone lifts math/science scores.",
+          "Check n-gram and semantic overlap between training corpora and held-out benchmarks, plus whether the baseline got equal hyperparameter tuning and prompt formatting."
+        ]
+      },
+      {
+        "name": "Design the falsification ablation",
+        "ask": "What is the cheapest, cleanest experiment that definitively proves or falsifies the paper's core claim?",
+        "context": "You cannot afford a full 70B reproduction. You have 48 H100-hours on a 7B/8B model to decide whether the loss merits a 3-week investment.",
+        "task": "Specify a compute-matched, token-matched, decontaminated 2×2 ablation with paired bootstrap significance and an explicit go/no-go decision criterion.",
+        "hints": [
+          "Hold base checkpoint, data mix, prompt template, total training FLOPs, and max inference tokens strictly identical; vary ONLY the loss (new loss vs tuned standard SFT/RL baseline).",
+          "Run >= 3 seeds (or multi-sample rollouts) on a decontaminated + fresh private eval set, and score paired differences via bootstrap CI.",
+          "Define the go/no-go bar upfront: e.g., must beat the compute-matched baseline by >= +2% lower-95%-CI on fresh held-out items to earn full-scale funding."
+        ]
+      },
+      {
+        "name": "Deliver critique constructively",
+        "ask": "How do you push back on an excited collaborator and PM without sounding dismissive or blocking real innovation?",
+        "context": "Your teammate already pitched the preprint in Slack and leadership likes the headline '+9.2%' number. Saying 'this paper is junk' will trigger defensiveness.",
+        "task": "Frame the conversation around shared goals, separate proven facts from unverified claims, propose the 48-hour falsification sprint, and state what evidence would change your mind.",
+        "hints": [
+          "Lead with curiosity and shared objective ('If this loss truly gives +9% at equal compute, we should absolutely adopt it—let's verify the mechanism before committing 3 weeks').",
+          "Present specific, checkable confounders (token budget, N=198 variance, decontamination) rather than questioning anyone's judgment.",
+          "Offer a concrete, time-boxed validation plan with pre-agreed kill/scale criteria so the decision feels objective and collaborative."
+        ]
+      }
+    ],
+    "solution": "Four classic confounders explain why headline preprint gains routinely vanish upon reproduction: (1) Mismatched compute and token budgets—giving the proposed method 3× more inference tokens (or extra training epochs) conflates test-time compute scaling with the novel loss; (2) Small-N variance and selection bias—on GPQA Diamond (N = 198), binomial standard error near 50% is √(0.25/198) ≈ 3.55%, so a single unseeded run has a ±7% 95% CI, making best-of-K prompt/checkpoint cherry-picking look like a breakthrough; (3) Benchmark contamination—unfiltered math web scrapes frequently leak exact or paraphrased MATH/GPQA items, inflating public scores without improving real reasoning; and (4) Weak baselines—comparing a tuned custom pipeline against a default baseline with an inferior system prompt.\n\nBefore spending three weeks of cluster budget, run a decisive 48 H100-hour falsification ablation at 7B/8B scale. Freeze the base checkpoint, decontaminated training corpus (verified via 13-gram and embedding similarity audit against test sets), prompt template, training FLOPs, and inference token cap. Compare only two arms—the proposed loss versus a properly tuned standard baseline—at matched wall-clock/FLOP budgets across 3 seeds and evaluate on both public benchmarks and a fresh, uncontaminated private split. Compute the paired bootstrap 95% confidence interval of candidate minus baseline; proceed to 70B scale only if the lower bound clears a pre-registered threshold (e.g., +2% at equal tokens and FLOPs).\n\nIn the team discussion, stay constructive and hypothesis-driven. Validate the teammate's initiative—a genuine +9% compute-free gain would be huge—then walk neutrally through the exact numbers (N=198 error bars, 3× token discrepancy, missing decontamination check). Propose partnering on the 48-hour compute-matched test and state explicitly what result will convince you to greenlight the full pivot. This preserves trust, models frontier research rigor, and protects cluster opportunity cost.",
+    "math": "\\text{SE}(\\hat{p}) = \\sqrt{\\frac{\\hat{p}(1-\\hat{p})}{N}},\\qquad \\text{CI}_{95\\%}(\\Delta) = \\left[Q_{0.025}(\\{\\Delta_b\\}),\\; Q_{0.975}(\\{\\Delta_b\\})\\right]",
+    "pseudocode": "PROTOCOL falsify_benchmark_claim(preprint, base_model, private_eval):\n  // 1. Audit paper for confounders\n  check_matched_flops_and_tokens(preprint.method, preprint.baseline)\n  overlap = ngram_contamination_scan(train_corpus, public_eval, n=13)\n\n  // 2. Run smallest compute-matched ablation (3 seeds, identical prompt/token cap)\n  for seed in [0, 1, 2]:\n    m_base = train(base_model, STANDARD_LOSS, flops=F, seed=seed)\n    m_new  = train(base_model, NOVEL_LOSS,    flops=F, seed=seed)\n    scores_base[seed] = eval(m_base, private_eval, max_tokens=T)\n    scores_new[seed]  = eval(m_new,  private_eval, max_tokens=T)\n\n  // 3. Pre-registered paired bootstrap gate\n  mean_delta, lo, hi = paired_bootstrap_ci(scores_base, scores_new)\n  return SCALE_UP if (lo >= +0.02 and overlap < 0.01) else DO_NOT_PIVOT",
+    "code": "import random\nimport re\n\ndef tokenize_norm(text: str) -> list[str]:\n    return re.findall(r\"[a-z0-9]+\", text.lower())\n\ndef ngram_contamination_rate(train_docs: list[str], eval_items: list[str], n: int = 13) -> float:\n    train_ngrams = set()\n    for doc in train_docs:\n        toks = tokenize_norm(doc)\n        for i in range(max(0, len(toks) - n + 1)):\n            train_ngrams.add(tuple(toks[i : i + n]))\n    flagged = 0\n    for item in eval_items:\n        toks = tokenize_norm(item)\n        if any(tuple(toks[i : i + n]) in train_ngrams for i in range(max(0, len(toks) - n + 1))):\n            flagged += 1\n    return flagged / max(len(eval_items), 1)\n\ndef paired_bootstrap_decision(base_hits: list[int], cand_hits: list[int], n_boot: int = 4000, seed: int = 42):\n    rng = random.Random(seed)\n    diffs = [c - b for b, c in zip(base_hits, cand_hits)]\n    n = len(diffs)\n    boots = sorted(sum(diffs[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot))\n    mean_delta = sum(diffs) / n\n    ci_low, ci_high = boots[int(0.025 * n_boot)], boots[int(0.975 * n_boot)]\n    return {\"delta\": mean_delta, \"ci_95\": (ci_low, ci_high), \"significant_gain\": ci_low > 0.0}",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Accepting headline leaderboard deltas at face value or rejecting a preprint on gut instinct without isolating why the numbers moved."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Auditing the four primary confounders—unmatched token/FLOP budgets, small-N single-seed variance, benchmark contamination, and under-tuned baselines."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Full-scale 70B reproductions burn weeks of GPU capacity, while small benchmarks (N~200) have +/-7% binomial noise that hides true effect sizes without paired tests."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Time-boxed 7B/8B compute-matched, token-matched, decontaminated falsification ablation with paired bootstrap CIs and constructive, pre-registered go/no-go alignment."
+      }
+    ],
+    "follow": "Suppose the 48-hour compute-matched ablation shows +1.5% on MATH (CI [-0.8%, +3.8%]) and +0.2% on your private eval, but your teammate insists 'this method only emerges at 70B scale'. How do you respond?",
+    "reply": "Ask for a falsifiable scaling signature rather than an unfalsifiable faith claim: if the mechanism truly scales with capacity, test a clean 1.5B -> 3B -> 8B scaling curve (or measure intermediate loss/entropy/gradient diagnostics that predict the gain). Without either a statistically clear small-scale win or a monotonic scaling trend across sizes, jumping straight to 70B is an unjustified compute gamble.",
+    "rubric": [
+      "Identified all four benchmark confounders (token/compute mismatch, small-N/single-seed variance, contamination, weak baseline)",
+      "Designed a minimal compute-matched, token-matched, decontaminated ablation with paired bootstrap CI and pre-registered gate",
+      "Delivered rigorous critique constructively—separating evidence from claims and aligning on shared decision criteria"
+    ],
+    "ref": "Miller · Adding Error Bars to Evals & Singh et al. · Leaderboard Illusion",
+    "url": "https://arxiv.org/abs/2411.00640",
+    "quiz": {
+      "q": "A paper reports +6% on a 200-question benchmark using one seed and 3× longer outputs than the baseline. What is the single highest-priority ablation before investing weeks of GPU budget?",
+      "options": [
+        "Train the proposed method for 2× more epochs to see if the gain reaches +10%",
+        "Re-run both the proposed method and a tuned baseline at strictly matched training FLOPs and inference token caps across multiple seeds on a decontaminated split",
+        "Switch the optimizer from AdamW to SGD on the baseline",
+        "Evaluate only on the subset of questions where the baseline was previously wrong"
+      ],
+      "correct": 1,
+      "why": "Holding training FLOPs, inference token budget, prompt template, and decontamination strictly equal isolates whether the loss itself improves reasoning beyond extra compute and noise."
+    }
+  }
+]
