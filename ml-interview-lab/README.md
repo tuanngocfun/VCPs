@@ -6,34 +6,37 @@ MLQuest is a self-contained, single-file HTML practice lab for machine learning 
 
 ## What’s Inside
 
-- **33 Staged Interview Rounds** across 6 tracks (*ML Foundations*, *ML Coding*, *Deep Learning*, *ML Systems*, *Research*, and *Behavioral*):
+- **40 Staged Interview Rounds** across 6 tracks (*ML Foundations*, *ML Coding*, *Deep Learning*, *ML Systems*, *Research*, and *Behavioral*), including 7 Frontier Labs 2026 rounds (*LLM Inference Serving*, *Agentic Tool-Use & Eval Harness*, *Constitutional AI / RLHF / DPO / KTO*, *Eval Awareness & CoT Faithfulness*, *Debug a Broken Transformer & KV-Cache*, *RMSNorm vs LayerNorm & Noisy Labels*, and *Critique a Frontier Benchmark Paper*):
   - Phased 3-stage interviewer dialogue with `"Ask the interviewer"` prompts and persisted scratchpad notes.
   - Escalating 3-level hint ladder (*Nudge → Direction → Key Step*) that avoids premature spoilers.
-  - Explicit solution reveal with locally bundled KaTeX math rendering, copyable code, follow-up questions, and a 3-point self-assessment rubric.
-- **Interactive Visual Labs** (pure SVG/Canvas, zero external libraries) embedded directly inside key rounds (e.g., Top-p cumulative mass, rotating 3D K-means, Sum of two uniforms, RoPE / attention, KV-cache & GQA sizing, GRPO, KL divergence, FlashAttention, LoRA, speculative decoding).
+  - **Mock Interview Countdown Mode** (30 / 45 / 60 min presets, Start/Pause/Reset, inline hint-reveal guard while live, and an automatic **Mock Interview Debrief Card** summarizing time spent, hints used, rubric score, and follow-up status).
+  - Explicit solution reveal with **Brute-Force → SOTA 4-step engineering progressions**, locally bundled KaTeX math rendering, **multi-tab Pseudocode & Python / PyTorch reference code** with one-click Copy, follow-up questions, and a 3-point self-assessment rubric.
+- **23+ Interactive Visual & Bug-Hunt Labs** (pure SVG/Canvas/DOM, zero external libraries) embedded directly inside key rounds — covering Top-p sampling, rotating 3D K-means, Sum of two uniforms, RoPE, KV-cache & GQA sizing, GRPO, KL divergence, FlashAttention, LoRA, speculative decoding, DDP gradient scaling, SyncBatchNorm, RMSNorm precision, NaN hunting, InfoNCE contrastive loss, causal mask leakage, async reward workers, RAG hybrid retrieval, ETA latency, LLM prefill/decode serving, DPO/RLHF alignment, and an interactive **PyTorch Bug-Hunter** for debugging a broken Transformer + KV-cache.
 - **Quiz Arena (`#quiz`)**: 5-question sprints, Track Focus, and Retry Missed modes with 3 pixel hearts, combo streaks, optional 30s countdown timer, optional synthesized Web Audio SFX, keyboard shortcuts (`1`–`4`, `Enter`), instant explanations, and deduplicated XP tracking.
-- **Interactive C4 System Design Workshop (`#design`)**: 4 ML architecture studies (*One song at login*, *Train a math solver*, *Parcel delivery ETA*, *Research copilot*), each with 4 zoom levels (Context, Containers, Components, Code) and animated step-by-step data flow inspection.
+- **Interactive C4 System Design Workshop (`#design`)**: **6 ML architecture studies (24 C4 diagrams)** — *One song at login*, *Train a math solver*, *Parcel delivery ETA*, *Research copilot*, *LLM inference serving*, and *Agentic tool & eval harness* — each with 4 zoom levels (Context, Containers, Components, Code) and animated step-by-step data flow inspection.
 - **30 Sourced Field Notes (`#notes`)**: 22 firsthand interview accounts and 8 official hiring guides, searchable and filterable, each paired with an original practice drill.
-- **Weekly Practice Planner & Toggleable Reminders (`#weekly`)**: deterministic ISO-week study pack (4 rounds + 1 C4 case + 1 quiz sprint), offline `.ics` calendar export, digest preview + `mailto:`, and optional Netlify scheduled email delivery.
+- **Spaced-Repetition Weekly Plan & Toggleable Reminders (`#weekly`, in main top nav)**: prioritizes **Quiz misses → Heavy Hint 3 dependency → 7d+ overdue completed rounds → fresh ISO-week track rotation**, with offline `.ics` calendar export, digest preview + `mailto:`, and optional Netlify scheduled email delivery.
+- **Cross-Device Portability & Print-Ready Exports**: export/import full progress as JSON (`mlquest-progress.json`), download Markdown notes (`.md`), compile-ready **LaTeX cheat sheets (`.tex`)** with equations and progressions, or **Print / Save PDF** with clean print stylesheets.
+- **WebP-Optimized Offline Bundle**: hero artwork and sprite sheets are compressed to crisp alpha-preserving WebP (`peak.webp`, `items.webp`), dramatically shrinking the single-file `index.html` bundle.
 
 ---
 
 ## Quick Start (100% Offline)
 
 1. Open `index.html` directly in any modern browser (`file:///.../ml-interview-lab/index.html`).
-2. Progress, notes, bookmarks, streaks, and weekly reminder preferences are stored locally in `localStorage` under `mlquest.v1`.
-3. Use **Progress & settings → Download notes (.md)** to export your written notes anytime.
+2. Progress, notes, bookmarks, streaks, spaced-repetition signals, and weekly reminder preferences are stored locally in `localStorage` under `mlquest.v1`.
+3. Open **Progress & settings** to **Export / Import progress (.json)** across devices, **Download notes (.md)**, **Download LaTeX (.tex)**, or **Print / Save PDF**.
 
 ## Rebuilding `index.html`
 
-`build.py` compiles all fonts, artwork, KaTeX assets, CSS, JSON datasets, and JavaScript into a single offline `index.html` file using Python 3.10+ standard library only (no `pip` or `npm` required for the static build):
+`build.py` compiles all fonts, WebP artwork, KaTeX assets, CSS, JSON datasets (including `src/frontier.json` and `src/enrichments.json`), and JavaScript into a single offline `index.html` file using Python 3.10+ standard library only (no `pip` or `npm` required for the static build):
 
 ```bash
 cd ml-interview-lab
 python3 -B build.py
 ```
 
-The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz options, 30 field notes with valid `reportedDrills` links, and all 4 × 4 C4 system diagrams.
+The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz options, 4-step progressions, >=30 field notes with valid `reportedDrills` links, and all 6 × 4 C4 system diagrams — and automatically regenerates `netlify/functions/catalog.generated.mjs` so scheduled weekly digest emails stay 100% in sync with the question and system design catalog.
 
 ---
 
@@ -51,7 +54,7 @@ Connect this repository in Netlify with:
 - **Publish directory:** `.` (already configured in `netlify.toml`)
 - **Functions directory:** `netlify/functions` (already configured in `netlify.toml`)
 
-Netlify will install `@netlify/blobs` from `package.json` and bundle the two ESM functions (`reminder-config.mjs` and `weekly-digest.mjs`).
+Netlify will install `@netlify/blobs` from `package.json` and bundle the ESM functions (`reminder-config.mjs`, `weekly-digest.mjs`, and the auto-generated `catalog.generated.mjs`).
 
 ### 2. Environment Variables (No Hardcoded Secrets)
 
@@ -62,7 +65,7 @@ Set these environment variables in **Netlify Site Configuration → Environment 
 | `REMINDER_SECRET` | Yes (for cloud sync) | Passphrase you choose; checked via `crypto.timingSafeEqual` against the `X-Reminder-Secret` header before reading or updating cloud reminder settings. |
 | `RESEND_API_KEY` | Yes (to send emails) | API key from [Resend](https://resend.com). |
 | `FROM_EMAIL` | Optional | Verified sender address, e.g. `MLQuest <reminders@yourdomain.com>`. Defaults to `MLQuest <onboarding@resend.dev>` (Resend test mode only delivers to your own Resend account email until you verify a domain). |
-| `SITE_URL` | Optional | Canonical base URL for digest deep links and unsubscribe links, e.g. `https://mlquest-lab.netlify.app` (auto-detected from Netlify's `URL` env var if omitted). |
+| `SITE_URL` | Optional | Canonical base URL prioritized by `weekly-digest.mjs` for digest deep links and unsubscribe links, e.g. `https://mlquest-lab.netlify.app` (falls back to Netlify's `URL` / `DEPLOY_PRIME_URL` if omitted). |
 
 ### 3. Turning Weekly Email Reminders ON or OFF
 
@@ -71,7 +74,7 @@ Weekly reminders are **OFF by default** and are **never permanent**:
 1. Open your deployed site and go to **Weekly Plan** ([https://mlquest-lab.netlify.app/#weekly](https://mlquest-lab.netlify.app/#weekly)).
 2. Toggle the **Weekly Email Reminder** switch **ON**, enter your recipient email (pre-filled with `josuangoc@gmail.com`, editable), choose your preferred day of week and UTC hour, and optionally select focus tracks.
 3. Enter your `REMINDER_SECRET` passphrase and click **Sync reminder to Netlify**.
-4. The scheduled function (`netlify/functions/weekly-digest.mjs`, running hourly at `0 * * * *`) checks Netlify Blobs. If reminders are **ON** and the current UTC day/hour matches your schedule (and this ISO week has not been sent yet), it sends a digest via Resend.
+4. The scheduled function (`netlify/functions/weekly-digest.mjs`, importing `catalog.generated.mjs` and running hourly at `0 * * * *`) checks Netlify Blobs. If reminders are **ON** and the current UTC day/hour matches your schedule (and this ISO week has not been sent yet), it sends a digest via Resend.
 
 **How to turn reminders OFF anytime:**
 - **In the UI:** Toggle the switch to **OFF** and click **Sync reminder to Netlify** (or click **Turn OFF cloud reminders**).
@@ -87,13 +90,13 @@ If you prefer not to deploy or configure email credentials, open **Weekly Plan (
 
 ## Sources, Attribution & Licensing
 
-- **Editorial separation:** All 33 interview rounds, worked solutions, quizzes, visual labs, and 4 C4 system design studies are **original practice exercises** with hypothetical scale and latency figures. The 30 entries in **Field Notes** (`src/reports.json`) summarize public firsthand interview accounts and official company hiring guides; outcomes are self-reported and linked directly to their original public sources.
+- **Editorial separation:** All 40 interview rounds, worked solutions, engineering progressions, quizzes, 23+ visual labs, and 6 C4 system design studies are **original practice exercises** with hypothetical scale and latency figures. The 30 entries in **Field Notes** (`src/reports.json`) summarize public firsthand interview accounts and official company hiring guides; outcomes are self-reported and linked directly to their original public sources.
 - **Inspiration:** Inspired in part by Kev Lopez’s writeup on [FAANG Research Engineer Interviews in Zurich](https://kevlopez.com/posts/faang-research-engineer-interviews-zurich/).
 - **Bundled third-party assets:** KaTeX (MIT), DM Sans (OFL), and Outfit (OFL) are bundled locally in `assets/` and their license notices are embedded at the bottom of the compiled `index.html`.
 
 ## Limitations
 
-- **Browser-local persistence:** Progress and notes live in `localStorage` (`mlquest.v1`) for the browser/origin where you open `index.html`. Moving the local file path or clearing site data can reset storage; export notes regularly via **Download notes (.md)**.
+- **Browser-local persistence:** Progress and notes live in `localStorage` (`mlquest.v1`) for the browser/origin where you open `index.html`. Use **Export progress (.json)** to back up or transfer progress between devices.
 - **Hypothetical numbers in System Design:** Scale, QPS, memory, and latency targets in C4 studies are realistic practice assumptions rather than proprietary metrics from any employer.
 - **Resend sender verification:** Using the default `onboarding@resend.dev` sender only delivers to the email address owning the Resend account; verify a custom domain in Resend and set `FROM_EMAIL` to send to arbitrary addresses.
-- **No live code execution:** Coding rounds provide structured scratchpads, hints, and worked reference code without executing Python in the browser.
+- **No live code execution:** Coding rounds provide structured scratchpads, hints, pseudocode, and worked Python/PyTorch reference code without executing Python in the browser.
