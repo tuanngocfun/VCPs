@@ -159,7 +159,7 @@ function roundView(q) {
         </div>
         <div class="round-prompt-box">
           <div class="eyebrow">Your Prompt</div>
-          <p class="round-prompt-text">${esc(q.prompt)}</p>
+          <p class="round-prompt-text">${richText(q.prompt)}</p>
         </div>
       </div>
     </section>
@@ -184,7 +184,7 @@ function roundView(q) {
     <section class="panel round-followup" aria-label="Follow-up and self-assessment">
       <div class="round-followup-block">
         <div class="eyebrow">Interviewer follow-up</div>
-        <h3>${esc(q.follow)}</h3>
+        <h3>${richText(q.follow)}</h3>
         <div class="round-field-head row between">
           <label for="round-final-notes">Your follow-up response</label>
           <span class="round-saved-note" data-final-saved aria-live="polite">${work.final.trim() ? 'Saved locally' : 'Auto-saves locally'}</span>
@@ -213,7 +213,7 @@ function roundView(q) {
           ${q.rubric.map((item, idx) => `
             <label class="round-rubric-item ${work.rubric[idx] ? 'is-checked' : ''}">
               <input type="checkbox" data-rubric="${idx}" ${work.rubric[idx] ? 'checked' : ''}>
-              <span>${esc(item)}</span>
+              <span>${richText(item)}</span>
             </label>`).join('')}
         </div>
       </div>
@@ -263,7 +263,7 @@ function roundView(q) {
         <span class="round-step-num">${hasNotes ? icon('check', 14) : i + 1}</span>
         <span class="round-step-copy">
           <small>Stage ${i + 1}</small>
-          <strong>${esc(st.name)}</strong>
+          <strong>${richText(st.name)}</strong>
         </span>
         ${work.hints[i] > 0 ? `<span class="round-step-chip" title="${work.hints[i]} hint${work.hints[i] === 1 ? '' : 's'} used">${work.hints[i]}/3</span>` : ''}
       </button>`;
@@ -429,7 +429,7 @@ function roundView(q) {
     const revealedList = st.hints.slice(0, count).map((h, hIdx) => `
       <li class="round-hint-item">
         <span class="round-hint-badge">Hint ${hIdx + 1} · ${hintTiers[hIdx]}</span>
-        <p>${esc(h)}</p>
+        <p>${richText(h)}</p>
       </li>`).join('');
     let footMarkup;
     if (count >= st.hints.length) {
@@ -468,7 +468,7 @@ function roundView(q) {
       <div class="round-stage-top row between">
         <div>
           <span class="round-stage-tag">Stage ${i + 1} of ${q.stages.length}</span>
-          <h3>${esc(st.name)}</h3>
+          <h3>${richText(st.name)}</h3>
         </div>
       </div>
 
@@ -477,19 +477,19 @@ function roundView(q) {
           <span class="round-ask-icon">${icon('chat', 18)}</span>
           <span class="round-ask-copy">
             <span class="round-ask-label">Ask the interviewer ${work.asked[i] ? '· Answered' : ''}</span>
-            <strong>“${esc(st.ask)}”</strong>
+            <strong>“${richText(st.ask)}”</strong>
           </span>
           <span class="round-ask-action">${work.asked[i] ? 'Shown' : 'Ask'}</span>
         </button>
         <div class="round-dialogue" data-dialogue ${work.asked[i] ? '' : 'hidden'}>
           <div class="round-dialogue-who">${icon('chat', 15)} Interviewer</div>
-          <p>${esc(st.context)}</p>
+          <p>${richText(st.context)}</p>
         </div>
       </div>
 
       <div class="round-task-box">
         <div class="round-task-label">${icon('target', 17)} Your task</div>
-        <p>${esc(st.task)}</p>
+        <p>${richText(st.task)}</p>
       </div>
 
       <div class="round-notes-area">
@@ -569,9 +569,9 @@ function roundView(q) {
               <li class="round-prog-step">
                 <div class="round-prog-step-head row">
                   <span class="round-prog-num">0${idx + 1}</span>
-                  <strong>${esc(step.stage)}</strong>
+                  <strong>${richText(step.stage)}</strong>
                 </div>
-                <p>${esc(step.summary)}</p>
+                <p>${richText(step.summary)}</p>
               </li>`).join('')}
           </ol>
         </div>` : ''}
@@ -596,11 +596,7 @@ function roundView(q) {
 
     if (hasMath) {
       const mathEl = sec.querySelector('[data-math]');
-      if (typeof katex !== 'undefined' && typeof katex.render === 'function') {
-        katex.render(q.math, mathEl, { displayMode: true, throwOnError: false });
-      } else {
-        mathEl.textContent = q.math;
-      }
+      mathEl.innerHTML = equationGroup(q.math);
     }
   }
 

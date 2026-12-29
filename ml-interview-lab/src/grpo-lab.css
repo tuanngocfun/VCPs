@@ -1,0 +1,144 @@
+/* Paper-faithful 5-Stage GRPO Variants Pipeline Comparator */
+.grpo-lab{position:relative;padding:24px;container-type:inline-size;min-width:0;max-width:100%;overflow-x:clip;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.grpo-lab #grpo-stage-view{min-width:0;max-width:100%}
+.grpo-lab h3{font-size:25px;margin:6px 0 9px}
+.grpo-lab>p{color:#525a75;margin-bottom:16px}
+.grpo-lab h4{font:680 17px/1.2 Outfit,sans-serif;letter-spacing:-.02em;margin:0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grpo-lab h4 small{font:700 12px/1.3 'DM Sans',sans-serif;color:#5a627f}
+
+/* Variant selector tabs */
+.grpo-lab .grpo-tabs{display:flex;flex-wrap:wrap;gap:6px;background:#f0effb;padding:5px;border-radius:13px;margin-bottom:16px}
+.grpo-lab .grpo-tabs button{padding:8px 14px;border-radius:9px;font-size:14px;font-weight:750;color:#4f5674;transition:background .15s,color .15s,box-shadow .15s}
+.grpo-lab .grpo-tabs button:hover{color:#4627ba;background:#ffffff99}
+.grpo-lab .grpo-tabs button[aria-selected=true]{background:#fff;color:#5435c7;box-shadow:0 2px 6px #35237a24}
+.grpo-lab .grpo-tabs button[data-tab=compare][aria-selected=true]{background:#139884;color:#fff}
+
+/* Interactive controls */
+.grpo-lab .grpo-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:14px 16px;border-radius:14px;background:#f7f7fd;border:1px solid #dcdff0;margin-bottom:16px}
+.grpo-lab .grpo-ctrl-group{display:flex;flex-direction:column;gap:7px;min-width:0}
+.grpo-lab .grpo-ctrl-label{font-size:13px;font-weight:750;color:#3d4463;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.grpo-lab .grpo-ctrl-label small{font-weight:600;color:#626987}
+.grpo-lab .grpo-seg{display:flex;flex-wrap:wrap;gap:4px;background:#ecebf8;padding:3px;border-radius:10px}
+.grpo-lab .grpo-seg button{flex:1 1 auto;padding:6px 10px;border-radius:7px;font-size:13px;font-weight:700;color:#4e5572;white-space:nowrap}
+.grpo-lab .grpo-seg button[aria-pressed=true]{background:#fff;color:#5435c7;box-shadow:0 1px 4px #35237a28}
+.grpo-lab .grpo-dual-range{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.grpo-lab .grpo-dual-range input,.grpo-lab .grpo-ratio-ctrl input{width:100%;cursor:pointer;accent-color:#6444d8}
+.grpo-lab .grpo-ratio-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grpo-lab .grpo-moe-toggle{padding:5px 11px;border-radius:8px;font-size:12.5px;font-weight:750;border:1px solid #d1d4e8;background:#fff;color:#4d5472}
+.grpo-lab .grpo-moe-toggle[aria-pressed=true]{background:#fff3d6;border-color:#e2a238;color:#7a4505}
+.grpo-lab .grpo-ratio-presets{display:flex;flex-wrap:wrap;gap:5px}
+.grpo-lab .grpo-ratio-presets button{padding:4px 9px;border-radius:7px;font-size:12px;font-weight:700;background:#fff;border:1px solid #d9dced;color:#515877}
+.grpo-lab .grpo-ratio-presets button[aria-pressed=true]{background:#ede8ff;border-color:#7d61e8;color:#4827bc}
+
+/* Variant banner */
+.grpo-lab .grpo-variant-banner{padding:12px 15px;border-radius:12px;background:#f4f1ff;border-left:4px solid #6b4ce6;margin-bottom:14px}
+.grpo-lab .grpo-variant-banner>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.grpo-lab .grpo-variant-banner strong{font:750 17px/1.2 Outfit,sans-serif;color:#221c4a}
+.grpo-lab .grpo-variant-banner p{margin:0;font-size:13.5px;color:#464d6d;line-height:1.5}
+.grpo-lab .grpo-mod-pill{font-size:12px;font-weight:750;padding:3px 9px;border-radius:99px;background:#fff;color:#5635ca;border:1px solid #d3c6ff}
+
+/* 5-Stage Pipeline Diagram */
+.grpo-lab .grpo-pipeline{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr);align-items:stretch;gap:0;margin-bottom:16px}
+.grpo-lab .grpo-arrow{display:flex;align-items:center;justify-content:center;color:#8e82c8}
+.grpo-lab .grpo-stage{min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px 11px;border-radius:13px;border:1.5px solid #e1e3f0;background:#f8f9fc;transition:border-color .18s,background .18s}
+.grpo-lab .grpo-stage.is-baseline{opacity:.82}
+.grpo-lab .grpo-stage.is-modified{opacity:1;background:linear-gradient(180deg,#f5f2ff 0%,#eefbf7 100%);border-color:#7a5de8;box-shadow:0 3px 10px #5e3fd31a}
+.grpo-lab .grpo-stage-head{display:flex;flex-direction:column;gap:4px}
+.grpo-lab .grpo-stage-title{font:750 13.5px/1.2 Outfit,sans-serif;color:#1f2342}
+.grpo-lab .grpo-badge{display:inline-block;width:max-content;max-width:100%;font-size:10.5px;font-weight:800;letter-spacing:.02em;padding:2px 7px;border-radius:99px}
+.grpo-lab .grpo-badge.is-base{background:#eaecf5;color:#5d6482}
+.grpo-lab .grpo-badge.is-mod{background:#6444d8;color:#fff}
+.grpo-lab .grpo-stage-eq{position:relative;padding:7px 6px;border-radius:9px;background:#fff;border:1px solid #e2e4f2;text-align:center;font-size:13px;overflow-x:auto;scrollbar-width:thin}
+.grpo-lab .grpo-stage.is-modified .grpo-stage-eq{border-color:#c6b6fa}
+.grpo-lab .grpo-stage-desc{margin:0;font-size:12.5px;line-height:1.45;color:#4a5170}
+
+/* MoE routing jitter breakdown */
+.grpo-lab .grpo-moe-box{padding:14px 16px;border-radius:13px;background:#fff9ed;border:1.5px solid #ecc98e;margin-bottom:16px}
+.grpo-lab .grpo-moe-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:13.5px;color:#6c3c05}
+.grpo-lab .grpo-moe-summary{font-weight:700;background:#fff;padding:3px 9px;border-radius:8px;border:1px solid #ebd1a3}
+.grpo-lab .grpo-moe-bars{display:grid;gap:6px;margin-bottom:9px}
+.grpo-lab .grpo-moe-row{display:grid;grid-template-columns:56px minmax(0,1fr) 54px 96px;gap:8px;align-items:center;font-size:12.5px}
+.grpo-lab .grpo-moe-tok{font-weight:750;color:#4c3111}
+.grpo-lab .grpo-moe-track{height:10px;background:#f4e8d1;border-radius:99px;overflow:hidden}
+.grpo-lab .grpo-moe-track i{display:block;height:100%;border-radius:inherit}
+.grpo-lab .grpo-moe-track i.is-spike{background:#d94872}
+.grpo-lab .grpo-moe-track i.is-calm{background:#12947f}
+.grpo-lab .grpo-moe-num{text-align:right;font-weight:700;color:#4b3518}
+.grpo-lab .grpo-moe-flag{text-align:right;font-size:11.5px;font-weight:750}
+.grpo-lab .grpo-moe-flag.is-spike{color:#b42954}
+.grpo-lab .grpo-moe-flag.is-calm{color:#0d7362}
+.grpo-lab .grpo-moe-note{margin:0;font-size:13px;color:#5c3b11;line-height:1.48}
+
+/* Bottom readout + chart grid */
+.grpo-lab .grpo-bottom-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.95fr);gap:14px;margin-bottom:16px}
+.grpo-lab .grpo-readout,.grpo-lab .grpo-chart-card{min-width:0;padding:15px;border-radius:14px;background:#f7f8fd;border:1px solid #dcdff0;display:flex;flex-direction:column;gap:11px}
+.grpo-lab .grpo-readout-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grpo-lab .grpo-status{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:800}
+.grpo-lab .grpo-status.is-active{background:#dff7f2;color:#0a6d5c}
+.grpo-lab .grpo-status.is-capped-active{background:#e7f6ff;color:#0d5b9c}
+.grpo-lab .grpo-status.is-saturated{background:#ffe6ef;color:#a82452}
+.grpo-lab .grpo-status.is-dropped{background:#fff1d6;color:#8e4f04}
+.grpo-lab .grpo-status.is-tie{background:#eceef7;color:#565e7e}
+
+.grpo-lab .grpo-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grpo-lab .grpo-kpi{background:#fff;border:1px solid #dfe2f1;border-radius:10px;padding:8px 11px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.grpo-lab .grpo-kpi.is-wide{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;background:#edfbf7;border-color:#a2e0cf}
+.grpo-lab .grpo-kpi>span{font-size:12px;font-weight:700;color:#5a617f}
+.grpo-lab .grpo-kpi>b{font-size:15px;color:#1e2342}
+.grpo-lab .grpo-kpi>b small{font-weight:600;color:#5c6380;font-size:12.5px}
+
+/* Dual-sign contrast cards */
+.grpo-lab .grpo-sign-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grpo-lab .grpo-sign-card{background:#fff;border:1px solid #e0e2f0;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.grpo-lab .grpo-sign-card.is-selected{border-color:#785be6;background:#faf8ff}
+.grpo-lab .grpo-sign-head{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:750;color:#3d4463}
+.grpo-lab .grpo-sign-vals{display:grid;gap:5px;font-size:12.5px}
+.grpo-lab .grpo-sign-vals>div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#545b78}
+.grpo-lab .grpo-sign-vals>div>span{display:inline-flex;align-items:center;gap:5px}
+.grpo-lab .grpo-sign-vals b{color:#1a1e3c}
+.grpo-lab .grpo-contrast-note,.grpo-lab .grpo-tie-note,.grpo-lab .grpo-chart-note{margin:0;font-size:12.5px;line-height:1.48;color:#4b5270}
+.grpo-lab .grpo-tie-note{color:#8a4f07;font-weight:650}
+
+/* SVG curve */
+.grpo-lab .grpo-svg{width:100%;height:auto;display:block;background:#fff;border:1px solid #e1e3f0;border-radius:11px}
+
+/* Compare all 5 table */
+.grpo-lab .grpo-compare{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:16px;min-width:0;max-width:100%}
+.grpo-lab .grpo-compare-banner{padding:11px 14px;border-radius:11px;background:#edfbf7;border:1px solid #a8e2d2;font-size:13.5px;color:#124d44;display:flex;flex-direction:column;gap:3px;min-width:0}
+.grpo-lab .grpo-table-wrap{position:relative;display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #dcdff0;border-radius:12px;background:#fff;scrollbar-width:thin}
+.grpo-lab .grpo-table{width:100%;min-width:680px;border-collapse:collapse;font-size:13px;text-align:left}
+.grpo-lab .grpo-table th,.grpo-lab .grpo-table td{padding:10px 11px;border-bottom:1px solid #eaecf6;vertical-align:middle}
+.grpo-lab .grpo-table thead th{background:#f5f6fc;font:750 12.5px/1.2 Outfit,sans-serif;color:#3d4464;white-space:nowrap}
+.grpo-lab .grpo-table tbody th{background:#fafbfe;min-width:128px}
+.grpo-lab .grpo-table tbody th small{display:block;font-size:11px;font-weight:600;color:#68708e;margin-top:2px}
+.grpo-lab .grpo-table td.is-mod{background:#f4f0ff;font-weight:650;color:#311e7d}
+.grpo-lab .grpo-table td.grpo-live-cell{white-space:nowrap;font-weight:700}
+.grpo-lab .grpo-row-jump{color:#5435c7;font:750 13.5px/1.2 Outfit,sans-serif;text-decoration:underline;text-underline-offset:2px}
+.grpo-lab .grpo-row-jump:hover{color:#351a99}
+.grpo-lab .grpo-compare-hint{margin:0;font-size:12.5px;color:#5c6381}
+
+/* Paper links */
+.grpo-lab .grpo-sources{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+
+/* Container responsiveness */
+@container (max-width:960px){
+  .grpo-lab .grpo-pipeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .grpo-lab .grpo-arrow{display:none}
+  .grpo-lab .grpo-stage:last-child{grid-column:1/-1}
+  .grpo-lab .grpo-bottom-grid{grid-template-columns:1fr}
+}
+@container (max-width:670px){
+  .grpo-lab .grpo-controls{grid-template-columns:1fr;padding:12px}
+  .grpo-lab .grpo-pipeline{grid-template-columns:1fr;gap:6px}
+  .grpo-lab .grpo-arrow{display:flex;transform:rotate(90deg);height:18px}
+  .grpo-lab .grpo-stage:last-child{grid-column:auto}
+  .grpo-lab .grpo-kpis,.grpo-lab .grpo-sign-grid{grid-template-columns:1fr}
+  .grpo-lab .grpo-kpi.is-wide{flex-direction:column;align-items:flex-start}
+  .grpo-lab .grpo-moe-row{grid-template-columns:46px minmax(0,1fr) 48px;gap:6px}
+  .grpo-lab .grpo-moe-flag{grid-column:1/-1;text-align:left;margin-top:-3px}
+}
+@media(max-width:670px){
+  .grpo-lab{padding:16px 12px;font-size:14px}
+  .grpo-lab h3{font-size:21px}
+  .grpo-lab .grpo-tabs button{padding:7px 10px;font-size:13px}
+}

@@ -104,12 +104,12 @@ def build():
     css = re.sub(r'src:url\((fonts/[^)]+.woff2)\)[^}]+',
                  lambda m: 'src:url('+uri('katex/'+m[1])+') format("woff2")',
                  (vendor / 'katex.min.css').read_text())
-    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume'])
+    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab'])
     css = re.sub(r'asset\(([\w.-]+)\)',lambda m: 'url('+uri(m[1])+')',css)
     ds = datasets()
     write_netlify_catalog(ds)
     data = json.dumps(ds, ensure_ascii=False, separators=(',',':')).replace('<',r'\u003c')
-    js = '\n'.join(read(n+'.js') for n in ['main','labs','round','game','weekly','design',
+    js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','round','game','weekly','design',
             'trace-math','trace-reasoning','trace-systems','trace-rl','trace-figures','cache-volume','trace'])
     html = read('shell.tpl').replace('/*CSS*/',css).replace('/*VENDOR*/',(vendor/'katex.min.js').read_text())
     html = html.replace('/*DATA*/',data).replace('/*SCRIPT*/',js)

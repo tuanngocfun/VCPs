@@ -3,7 +3,7 @@ const $ = selector=>document.querySelector(selector);
 const app=$('#content'), modal=$('#modal');
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ${icon('external',15)}</a>`;
-const paragraphs=s=>s.split(/\n\n?/).map(p=>`<p>${esc(p)}</p>`).join('');
+const paragraphs=s=>s.split(/\n\n?/).map(p=>`<p>${richText(p)}</p>`).join('');
 const paths={
   arrow:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7 7-7-7 7-7',chevron:'m9 6 6 6-6 6',down:'m6 9 6 6 6-6',
   play:'M6 4v16l13-8Z',pause:'M8 5v14m8-14v14',check:'m4 12 5 5L20 6',close:'m6 6 12 12M18 6 6 18',
@@ -185,17 +185,17 @@ function buildLatexDoc(){
   const parts=[
    `\\section{${texEsc(q.title)}}`,
    `\\noindent\\textit{${texEsc(q.category)} $\\cdot$ ${texEsc(q.difficulty)} $\\cdot$ ${q.minutes} min}`,
-   `\\subsection*{Prompt}\n${texEsc(q.prompt)}`
+   `\\subsection*{Prompt}\n${richTexExport(q.prompt)}`
   ];
   if(q.math&&q.math.trim()){
-   parts.push(`\\subsection*{Key Formulation}\n\\[\n${q.math.trim()}\n\\]`);
+   parts.push(`\\subsection*{Key Formulation}\n${equationGroup(q.math,s=>'\\[\n'+s+'\n\\]')}`);
   }
   if(Array.isArray(q.progression)&&q.progression.length){
-   const items=q.progression.map(st=>`  \\item \\textbf{${texEsc(st.stage)}}: ${texEsc(st.summary)}`).join('\n');
+   const items=q.progression.map(st=>`  \\item \\textbf{${texEsc(st.stage)}}: ${richTexExport(st.summary)}`).join('\n');
    parts.push(`\\subsection*{Brute-Force to SOTA Progression}\n\\begin{enumerate}\n${items}\n\\end{enumerate}`);
   }
   if(q.solution&&q.solution.trim()){
-   parts.push(`\\subsection*{Worked Solution}\n${texEsc(q.solution)}`);
+   parts.push(`\\subsection*{Worked Solution}\n${richTexExport(q.solution)}`);
   }
   if(q.pseudocode&&q.pseudocode.trim()){
    parts.push(`\\subsection*{Pseudocode}\n\\begin{verbatim}\n${cleanVerb(q.pseudocode.trim())}\n\\end{verbatim}`);

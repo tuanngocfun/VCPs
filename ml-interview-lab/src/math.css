@@ -1,0 +1,22 @@
+/* Keep KaTeX's own heights, baselines and stretchy symbols in tight controls. */
+span.eq{font-family:inherit;font-size:1em;color:inherit;letter-spacing:normal;word-spacing:normal;text-transform:none;font-variant-numeric:normal;text-align:initial;line-height:inherit}
+span.eq .katex{font-size:1.06em;text-rendering:auto}
+span.eq .katex,span.eq .katex *{box-sizing:content-box}
+span.eq .katex svg{width:100%;height:inherit;display:block;max-width:none}
+span.eq .katex .hide-tail svg{width:auto;height:inherit}
+span.eq .katex-mathml{position:absolute!important;height:1px!important;width:1px!important;clip:rect(1px,1px,1px,1px);overflow:hidden!important}
+span.eq-block{display:block;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;padding:.32em .2em;text-align:center;scrollbar-width:thin}
+span.eq-block .katex-display{margin:0;width:max-content;min-width:100%;text-align:center}
+span.eq-block .katex-display>.katex{text-align:center;font-size:1.15em}
+code.eq-code{font:500 .9em/1.5 ui-monospace,Consolas,monospace;background:#7564bf10;border-radius:4px;padding:1px 3px;color:inherit;white-space:normal;overflow-wrap:anywhere}
+.round-math{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:28px;row-gap:8px;min-width:0}
+.round-math .eq-block{flex:0 1 auto}
+.round :is(.round-solution-body,.round-scenario-text,.round-hints,.round-progression-box,.round-math-box,.round-brief-grid>*,.round-stage-body,.round-prompt-box){min-width:0}
+.round :is(.round-solution-body,.round-scenario-text,.round-prompt-text,.round-stage-body,.round-prog-step,.round-followup,.round-rubric-item){overflow-wrap:anywhere}
+.round .eq-block+.eq-block{margin-top:0}
+@media(max-width:640px){
+ .round-math-box{padding:12px}
+ .round .round-math{flex-direction:column;align-items:stretch;gap:5px}
+ .round .round-math span.eq-block .katex{font-size:1em}
+}
+

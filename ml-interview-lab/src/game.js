@@ -427,7 +427,7 @@ function arena(presetMode) {
           <span class="muted" style="font-size:13.5px;font-weight:700">${esc(q.title)} · ${esc(q.difficulty)}</span>
         </div>
 
-        <h2 class="mlq-game-prompt">${esc(q.quiz.q)}</h2>
+        <h2 class="mlq-game-prompt">${richText(q.quiz.q)}</h2>
 
         <div class="mlq-game-opts" role="group" aria-label="Answer choices">
           ${q.quiz.options.map((opt, i) => {
@@ -438,7 +438,7 @@ function arena(presetMode) {
             }
             return `<button type="button" class="${cls}" data-opt="${i}" ${answered ? 'disabled' : ''}>
               <span class="keycap" aria-hidden="true">${i + 1}</span>
-              <span>${esc(opt)}</span>
+              <span>${richText(opt)}</span>
             </button>`;
           }).join('')}
         </div>
@@ -449,7 +449,7 @@ function arena(presetMode) {
               <span>${isCorrect ? 'Correct!' : timedOut ? "Time's up — lost 1 heart" : 'Not quite — lost 1 heart'}</span>
               <span style="font-size:14px">${isCorrect ? (lastFirstWin ? '+10 XP earned' : 'Already mastered (no duplicate XP)') : `Hearts left: ${hearts}`}</span>
             </div>
-            <p>${esc(q.quiz.why)}</p>
+            <p>${richText(q.quiz.why)}</p>
             <div class="mlq-game-actions">
               <button type="button" class="btn small" id="mlq-review-btn">${icon('book', 16)} Review full round</button>
               <button type="button" class="btn primary" id="mlq-next-btn">${isFinal ? 'See results' : 'Next question'} ${icon('arrow', 17)}</button>
