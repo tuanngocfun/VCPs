@@ -499,12 +499,172 @@ const renderLab = (function () {
   justify-content:center;
   overflow:hidden;
 }
+.mlq-lab,.mlq-lab *{box-sizing:border-box}
+.mlq-lab-grid3{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+  align-items:stretch;
+}
+.mlq-chip-row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+.mlq-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:34px;
+  padding:5px 11px;
+  border-radius:10px;
+  border:1.5px solid #d3d6e8;
+  background:#fff;
+  color:#26294a;
+  font-size:12.5px;
+  font-weight:700;
+  cursor:pointer;
+  transition:border-color .14s,background .14s,color .14s;
+  max-width:100%;
+  text-align:left;
+}
+.mlq-chip:hover{border-color:#9e85f7;background:#f7f5ff}
+.mlq-chip.on{border-color:#e45387;background:#fff0f5;color:#9b1b4a}
+.mlq-chip.ok-on{border-color:#159481;background:#e6f9f4;color:#0c5c50}
+.mlq-chip-dot{
+  width:9px;height:9px;border-radius:50%;flex:none;background:#c5c9dc;
+}
+.mlq-chip.on .mlq-chip-dot{background:#e45387}
+.mlq-chip.ok-on .mlq-chip-dot{background:#159481}
+.mlq-pipe-grid{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:8px;
+}
+.mlq-pipe-card{
+  background:#fff;
+  border:1.5px solid #dfe1ee;
+  border-radius:11px;
+  padding:9px 9px 10px;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.mlq-pipe-card.ok{border-color:#bfe8df}
+.mlq-pipe-card.warn{border-color:#e59419;background:#fffbf0}
+.mlq-pipe-card.fail{border-color:#e45387;background:#fff0f5;box-shadow:0 0 0 2px #e4538728}
+.mlq-pipe-card.prop{border-color:#e4538788;background:#fff7fa}
+.mlq-pipe-name{font-size:11px;font-weight:800;color:#4a4f6d;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mlq-pipe-val{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;font-weight:800;color:#181936;overflow-wrap:anywhere}
+.mlq-pipe-badge{
+  display:inline-flex;align-self:flex-start;
+  font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;letter-spacing:.03em;
+}
+.mlq-pipe-badge.ok{background:#dff7f2;color:#0e6f60}
+.mlq-pipe-badge.warn{background:#fff3db;color:#a36405}
+.mlq-pipe-badge.fail{background:#e45387;color:#fff}
+.mlq-pipe-badge.prop{background:#ffe6ef;color:#b62d5f}
+.mlq-rank-col{
+  background:#fff;
+  border:1px solid #dfe2f1;
+  border-radius:12px;
+  padding:10px;
+  min-width:0;
+}
+.mlq-rank-head{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;
+  margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #eceef8;
+  font-family:Outfit,sans-serif;font-size:13px;font-weight:800;color:#181936;
+}
+.mlq-rank-item{
+  display:flex;align-items:flex-start;gap:7px;
+  padding:6px 7px;border-radius:8px;margin-bottom:5px;
+  background:#f7f8fe;border:1px solid #e6e8f4;font-size:11.5px;line-height:1.32;
+}
+.mlq-rank-item.rel{background:#edfaf7;border-color:#9ce0d3}
+.mlq-rank-num{
+  flex:none;width:20px;height:20px;border-radius:6px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-family:Outfit,sans-serif;font-size:11px;font-weight:800;
+  background:#e6e8f4;color:#3d4261;
+}
+.mlq-rank-item.rel .mlq-rank-num{background:#159481;color:#fff}
+.mlq-rank-body{min-width:0;flex:1}
+.mlq-rank-title{font-weight:750;color:#181936;display:block;overflow-wrap:anywhere}
+.mlq-rank-meta{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;color:#5d627e}
+.mlq-code-hunter{
+  background:#15172c;
+  color:#e8eaf9;
+  border-radius:13px;
+  border:1.5px solid #2a2e52;
+  padding:10px 6px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12px;
+  line-height:1.45;
+  overflow-x:auto;
+  max-width:100%;
+}
+.mlq-cline{
+  display:flex;align-items:flex-start;gap:8px;
+  width:100%;border:0;background:transparent;color:#e8eaf9;
+  font:inherit;text-align:left;padding:3px 8px;border-radius:7px;
+  cursor:pointer;transition:background .12s;
+}
+.mlq-cline:hover{background:#25294a}
+.mlq-cline.found{background:#123d36;box-shadow:inset 3px 0 0 #2ad1b6}
+.mlq-cline.miss{background:#3a1d2d;box-shadow:inset 3px 0 0 #e45387}
+.mlq-cline.hinted{background:#2c2459;box-shadow:inset 3px 0 0 #a48bff}
+.mlq-lnum{
+  flex:none;width:24px;text-align:right;color:#7c84ad;
+  user-select:none;font-variant-numeric:tabular-nums;
+}
+.mlq-lcode{
+  flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;
+}
+.mlq-ltag{
+  flex:none;font-size:10px;font-weight:800;padding:1px 6px;border-radius:5px;
+  font-family:"DM Sans",sans-serif;align-self:center;
+}
+.mlq-ltag.ok{background:#159481;color:#fff}
+.mlq-ltag.hint{background:#6944eb;color:#fff}
+.mlq-diff-box{
+  margin-top:12px;
+  background:#15172c;
+  color:#e8eaf9;
+  border-radius:12px;
+  border:1.5px solid #2f355f;
+  padding:10px 12px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:11.5px;
+  line-height:1.48;
+  overflow-x:auto;
+}
+.mlq-diff-del{display:block;background:#44182a;color:#ffb3cc;padding:1px 6px;border-radius:4px;white-space:pre-wrap;word-break:break-word}
+.mlq-diff-add{display:block;background:#103c34;color:#8bf3de;padding:1px 6px;border-radius:4px;white-space:pre-wrap;word-break:break-word;margin-bottom:6px}
+.mlq-fix-pre{
+  margin:0;
+  background:#181a33;
+  color:#e7e9f8;
+  border-radius:11px;
+  padding:11px 12px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:11.5px;
+  line-height:1.48;
+  white-space:pre-wrap;
+  word-break:break-word;
+  overflow-x:auto;
+}
 @media(max-width:760px){
   .mlq-lab{padding:16px 14px;border-radius:16px}
-  .mlq-lab-grid2,.mlq-lab-grid2.eq{grid-template-columns:1fr}
+  .mlq-lab-grid2,.mlq-lab-grid2.eq,.mlq-lab-grid3{grid-template-columns:1fr}
   .mlq-lab-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mlq-pipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mlq-canvas-wrap canvas{height:270px}
   .mlq-group-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mlq-code-hunter{font-size:11px;padding:8px 4px}
+  .mlq-cline{padding:4px 5px;gap:6px}
 }
 `;
     document.head.appendChild(st);
@@ -3202,6 +3362,2341 @@ const renderLab = (function () {
   }
 
   /* =========================================================================
+   * 13. DDP (Ring All-Reduce & Uneven Micro-Batch Weighting Lab)
+   * ========================================================================= */
+  function labDdp(host) {
+    const body = makeShell(
+      host,
+      'Distributed Systems Lab',
+      'DDP Ring All-Reduce & Uneven Micro-Batch Weighting',
+      'Compare naive rank-averaged DDP gradients against exact token-weighted All-Reduce across uneven shards, and inspect bucketed backward-pass overlap.'
+    );
+
+    const st = {
+      gpus: 4,
+      skew: 4.0,
+      bucketMB: 25
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="ddp-bias-svg"></div>
+        <div class="mlq-lab-stage" id="ddp-time-svg"></div>
+      </div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Exact Token-Weighted Mean</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Naive Unweighted Mean (Biased)</span>
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Backward Compute</span>
+        <span><i class="mlq-dot" style="background:${C.amber}"></i>Ring All-Reduce Comm</span>
+      </div>
+      <div class="mlq-lab-kpis" id="ddp-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Rank Token Skew (Max / Min)</span><code id="ddp-sk-val">4.0×</code></span>
+          <input type="range" id="ddp-sk" min="1.0" max="8.0" step="0.5" value="4.0" aria-label="Rank token skew ratio">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Gradient Bucket Size</span><code id="ddp-bk-val">25 MB</code></span>
+          <input type="range" id="ddp-bk" min="1" max="100" step="1" value="25" aria-label="Gradient bucket size in megabytes">
+        </label>
+      </div>
+      <div class="mlq-lab-actions">
+        <span class="mlq-seg" id="ddp-g-seg" role="group" aria-label="Number of GPUs">
+          <button type="button" data-g="2">2 GPUs</button>
+          <button type="button" data-g="4" class="active">4 GPUs</button>
+          <button type="button" data-g="8">8 GPUs</button>
+        </span>
+        <button class="mlq-btn" type="button" id="ddp-bal">Balanced (1×)</button>
+        <button class="mlq-btn primary" type="button" id="ddp-strag">Heavy Pad Skew (7×)</button>
+      </div>
+      <div class="mlq-lab-note" id="ddp-note"></div>
+    `;
+
+    const biasWrap = body.querySelector('#ddp-bias-svg');
+    const timeWrap = body.querySelector('#ddp-time-svg');
+    const kpis = body.querySelector('#ddp-kpis');
+    const note = body.querySelector('#ddp-note');
+    const skSlider = body.querySelector('#ddp-sk');
+    const bkSlider = body.querySelector('#ddp-bk');
+
+    function render() {
+      body.querySelector('#ddp-sk-val').textContent = fmt(st.skew, 1) + '×';
+      body.querySelector('#ddp-bk-val').textContent = st.bucketMB >= 100 ? '100 MB (Full)' : st.bucketMB + ' MB';
+
+      const W = st.gpus;
+      // Construct per-rank valid token counts & per-token gradient norms
+      const ranks = [];
+      const minTok = 64;
+      for (let r = 0; r < W; r++) {
+        const frac = W === 1 ? 0 : r / (W - 1);
+        // Rank 0 gets dense long sequences (more tokens, higher gradient magnitude); higher ranks have heavy padding
+        const mult = st.skew - frac * (st.skew - 1);
+        const tokens = Math.round(minTok * mult);
+        const grad = 0.75 + 1.65 * (1 - frac); // distinct true per-token gradient signal per shard
+        ranks.push({ r, tokens, grad });
+      }
+      const totalTokens = ranks.reduce((a, b) => a + b.tokens, 0);
+      const exactGrad = ranks.reduce((a, b) => a + b.tokens * b.grad, 0) / totalTokens;
+      const naiveGrad = ranks.reduce((a, b) => a + b.grad, 0) / W;
+      const biasPct = Math.abs(naiveGrad - exactGrad) / exactGrad * 100;
+      const ringFactor = 2 * (W - 1) / W;
+
+      // Left SVG: Per-rank valid tokens + Naive vs Weighted comparison
+      const W1 = 340, H1 = 256;
+      const maxTok = Math.max(...ranks.map(x => x.tokens), 1);
+      const bPadL = 34, bPadR = 14, bTop = 36, bH = 112;
+      const stepX = (W1 - bPadL - bPadR) / W;
+      const barW = Math.min(34, stepX * 0.62);
+      let rankBars = '';
+      ranks.forEach((rk, i) => {
+        const cx = bPadL + stepX * (i + 0.5);
+        const h = Math.max(8, (rk.tokens / maxTok) * bH);
+        const y = bTop + bH - h;
+        const fill = i === 0 ? C.purple : i === W - 1 ? '#9da3c4' : C.blue;
+        rankBars += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="${fill}"/>`;
+        rankBars += `<text x="${cx.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.ink}">${rk.tokens}</text>`;
+        rankBars += `<text x="${cx.toFixed(1)}" y="${bTop + bH + 13}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.muted}">R${rk.r}</text>`;
+      });
+
+      // Gradient comparison bars at bottom of Left SVG
+      const gMax = 2.6;
+      const gX = 114, gW = 172;
+      const exW = clamp(exactGrad / gMax, 0, 1) * gW;
+      const nvW = clamp(naiveGrad / gMax, 0, 1) * gW;
+      biasWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="Per-rank valid tokens and naive versus token-weighted DDP gradient">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">VALID TOKENS / RANK (${W} GPUs, ΣN=${totalTokens})</text>
+        <line x1="${bPadL}" y1="${bTop + bH}" x2="${W1 - bPadR}" y2="${bTop + bH}" stroke="#d5d8ec"/>
+        ${rankBars}
+        <line x1="12" y1="176" x2="${W1 - 12}" y2="176" stroke="#e2e4f2"/>
+        <text x="12" y="198" font-size="10.5" font-weight="800" fill="${C.mintDark}">Token-Weighted</text>
+        <rect x="${gX}" y="186" width="${gW}" height="16" rx="5" fill="#e9ecf7"/>
+        <rect x="${gX}" y="186" width="${exW.toFixed(1)}" height="16" rx="5" fill="${C.mint}"/>
+        <text x="${(gX + exW + 6).toFixed(1)}" y="198" font-size="10" font-weight="800" fill="${C.mintDark}">${fmt(exactGrad, 3)}</text>
+
+        <text x="12" y="226" font-size="10.5" font-weight="800" fill="${C.roseDark}">Naive (1/W)</text>
+        <rect x="${gX}" y="214" width="${gW}" height="16" rx="5" fill="#e9ecf7"/>
+        <rect x="${gX}" y="214" width="${nvW.toFixed(1)}" height="16" rx="5" fill="${C.rose}"/>
+        <text x="${(gX + nvW + 6).toFixed(1)}" y="226" font-size="10" font-weight="800" fill="${C.roseDark}">${fmt(naiveGrad, 3)}</text>
+        <text x="12" y="247" font-size="9.5" font-weight="700" fill="${C.muted}">Fix: scale rank loss by W / ΣN_r before DDP all_reduce</text>
+      </svg>`;
+
+      // Right SVG: Backward Compute vs Ring All-Reduce Overlap Timeline
+      // Model gradients = 100 MB, backward compute = 40 ms, ring all-reduce bandwidth scales with ringFactor
+      const modelMB = 100;
+      const bwdMs = 40;
+      const totalCommMs = 24 * ringFactor; // 24 ms for 2*(W-1)/W = 1.0, 36 ms for 4 GPUs (1.5), 42 ms for 8 GPUs (1.75)
+      const nBuckets = Math.max(1, Math.min(20, Math.ceil(modelMB / st.bucketMB)));
+      const launchOverhead = 0.45 * nBuckets; // small kernel launch overhead per bucket
+      const firstReadyMs = bwdMs / nBuckets;
+      const perBucketComm = totalCommMs / nBuckets + 0.45;
+      // Pipeline finish time of bucketed all-reduce:
+      let commEnd = 0;
+      const commSpans = [];
+      for (let b = 0; b < nBuckets; b++) {
+        const ready = ((b + 1) / nBuckets) * bwdMs;
+        const start = Math.max(ready, commEnd);
+        const end = start + perBucketComm;
+        commSpans.push([start, end]);
+        commEnd = end;
+      }
+      const bucketStepMs = Math.max(bwdMs, commEnd);
+      const exposedBucketMs = Math.max(0, bucketStepMs - bwdMs);
+      const unbucketStepMs = bwdMs + totalCommMs;
+      const savedPct = ((unbucketStepMs - bucketStepMs) / unbucketStepMs) * 100;
+
+      const W2 = 310, H2 = 256, pL = 14, pR = 14;
+      const maxT = unbucketStepMs * 1.05;
+      const xOf = t => pL + (t / maxT) * (W2 - pL - pR);
+
+      // Draw up to 10 visible bucket segments for clarity
+      let bwdBlocks = '';
+      let bktCommBlocks = '';
+      const drawN = Math.min(nBuckets, 10);
+      for (let i = 0; i < drawN; i++) {
+        const t0 = (i / drawN) * bwdMs;
+        const t1 = ((i + 1) / drawN) * bwdMs;
+        bwdBlocks += `<rect x="${xOf(t0).toFixed(1)}" y="50" width="${Math.max(3, xOf(t1) - xOf(t0) - 1.5).toFixed(1)}" height="24" rx="4" fill="${C.purple}" opacity="${0.72 + 0.25 * (i % 2)}"/>`;
+      }
+      commSpans.slice(0, 12).forEach((sp, i) => {
+        const x0 = xOf(sp[0]);
+        const w = Math.max(2.5, xOf(sp[1]) - x0 - 1);
+        bktCommBlocks += `<rect x="${x0.toFixed(1)}" y="84" width="${w.toFixed(1)}" height="22" rx="4" fill="${sp[1] > bwdMs ? C.amber : C.mint}"/>`;
+      });
+      if (commSpans.length > 12) {
+        const tailStart = commSpans[12][0];
+        const tailEnd = commSpans[commSpans.length - 1][1];
+        bktCommBlocks += `<rect x="${xOf(tailStart).toFixed(1)}" y="84" width="${Math.max(4, xOf(tailEnd) - xOf(tailStart)).toFixed(1)}" height="22" rx="4" fill="${C.amber}"/>`;
+      }
+
+      timeWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="DDP bucketed versus unbucketed backward and All-Reduce overlap timeline">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">OVERLAP TIMELINE (${nBuckets} bucket${nBuckets === 1 ? '' : 's'} × ${st.bucketMB}MB)</text>
+        <text x="14" y="42" font-size="10" font-weight="800" fill="${C.purpleDark}">Bucketed DDP — Total: ${fmt(bucketStepMs, 1)} ms</text>
+        ${bwdBlocks}
+        ${bktCommBlocks}
+        <line x1="${xOf(bwdMs).toFixed(1)}" y1="46" x2="${xOf(bwdMs).toFixed(1)}" y2="215" stroke="${C.ink}" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <text x="${(xOf(bwdMs) + 4).toFixed(1)}" y="122" font-size="9.5" font-weight="800" fill="${C.amberDark}">Exposed: +${fmt(exposedBucketMs, 1)} ms</text>
+
+        <text x="14" y="148" font-size="10" font-weight="800" fill="${C.roseDark}">Unbucketed (Wait for End) — Total: ${fmt(unbucketStepMs, 1)} ms</text>
+        <rect x="${xOf(0).toFixed(1)}" y="156" width="${(xOf(bwdMs) - xOf(0)).toFixed(1)}" height="22" rx="4" fill="${C.purple}"/>
+        <text x="${((xOf(0) + xOf(bwdMs)) / 2).toFixed(1)}" y="171" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">Backward (${bwdMs} ms)</text>
+        <rect x="${xOf(bwdMs).toFixed(1)}" y="156" width="${(xOf(unbucketStepMs) - xOf(bwdMs)).toFixed(1)}" height="22" rx="4" fill="${C.rose}"/>
+        <text x="${((xOf(bwdMs) + xOf(unbucketStepMs)) / 2).toFixed(1)}" y="171" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">Stall +${fmt(totalCommMs, 1)}ms</text>
+
+        <line x1="${pL}" y1="204" x2="${W2 - pR}" y2="204" stroke="#d5d8ec"/>
+        <text x="${pL}" y="220" font-size="9.5" fill="${C.muted}">0 ms</text>
+        <text x="${xOf(bwdMs).toFixed(1)}" y="220" text-anchor="middle" font-size="9.5" fill="${C.ink}">Bwd end</text>
+        <text x="${(W2 - pR)}" y="220" text-anchor="end" font-size="9.5" fill="${C.muted}">${fmt(unbucketStepMs, 0)} ms</text>
+        <text x="14" y="244" font-size="9.5" font-weight="700" fill="${C.mintDark}">Ring vol/GPU: 2(W−1)/W = ${fmt(ringFactor, 2)}×M (ovhd ${fmt(launchOverhead, 1)}ms)</text>
+      </svg>`;
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Weighted Grad</span><span class="mlq-kpi-val mint">${fmt(exactGrad, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Naive Bias Error</span><span class="mlq-kpi-val ${biasPct > 5 ? 'rose' : 'mint'}">${fmt(biasPct, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Ring Volume Factor</span><span class="mlq-kpi-val purple">${fmt(ringFactor, 2)}× M</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Overlap Step Saved</span><span class="mlq-kpi-val amber">−${fmt(savedPct, 1)}%</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (biasPct > 10 ? 'danger' : biasPct > 1 ? 'warn' : 'ok');
+      note.innerHTML = biasPct < 0.5
+        ? `<strong>Balanced shards (1.0× skew):</strong> Naive rank averaging matches the global token mean. Bucketed DDP (${st.bucketMB} MB buckets) hides <strong>${fmt(totalCommMs - exposedBucketMs, 1)} ms</strong> of Ring All-Reduce behind backward compute.`
+        : `<strong>Naive DDP is biased by ${fmt(biasPct, 1)}%!</strong> Rank 0 holds ${ranks[0].tokens} valid tokens while Rank ${W - 1} holds ${ranks[W - 1].tokens}, yet unweighted averaging gives both 1/${W} weight. All-reduce total valid tokens <code>N_tot = ${totalTokens}</code> first and scale each rank’s loss sum by <code>W / N_tot</code>.`;
+    }
+
+    skSlider.addEventListener('input', () => { st.skew = parseFloat(skSlider.value); render(); });
+    bkSlider.addEventListener('input', () => { st.bucketMB = parseInt(bkSlider.value, 10); render(); });
+    body.querySelector('#ddp-g-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-g]');
+      if (!btn) return;
+      st.gpus = parseInt(btn.dataset.g, 10);
+      body.querySelectorAll('#ddp-g-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    body.querySelector('#ddp-bal').addEventListener('click', () => { st.skew = 1.0; skSlider.value = '1.0'; render(); });
+    body.querySelector('#ddp-strag').addEventListener('click', () => { st.skew = 7.0; skSlider.value = '7.0'; render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 14. BATCHNORM & DEBUG-RMSNORM (SyncBatchNorm vs LayerNorm vs RMSNorm Lab)
+   * ========================================================================= */
+  function labNorms(host, mode) {
+    const isRms = mode === 'debug-rmsnorm';
+    const body = makeShell(
+      host,
+      isRms ? 'Numerical Stability & Norm Lab' : 'Distributed Normalization Lab',
+      isRms ? 'RMSNorm BF16 vs FP32 Accumulation & Norm Axes' : 'SyncBatchNorm vs LayerNorm vs RMSNorm ([B, T, C] Slices)',
+      isRms
+        ? 'Inspect which [B, T, C] axes each normalization reduces over, and toggle BF16 vs FP32 variance accumulation to catch silent precision collapse.'
+        : 'Visualize [B, T, C] reduction slices across GPUs, watch local BatchNorm variance noise spike at small B=2, and compare SyncBN, LayerNorm, and RMSNorm.'
+    );
+
+    const st = {
+      norm: isRms ? 'rmsnorm' : 'localbn', // localbn | syncbn | layernorm | rmsnorm
+      B: isRms ? 4 : 2,
+      scale: isRms ? 28 : 4,
+      dtype: isRms ? 'bf16' : 'fp32'
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="nm-cube-svg"></div>
+        <div class="mlq-lab-stage" id="nm-plot-svg"></div>
+      </div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Active Reduction Group (GPU 0)</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Cross-GPU Synced Shard (GPU 1)</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Variance Noise / BF16 Drift</span>
+      </div>
+      <div class="mlq-lab-kpis" id="nm-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Per-GPU Batch Size (B)</span><code id="nm-b-val">${st.B}</code></span>
+          <input type="range" id="nm-b" min="1" max="32" step="1" value="${st.B}" aria-label="Per-GPU batch size B">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Activation Magnitude Scale</span><code id="nm-s-val">${st.scale}</code></span>
+          <input type="range" id="nm-s" min="1" max="80" step="1" value="${st.scale}" aria-label="Activation magnitude scale">
+        </label>
+      </div>
+      <div class="mlq-lab-actions">
+        <span class="mlq-seg" id="nm-mode-seg" role="group" aria-label="Normalization type">
+          <button type="button" data-m="localbn" class="${st.norm === 'localbn' ? 'active' : ''}">Local BN</button>
+          <button type="button" data-m="syncbn" class="${st.norm === 'syncbn' ? 'active' : ''}">SyncBN (4 GPUs)</button>
+          <button type="button" data-m="layernorm" class="${st.norm === 'layernorm' ? 'active' : ''}">LayerNorm</button>
+          <button type="button" data-m="rmsnorm" class="${st.norm === 'rmsnorm' ? 'active' : ''}">RMSNorm</button>
+        </span>
+        <span class="mlq-seg" id="nm-dt-seg" role="group" aria-label="Variance accumulation precision">
+          <button type="button" data-d="bf16" class="${st.dtype === 'bf16' ? 'active' : ''}">BF16 Accum (Buggy)</button>
+          <button type="button" data-d="fp32" class="${st.dtype === 'fp32' ? 'active' : ''}">FP32 Upcast (Safe)</button>
+        </span>
+      </div>
+      <div class="mlq-lab-note" id="nm-note"></div>
+    `;
+
+    const cubeWrap = body.querySelector('#nm-cube-svg');
+    const plotWrap = body.querySelector('#nm-plot-svg');
+    const kpis = body.querySelector('#nm-kpis');
+    const note = body.querySelector('#nm-note');
+    const bSlider = body.querySelector('#nm-b');
+    const sSlider = body.querySelector('#nm-s');
+
+    // Simulate BF16 rounding (7 mantissa bits => ~1/128 relative step)
+    function qBf16(x) {
+      if (x === 0 || !Number.isFinite(x)) return x;
+      const exp = Math.floor(Math.log2(Math.abs(x)));
+      const step = Math.pow(2, exp - 7);
+      return Math.round(x / step) * step;
+    }
+
+    function simRmsAccum(scale, dtype) {
+      // Simulate hidden dim C=2048 with one outlier channel + small channels
+      const Cdim = 2048;
+      let sumFp32 = 0;
+      let sumBf16 = 0;
+      for (let i = 0; i < Cdim; i++) {
+        const v = i < 4 ? scale * 2.6 : (i % 7 === 0 ? scale * 0.14 : scale * 0.05);
+        const sq = v * v;
+        sumFp32 += sq;
+        sumBf16 = qBf16(sumBf16 + qBf16(sq));
+      }
+      const rmsFp32 = Math.sqrt(sumFp32 / Cdim + 1e-6);
+      const rmsBf16 = Math.sqrt(qBf16(sumBf16 / Cdim) + 1e-6);
+      const relErr = Math.abs(rmsBf16 - rmsFp32) / rmsFp32 * 100;
+      return { rmsFp32, rmsBf16, relErr: dtype === 'bf16' ? relErr : 0.0 };
+    }
+
+    function drawMiniCube(ox, oy, Bvis, Tvis, Cvis, highlightFn, label, accent) {
+      // Isometric-style layered [B, T, C] grid (back slices to front slices)
+      const cw = 20, ch = 18, dx = 11, dy = -8;
+      let out = `<text x="${ox}" y="${oy - 32}" font-size="10.5" font-weight="800" fill="${C.ink}">${label}</text>`;
+      for (let b = Bvis - 1; b >= 0; b--) {
+        const bx = ox + b * dx;
+        const by = oy + b * dy;
+        for (let t = 0; t < Tvis; t++) {
+          for (let c = 0; c < Cvis; c++) {
+            const hi = highlightFn(b, t, c);
+            const x = bx + c * cw;
+            const y = by + t * ch;
+            const fill = hi ? accent : (b === 0 ? '#ffffff' : '#eef0fa');
+            const stroke = hi ? C.ink : '#cfd3e6';
+            out += `<rect x="${x}" y="${y}" width="${cw - 2}" height="${ch - 2}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${hi ? 1.5 : 0.9}" opacity="${hi ? 0.96 : 0.72}"/>`;
+          }
+        }
+      }
+      // Axis annotations on front slice
+      out += `<text x="${ox + (Cvis * cw) / 2}" y="${oy + Tvis * ch + 14}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.muted}">Channels C →</text>`;
+      out += `<text x="${ox - 6}" y="${oy + (Tvis * ch) / 2}" text-anchor="end" font-size="9.5" font-weight="700" fill="${C.muted}">T</text>`;
+      out += `<text x="${ox + Bvis * dx + Cvis * cw - 4}" y="${oy - Bvis * 6}" font-size="9.5" font-weight="700" fill="${C.muted}">B</text>`;
+      return out;
+    }
+
+    function render() {
+      body.querySelector('#nm-b-val').textContent = String(st.B);
+      body.querySelector('#nm-s-val').textContent = String(st.scale);
+
+      const gpus = 4;
+      const T = 4, Cvis = 4, Bvis = 3;
+      const isSync = st.norm === 'syncbn';
+      const isBn = st.norm === 'localbn' || isSync;
+      const effB = isSync ? st.B * gpus : st.B;
+
+      // Left SVG: [B, T, C] 3D slice visualizer
+      const W1 = 340, H1 = 248;
+      let cubesSvg = '';
+      if (isBn) {
+        cubesSvg += drawMiniCube(24, 92, Bvis, T, Cvis, (b, t, c) => c === 1, 'GPU 0 [B, T, C]', C.purple);
+        cubesSvg += drawMiniCube(196, 92, Bvis, T, Cvis, (b, t, c) => isSync && c === 1, 'GPU 1 [B, T, C]', C.mint);
+        if (isSync) {
+          cubesSvg += `<path d="M 118 118 Q 168 92 214 118" fill="none" stroke="${C.mint}" stroke-width="2.5" stroke-dasharray="5 3"/>`;
+          cubesSvg += `<rect x="122" y="88" width="88" height="18" rx="6" fill="${C.mintSoft}" stroke="${C.mint}"/>`;
+          cubesSvg += `<text x="166" y="100" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.mintDark}">AllReduce Σx, Σx²</text>`;
+        } else {
+          cubesSvg += `<text x="236" y="188" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.roseDark}">Isolated shard (no sync)</text>`;
+        }
+      } else {
+        // LayerNorm / RMSNorm reduce across C for a single (b=0, t=1) token
+        cubesSvg += drawMiniCube(96, 90, Bvis, T, Cvis, (b, t, c) => b === 0 && t === 1, st.norm === 'rmsnorm' ? 'RMSNorm: 1 Token Vector [C]' : 'LayerNorm: 1 Token Vector [C]', C.purple);
+        cubesSvg += `<text x="170" y="198" text-anchor="middle" font-size="10" font-weight="700" fill="${C.mintDark}">${st.norm === 'rmsnorm' ? 'No mean subtraction: x / sqrt(mean(x²) + ε)' : 'Per-token mean & var over C: independent of B!'}</text>`;
+      }
+
+      const axesLabel = st.norm === 'localbn' ? '(B_local, T)' : st.norm === 'syncbn' ? '(W·B_local, T)' : '(C) per token';
+      cubeWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="3D tensor slice visualization for ${safeEsc(st.norm)}">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">TENSOR [B, T, C] — REDUCE OVER ${axesLabel}</text>
+        ${cubesSvg}
+        <text x="12" y="236" font-size="9.5" font-weight="700" fill="${C.muted}">${isBn ? 'Channel c=1 highlighted across batch & tokens' : 'Batch size B has zero effect on normalized output'}</text>
+      </svg>`;
+
+      // Right SVG: Variance estimator noise vs B curve + BF16 vs FP32 accumulation gauge
+      const W2 = 310, H2 = 248;
+      const pL = 40, pR = 16, pT = 36, pB = 108;
+      const xOfB = b => pL + ((b - 1) / 31) * (W2 - pL - pR);
+      const noiseOf = b => Math.sqrt(2 / Math.max(1, b * 2 - 1)); // std of sample variance estimator ~ sqrt(2/(n-1))
+      const yMaxN = 1.5;
+      const yOfN = v => pT + (1 - clamp(v / yMaxN, 0, 1)) * (H2 - pT - pB);
+
+      const locPts = [], syncPts = [];
+      for (let b = 1; b <= 32; b++) {
+        locPts.push(`${xOfB(b).toFixed(1)},${yOfN(noiseOf(b)).toFixed(1)}`);
+        syncPts.push(`${xOfB(b).toFixed(1)},${yOfN(noiseOf(b * gpus)).toFixed(1)}`);
+      }
+      const curNoise = isBn ? noiseOf(effB) : 0.03;
+      const sim = simRmsAccum(st.scale, st.dtype);
+      const errBarW = clamp(sim.relErr / 18, 0, 1) * 185;
+
+      plotWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Batch variance noise curve and BF16 accumulation error">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">BATCH STAT NOISE vs B &amp; PRECISION DRIFT</text>
+        <line x1="${pL}" y1="${yOfN(0).toFixed(1)}" x2="${W2 - pR}" y2="${yOfN(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <text x="${pL - 5}" y="${(yOfN(1.2) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">High</text>
+        <text x="${pL - 5}" y="${(yOfN(0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0</text>
+        <polyline points="${locPts.join(' ')}" fill="none" stroke="${C.rose}" stroke-width="2.2" opacity="${st.norm === 'localbn' ? 1 : 0.35}"/>
+        <polyline points="${syncPts.join(' ')}" fill="none" stroke="${C.mint}" stroke-width="2.2" opacity="${st.norm === 'syncbn' ? 1 : 0.45}"/>
+        <line x1="${xOfB(st.B).toFixed(1)}" y1="${pT}" x2="${xOfB(st.B).toFixed(1)}" y2="${yOfN(0).toFixed(1)}" stroke="${C.purple}" stroke-dasharray="3 3"/>
+        <circle cx="${xOfB(st.B).toFixed(1)}" cy="${yOfN(curNoise).toFixed(1)}" r="5.5" fill="${isBn ? (st.norm === 'localbn' && st.B <= 4 ? C.rose : C.mint) : C.purple}" stroke="#fff" stroke-width="2"/>
+        ${st.B > 5 ? `<text x="${pL}" y="${yOfN(0) + 14}" font-size="9.5" fill="${C.muted}">B=1</text>` : ''}
+        <text x="${xOfB(st.B).toFixed(1)}" y="${yOfN(0) + 14}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.purpleDark}">B=${st.B}</text>
+        ${st.B < 27 ? `<text x="${W2 - pR}" y="${yOfN(0) + 14}" text-anchor="end" font-size="9.5" fill="${C.muted}">B=32</text>` : ''}
+
+        <line x1="12" y1="168" x2="${W2 - 12}" y2="168" stroke="#e2e4f2"/>
+        <text x="12" y="186" font-size="10.5" font-weight="800" fill="${st.dtype === 'bf16' ? C.roseDark : C.mintDark}">RMS/Var Accum (${st.dtype.toUpperCase()}): ${fmt(sim.relErr, 2)}% error</text>
+        <rect x="12" y="194" width="286" height="14" rx="5" fill="#e9ecf7"/>
+        <rect x="12" y="194" width="${Math.max(4, errBarW * 1.5).toFixed(1)}" height="14" rx="5" fill="${st.dtype === 'bf16' && sim.relErr > 1 ? C.rose : C.mint}"/>
+        <text x="12" y="224" font-size="9.5" fill="${C.muted}">True FP32 RMS: ${fmt(sim.rmsFp32, 3)} | Computed: ${fmt(st.dtype === 'bf16' ? sim.rmsBf16 : sim.rmsFp32, 3)}</text>
+        <text x="12" y="239" font-size="9.5" font-weight="700" fill="${C.ink}">Rule: x.float().pow(2).mean(-1, keepdim=True)</text>
+      </svg>`;
+
+      const syncWarn = st.norm === 'localbn' && st.B <= 4;
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Reduced Axes</span><span class="mlq-kpi-val purple">${axesLabel}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Effective Batch</span><span class="mlq-kpi-val ${syncWarn ? 'rose' : 'mint'}">${isBn ? effB + ' samples' : 'B-invariant'}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Var Noise (CV)</span><span class="mlq-kpi-val ${syncWarn ? 'rose' : 'mint'}">${fmt(curNoise * 100, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${st.dtype.toUpperCase()} Accum Error</span><span class="mlq-kpi-val ${sim.relErr > 1 ? 'rose' : 'mint'}">${fmt(sim.relErr, 2)}%</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (sim.relErr > 1 || syncWarn ? 'danger' : 'ok');
+      if (st.dtype === 'bf16' && sim.relErr > 1) {
+        note.innerHTML = `<strong>BF16 Accumulation Drift (${fmt(sim.relErr, 2)}%):</strong> With only 7 mantissa bits (ε ≈ 7.8×10⁻³), summing 2048 squared activations in BF16 drops small terms once the running sum grows large! Upcast <code>x_fp32 = x.float()</code> before <code>.pow(2).mean()</code> and <code>rsqrt(ms + eps)</code>.`;
+      } else if (syncWarn) {
+        note.innerHTML = `<strong>Small-Batch Instability at B=${st.B}:</strong> Local BatchNorm variance noise spikes to <strong>${fmt(curNoise * 100, 1)}%</strong>. Switching to <strong>SyncBN</strong> all-reduces <code>(N_k, Σx_k, Σx_k²)</code> — never average local variances directly because that drops the between-shard mean term <code>(μ_k − μ)²</code>!`;
+      } else if (isSync) {
+        note.innerHTML = `<strong>SyncBatchNorm active:</strong> Exact global variance combines shards via <code>Var = E[X²] − (E[X])²</code> (or Chan’s parallel merge with <code>(μ_k − μ)²</code>), cutting noise from ${fmt(noiseOf(st.B) * 100, 1)}% down to <strong>${fmt(curNoise * 100, 1)}%</strong>.`;
+      } else {
+        note.innerHTML = `<strong>${st.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'} + FP32 accumulation:</strong> Normalizing across channels <code>C</code> per token eliminates cross-GPU batch sync entirely, and FP32 variance/RMS accumulation keeps numerical error at <strong>0.00%</strong>.`;
+      }
+    }
+
+    bSlider.addEventListener('input', () => { st.B = parseInt(bSlider.value, 10); render(); });
+    sSlider.addEventListener('input', () => { st.scale = parseInt(sSlider.value, 10); render(); });
+    body.querySelector('#nm-mode-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-m]');
+      if (!btn) return;
+      st.norm = btn.dataset.m;
+      body.querySelectorAll('#nm-mode-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    body.querySelector('#nm-dt-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-d]');
+      if (!btn) return;
+      st.dtype = btn.dataset.d;
+      body.querySelectorAll('#nm-dt-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    render();
+  }
+
+  /* =========================================================================
+   * 15. NAN (First-NaN Mixed-Precision & GradScaler Debugger)
+   * ========================================================================= */
+  function labNan(host) {
+    const body = makeShell(
+      host,
+      'Mixed-Precision Debugger',
+      'First-NaN Mixed-Precision & GradScaler Telemetry',
+      'Sweep max logit magnitude, dtype (FP16 vs BF16 vs FP32), and loss scale 2^k to pinpoint the exact operator where Inf/NaN first appears—then fix it.'
+    );
+
+    const st = {
+      maxLogit: 18,
+      dtype: 'fp16', // fp16 | bf16 | fp32
+      scaleExp: 12,  // 2^12 = 4096
+      maxShift: false,
+      dynScaler: false
+    };
+
+    body.innerHTML = `
+      <div class="mlq-pipe-grid" id="nan-pipes"></div>
+      <div class="mlq-lab-stage" id="nan-svg-wrap" style="margin-top:12px"></div>
+      <div class="mlq-lab-kpis" id="nan-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Max Logit Magnitude max|x|</span><code id="nan-x-val">18</code></span>
+          <input type="range" id="nan-x" min="10" max="100" step="1" value="18" aria-label="Maximum logit magnitude">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>GradScaler Loss Scale (2^k)</span><code id="nan-s-val">2¹² (4,096)</code></span>
+          <input type="range" id="nan-s" min="0" max="16" step="1" value="12" aria-label="GradScaler loss scale exponent">
+        </label>
+      </div>
+      <div class="mlq-lab-actions">
+        <span class="mlq-seg" id="nan-dt-seg" role="group" aria-label="Floating-point dtype">
+          <button type="button" data-d="fp16" class="active">FP16 (max 65,504)</button>
+          <button type="button" data-d="bf16">BF16 (max 3.4e38)</button>
+          <button type="button" data-d="fp32">FP32 (max 3.4e38)</button>
+        </span>
+        <button class="mlq-chip" type="button" id="nan-shift"><i class="mlq-chip-dot"></i>Max-Shift Softmax (x − max)</button>
+        <button class="mlq-chip" type="button" id="nan-dyn"><i class="mlq-chip-dot"></i>Dynamic GradScaler Backoff</button>
+      </div>
+      <div class="mlq-lab-note" id="nan-note"></div>
+    `;
+
+    const pipesWrap = body.querySelector('#nan-pipes');
+    const svgWrap = body.querySelector('#nan-svg-wrap');
+    const kpis = body.querySelector('#nan-kpis');
+    const note = body.querySelector('#nan-note');
+    const xSlider = body.querySelector('#nan-x');
+    const sSlider = body.querySelector('#nan-s');
+    const btnShift = body.querySelector('#nan-shift');
+    const btnDyn = body.querySelector('#nan-dyn');
+
+    function fmtSci(v) {
+      if (!Number.isFinite(v)) return Number.isNaN(v) ? 'NaN' : 'Inf';
+      if (v === 0) return '0';
+      if (Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3) return v.toExponential(2);
+      return fmt(v, 2);
+    }
+
+    function render() {
+      const scale = Math.pow(2, st.scaleExp);
+      body.querySelector('#nan-x-val').textContent = String(st.maxLogit);
+      body.querySelector('#nan-s-val').textContent = `2^${st.scaleExp} (${scale.toLocaleString()})`;
+      btnShift.classList.toggle('ok-on', st.maxShift);
+      btnDyn.classList.toggle('ok-on', st.dynScaler);
+
+      const dtypeMax = st.dtype === 'fp16' ? 65504 : 3.4e38;
+      const logMax = Math.log10(dtypeMax);
+
+      // Stage 1: exp(x)
+      const expIn = st.maxShift ? 0 : st.maxLogit;
+      const expRaw = Math.exp(expIn);
+      const expOv = expRaw > dtypeMax || !Number.isFinite(expRaw);
+      const expStatus = expOv ? 'fail' : (expRaw > dtypeMax * 0.25 ? 'warn' : 'ok');
+
+      // Stage 2: softmax
+      const smNan = expOv;
+      const smStatus = smNan ? 'prop' : 'ok';
+
+      // Stage 3: loss
+      const lossVal = smNan ? NaN : Math.max(0.15, Math.log(8) - 0.015 * st.maxLogit + 1.1);
+      const lossStatus = smNan ? 'prop' : 'ok';
+
+      // Stage 4: scaled grad (true grad ~ 0.18 * (1 + maxLogit/12))
+      const trueGrad = 0.18 * (1 + st.maxLogit / 12);
+      let effScale = scale;
+      let backoffSteps = 0;
+      let scaledGrad = smNan ? NaN : trueGrad * effScale;
+      let gradOv = !smNan && (scaledGrad > dtypeMax);
+
+      if (gradOv && st.dynScaler && st.dtype === 'fp16') {
+        while (trueGrad * effScale > dtypeMax && effScale > 1) {
+          effScale = effScale / 2;
+          backoffSteps++;
+        }
+      }
+      const sgStatus = smNan ? 'prop' : gradOv ? (st.dynScaler ? 'warn' : 'fail') : (scaledGrad > dtypeMax * 0.35 ? 'warn' : 'ok');
+
+      // Stage 5: unscaled grad / optimizer step
+      let ugStatus = 'ok';
+      let ugValStr = fmtSci(trueGrad);
+      let ugBadge = 'OK';
+      if (smNan) {
+        ugStatus = 'prop'; ugValStr = 'NaN'; ugBadge = 'NAN';
+      } else if (gradOv && !st.dynScaler) {
+        ugStatus = 'fail'; ugValStr = 'Inf → NaN'; ugBadge = 'CORRUPT';
+      } else if (gradOv && st.dynScaler) {
+        ugStatus = 'warn'; ugValStr = 'SKIPPED'; ugBadge = `2^${st.scaleExp - backoffSteps}`;
+      }
+
+      const stages = [
+        { name: '1. exp(x)', val: expOv ? 'Inf' : fmtSci(expRaw), mag: expOv ? logMax + 1 : Math.log10(Math.max(1e-6, expRaw)), status: expStatus, badge: expOv ? 'FIRST INF' : 'OK' },
+        { name: '2. softmax', val: smNan ? 'Inf/Inf=NaN' : '0.842', mag: smNan ? logMax + 1 : 0, status: smStatus, badge: smNan ? 'FIRST NAN' : 'OK' },
+        { name: '3. loss', val: smNan ? 'NaN' : fmt(lossVal, 3), mag: smNan ? logMax + 1 : Math.log10(Math.max(1e-6, lossVal)), status: lossStatus, badge: smNan ? 'PROP NAN' : 'OK' },
+        { name: '4. scaled ∇L', val: smNan ? 'NaN' : (gradOv ? 'Inf (>max)' : fmtSci(scaledGrad)), mag: (smNan || gradOv) ? logMax + 1 : Math.log10(Math.max(1e-6, scaledGrad)), status: sgStatus, badge: smNan ? 'PROP NAN' : gradOv ? (st.dynScaler ? 'CAUGHT' : 'FIRST INF') : 'OK' },
+        { name: '5. unscaled ∇L', val: ugValStr, mag: smNan || (gradOv && !st.dynScaler) ? logMax + 1 : Math.log10(Math.max(1e-6, trueGrad)), status: ugStatus, badge: ugBadge }
+      ];
+
+      pipesWrap.innerHTML = stages.map(s => `
+        <div class="mlq-pipe-card ${s.status}">
+          <span class="mlq-pipe-name">${safeEsc(s.name)}</span>
+          <span class="mlq-pipe-val">${safeEsc(s.val)}</span>
+          <span class="mlq-pipe-badge ${s.status}">${safeEsc(s.badge)}</span>
+        </div>
+      `).join('');
+
+      // SVG dynamic-range meter vs dtype ceiling
+      const W = 640, H = 162, pL = 112, pR = 24, barW = W - pL - pR;
+      const ceilX = pL + barW * 0.82;
+      let bars = '';
+      stages.forEach((s, idx) => {
+        const y = 24 + idx * 25;
+        const frac = s.mag > logMax ? 1.0 : clamp((s.mag + 2) / (logMax + 2), 0.05, 0.81);
+        const w = frac * barW;
+        const fill = s.status === 'fail' ? C.rose : s.status === 'prop' ? '#f08db1' : s.status === 'warn' ? C.amber : C.mint;
+        bars += `<text x="${pL - 8}" y="${y + 12}" text-anchor="end" font-size="10.5" font-weight="800" fill="${C.ink}">${safeEsc(s.name)}</text>`;
+        bars += `<rect x="${pL}" y="${y}" width="${barW}" height="16" rx="5" fill="#e9ecf7"/>`;
+        bars += `<rect x="${pL}" y="${y}" width="${w.toFixed(1)}" height="16" rx="5" fill="${fill}"/>`;
+        bars += w > barW * 0.78
+          ? `<text x="${(pL + w - 8).toFixed(1)}" y="${y + 12}" text-anchor="end" font-size="9.5" font-weight="800" fill="#fff">${safeEsc(s.val)}</text>`
+          : `<text x="${(pL + w + 6).toFixed(1)}" y="${y + 12}" font-size="9.5" font-weight="800" fill="${C.ink}">${safeEsc(s.val)}</text>`;
+      });
+
+      svgWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Log-scale telemetry magnitude versus floating-point overflow ceiling">
+        <text x="14" y="14" font-size="10.5" font-weight="800" fill="${C.muted}">DYNAMIC RANGE TELEMETRY (LOG10 MAGNITUDE vs ${st.dtype.toUpperCase()} MAX)</text>
+        ${bars}
+        <line x1="${ceilX.toFixed(1)}" y1="20" x2="${ceilX.toFixed(1)}" y2="${H - 12}" stroke="${C.rose}" stroke-width="2" stroke-dasharray="5 3"/>
+        <text x="${(ceilX + 4).toFixed(1)}" y="${H - 4}" font-size="9.5" font-weight="800" fill="${C.roseDark}">${st.dtype.toUpperCase()} max (${st.dtype === 'fp16' ? '6.55e4' : '3.4e38'})</text>
+      </svg>`;
+
+      const firstOp = expOv ? '1. exp(x) → Inf' : gradOv ? '4. scaled grad → Inf' : 'None (Clean)';
+      const stepState = smNan ? 'CORRUPTED (NaN weights!)' : (gradOv && !st.dynScaler) ? 'CORRUPTED (Inf grad!)' : (gradOv && st.dynScaler) ? `SAFE SKIP (backoff ×${backoffSteps})` : 'CLEAN UPDATE';
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">First Invalid Op</span><span class="mlq-kpi-val ${firstOp === 'None (Clean)' ? 'mint' : 'rose'}">${safeEsc(firstOp)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Dtype Max Finite</span><span class="mlq-kpi-val purple">${st.dtype === 'fp16' ? '65,504' : '3.4×10³⁸'}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Next Loss Scale</span><span class="mlq-kpi-val amber">2^${st.scaleExp - backoffSteps}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Optimizer Step</span><span class="mlq-kpi-val ${stepState.startsWith('CORRUPTED') ? 'rose' : 'mint'}">${safeEsc(stepState)}</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (stepState.startsWith('CORRUPTED') ? 'danger' : backoffSteps > 0 ? 'warn' : 'ok');
+      if (expOv) {
+        note.innerHTML = `<strong>Forward Overflow at exp(${st.maxLogit})!</strong> In FP16, <code>exp(x) > 65,504</code> whenever <code>x > 11.09</code>, turning softmax into <code>Inf / Inf = NaN</code> before backward even runs. Enable <strong>Max-Shift Softmax (x − max(x))</strong> or switch to <strong>BF16</strong>!`;
+      } else if (gradOv && !st.dynScaler) {
+        note.innerHTML = `<strong>Backward GradScaler Overflow!</strong> Forward passed cleanly, but <code>S · ∇L = ${fmtSci(scaledGrad)} > 65,504</code> overflowed FP16. Enable <strong>Dynamic GradScaler Backoff</strong> so <code>scaler.step()</code> detects Inf, skips the corrupted update, and halves the scale.`;
+      } else if (gradOv && st.dynScaler) {
+        note.innerHTML = `<strong>Dynamic GradScaler Saved the Run:</strong> Detected overflow at scale 2^${st.scaleExp}, skipped <code>optimizer.step()</code> (zero NaN weight corruption), and backed off ${backoffSteps}× to <strong>2^${st.scaleExp - backoffSteps}</strong>.`;
+      } else {
+        note.innerHTML = `<strong>All 5 stages finite in ${st.dtype.toUpperCase()}:</strong> ${st.maxShift ? 'Max-shift keeps exp(x − max) ≤ 1.0 regardless of logit magnitude. ' : ''}No Inf/NaN detected across forward or backward passes.`;
+      }
+    }
+
+    xSlider.addEventListener('input', () => { st.maxLogit = parseInt(xSlider.value, 10); render(); });
+    sSlider.addEventListener('input', () => { st.scaleExp = parseInt(sSlider.value, 10); render(); });
+    body.querySelector('#nan-dt-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-d]');
+      if (!btn) return;
+      st.dtype = btn.dataset.d;
+      body.querySelectorAll('#nan-dt-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    btnShift.addEventListener('click', () => { st.maxShift = !st.maxShift; render(); });
+    btnDyn.addEventListener('click', () => { st.dynScaler = !st.dynScaler; render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 16. CONTRASTIVE (CLIP / InfoNCE Similarity Matrix & Temperature Lab)
+   * ========================================================================= */
+  function labContrastive(host) {
+    const body = makeShell(
+      host,
+      'Multimodal Representation Lab',
+      'CLIP / InfoNCE Similarity Matrix & Temperature τ',
+      'Inspect the N×N cosine similarity and row-softmax matrix. Sweep temperature τ and alignment noise to watch symmetric InfoNCE loss and diagonal sharpness react.'
+    );
+
+    const labels = ['dog', 'cat', 'plane', 'boat', 'bike', 'mug'];
+    // Base cosine similarities (symmetric realistic embeddings)
+    const baseOff = [
+      [0.00, 0.34, 0.04, 0.07, 0.09, 0.02],
+      [0.34, 0.00, 0.05, 0.06, 0.08, 0.05],
+      [0.04, 0.05, 0.00, 0.31, 0.16, 0.03],
+      [0.07, 0.06, 0.31, 0.00, 0.14, 0.06],
+      [0.09, 0.08, 0.16, 0.14, 0.00, 0.08],
+      [0.02, 0.05, 0.03, 0.06, 0.08, 0.00]
+    ];
+
+    const st = {
+      tau: 0.07,
+      noise: 0.16,
+      falseNeg: false,
+      view: 'prob' // prob | cos
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="cl-mat-svg"></div>
+        <div class="mlq-lab-stage" id="cl-curve-svg"></div>
+      </div>
+      <div class="mlq-lab-kpis" id="cl-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Temperature (τ)</span><code id="cl-t-val">0.07</code></span>
+          <input type="range" id="cl-t" min="0.02" max="0.50" step="0.01" value="0.07" aria-label="InfoNCE temperature tau">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Embedding Alignment Noise</span><code id="cl-n-val">0.16</code></span>
+          <input type="range" id="cl-n" min="0.00" max="0.75" step="0.01" value="0.16" aria-label="Embedding alignment noise">
+        </label>
+      </div>
+      <div class="mlq-lab-actions">
+        <span class="mlq-seg" id="cl-v-seg" role="group" aria-label="Heatmap value mode">
+          <button type="button" data-v="prob" class="active">Softmax P(t|i)</button>
+          <button type="button" data-v="cos">Cosine Sim S_ij</button>
+        </span>
+        <button class="mlq-chip" type="button" id="cl-fn"><i class="mlq-chip-dot"></i>Inject False Negative (cat ≈ dog dup)</button>
+        <button class="mlq-btn" type="button" id="cl-opt">CLIP τ=0.07</button>
+      </div>
+      <div class="mlq-lab-note" id="cl-note"></div>
+    `;
+
+    const matWrap = body.querySelector('#cl-mat-svg');
+    const curveWrap = body.querySelector('#cl-curve-svg');
+    const kpis = body.querySelector('#cl-kpis');
+    const note = body.querySelector('#cl-note');
+    const tSlider = body.querySelector('#cl-t');
+    const nSlider = body.querySelector('#cl-n');
+    const btnFn = body.querySelector('#cl-fn');
+
+    function buildSim(noise, falseNeg) {
+      const N = labels.length;
+      const S = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (__, j) => {
+        if (i === j) return clamp(0.88 - noise * 0.62 - (i % 2) * 0.03, 0.12, 0.96);
+        let v = baseOff[i][j] + noise * (0.28 + 0.14 * Math.sin(i * 3 + j * 5));
+        if (falseNeg && ((i === 0 && j === 1) || (i === 1 && j === 0))) v = Math.max(v, 0.85 - noise * 0.4);
+        return clamp(v, -0.2, 0.94);
+      }));
+      return S;
+    }
+
+    function evalClip(S, tau) {
+      const N = S.length;
+      let lossI2T = 0, lossT2I = 0, diagProbSum = 0;
+      const P = Array.from({ length: N }, () => new Array(N).fill(0));
+      // Image -> Text (rows)
+      for (let i = 0; i < N; i++) {
+        const logits = S[i].map(v => v / tau);
+        const mx = Math.max(...logits);
+        const ex = logits.map(z => Math.exp(z - mx));
+        const sm = ex.reduce((a, b) => a + b, 0);
+        for (let j = 0; j < N; j++) P[i][j] = ex[j] / sm;
+        lossI2T += -Math.log(Math.max(1e-12, P[i][i]));
+        diagProbSum += P[i][i];
+      }
+      // Text -> Image (cols)
+      for (let j = 0; j < N; j++) {
+        const logits = S.map(row => row[j] / tau);
+        const mx = Math.max(...logits);
+        const ex = logits.map(z => Math.exp(z - mx));
+        const sm = ex.reduce((a, b) => a + b, 0);
+        lossT2I += -Math.log(Math.max(1e-12, ex[j] / sm));
+      }
+      lossI2T /= N;
+      lossT2I /= N;
+      return { P, lossI2T, lossT2I, symLoss: 0.5 * (lossI2T + lossT2I), diagProb: diagProbSum / N };
+    }
+
+    function render() {
+      body.querySelector('#cl-t-val').textContent = fmt(st.tau, 2);
+      body.querySelector('#cl-n-val').textContent = fmt(st.noise, 2);
+      btnFn.classList.toggle('on', st.falseNeg);
+
+      const S = buildSim(st.noise, st.falseNeg);
+      const res = evalClip(S, st.tau);
+      const N = labels.length;
+
+      // Left SVG: 6x6 heatmap
+      const W1 = 330, H1 = 264, ox = 56, oy = 46, cell = 33;
+      let cells = '';
+      for (let j = 0; j < N; j++) {
+        cells += `<text x="${ox + j * cell + cell / 2}" y="${oy - 8}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.muted}">${labels[j]}</text>`;
+      }
+      for (let i = 0; i < N; i++) {
+        cells += `<text x="${ox - 7}" y="${oy + i * cell + cell / 2 + 3.5}" text-anchor="end" font-size="9.5" font-weight="800" fill="${C.ink}">${labels[i]}</text>`;
+        for (let j = 0; j < N; j++) {
+          const val = st.view === 'prob' ? res.P[i][j] : S[i][j];
+          const intensity = clamp(val, 0, 1);
+          const isDiag = i === j;
+          const isFN = st.falseNeg && ((i === 0 && j === 1) || (i === 1 && j === 0));
+          const bg = isFN
+            ? `rgba(228,83,135,${(0.25 + intensity * 0.72).toFixed(2)})`
+            : isDiag
+              ? `rgba(21,148,129,${(0.18 + intensity * 0.80).toFixed(2)})`
+              : `rgba(105,68,235,${(0.06 + intensity * 0.78).toFixed(2)})`;
+          const txCol = intensity > 0.52 ? '#fff' : C.ink;
+          const x = ox + j * cell, y = oy + i * cell;
+          cells += `<rect x="${x}" y="${y}" width="${cell - 2}" height="${cell - 2}" rx="5" fill="${bg}" stroke="${isDiag ? C.mintDark : isFN ? C.roseDark : '#e1e4f2'}" stroke-width="${isDiag || isFN ? 1.8 : 1}"/>`;
+          cells += `<text x="${x + cell / 2 - 1}" y="${y + cell / 2 + 3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${txCol}">${st.view === 'prob' ? (val * 100).toFixed(0) + '%' : fmt(val, 2)}</text>`;
+        }
+      }
+
+      matWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="6 by 6 CLIP similarity and softmax probability heatmap">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">N×N ${st.view === 'prob' ? 'ROW SOFTMAX P(text | image)' : 'COSINE SIMILARITY S_ij'}</text>
+        ${cells}
+        <text x="${ox + (N * cell) / 2}" y="${H1 - 8}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.muted}">Rows = Images (I), Cols = Captions (T), Green border = True Pairs</text>
+      </svg>`;
+
+      // Right SVG: Symmetric InfoNCE Loss vs tau
+      const W2 = 310, H2 = 264, pL = 42, pR = 16, pT = 34, pB = 38;
+      const taus = [];
+      const losses = [];
+      for (let k = 0; k <= 48; k++) {
+        const t = 0.02 + (k / 48) * 0.48;
+        taus.push(t);
+        losses.push(evalClip(S, t).symLoss);
+      }
+      const yMax = Math.max(2.2, Math.min(8, Math.max(...losses) * 1.1));
+      const xOf = t => pL + ((t - 0.02) / 0.48) * (W2 - pL - pR);
+      const yOf = l => pT + (1 - clamp(l / yMax, 0, 1)) * (H2 - pT - pB);
+      const pts = taus.map((t, i) => `${xOf(t).toFixed(1)},${yOf(losses[i]).toFixed(1)}`).join(' ');
+      const cx = xOf(st.tau), cy = yOf(res.symLoss);
+
+      curveWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Symmetric CLIP InfoNCE loss versus temperature tau">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">SYMMETRIC INFONCE LOSS vs τ</text>
+        <line x1="${pL}" y1="${yOf(Math.log(N)).toFixed(1)}" x2="${W2 - pR}" y2="${yOf(Math.log(N)).toFixed(1)}" stroke="#cfd3e6" stroke-dasharray="4 3"/>
+        <text x="${W2 - pR - 2}" y="${(yOf(Math.log(N)) - 4).toFixed(1)}" text-anchor="end" font-size="9" fill="${C.muted}">random ln(${N})=${fmt(Math.log(N), 2)}</text>
+        <line x1="${pL}" y1="${yOf(0).toFixed(1)}" x2="${W2 - pR}" y2="${yOf(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <text x="${pL - 5}" y="${(yOf(yMax) + 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">${fmt(yMax, 1)}</text>
+        <text x="${pL - 5}" y="${(yOf(0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0</text>
+        <polyline points="${pts}" fill="none" stroke="${C.purple}" stroke-width="2.5"/>
+        <line x1="${cx.toFixed(1)}" y1="${pT}" x2="${cx.toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${C.mint}" stroke-dasharray="3 3"/>
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="${C.mint}" stroke="#fff" stroke-width="2"/>
+        <text x="${pL}" y="${H2 - 14}" font-size="9.5" fill="${C.muted}">τ=0.02</text>
+        <text x="${cx.toFixed(1)}" y="${H2 - 14}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.mintDark}">τ=${fmt(st.tau, 2)}</text>
+        <text x="${W2 - pR}" y="${H2 - 14}" text-anchor="end" font-size="9.5" fill="${C.muted}">τ=0.50</text>
+      </svg>`;
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Image → Text CE</span><span class="mlq-kpi-val purple">${fmt(res.lossI2T, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Text → Image CE</span><span class="mlq-kpi-val purple">${fmt(res.lossT2I, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Symmetric Loss</span><span class="mlq-kpi-val ${res.symLoss > 1.2 ? 'rose' : 'mint'}">${fmt(res.symLoss, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Mean Diag P(i=j)</span><span class="mlq-kpi-val ${res.diagProb > 0.7 ? 'mint' : 'amber'}">${(res.diagProb * 100).toFixed(1)}%</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (st.falseNeg ? 'warn' : res.diagProb > 0.75 ? 'ok' : '');
+      note.innerHTML = st.falseNeg
+        ? `<strong>False Negative Penalty Active:</strong> Off-diagonal pair <code>(dog, cat)</code> shares high similarity, so single-positive InfoNCE pushes true matches apart (diagonal prob drops to <strong>${(res.diagProb * 100).toFixed(1)}%</strong>). Fix: use multi-positive SigLIP / soft-target BCE loss.`
+        : `Dividing cosine similarity by <strong>τ = ${fmt(st.tau, 2)}</strong> (logit scale <code>1/τ = ${fmt(1 / st.tau, 1)}</code>) controls softmax sharpness. Very large τ flattens probabilities toward uniform <code>1/N = ${(100 / N).toFixed(1)}%</code>; very small τ focuses gradients almost exclusively on the hardest negative.`;
+    }
+
+    tSlider.addEventListener('input', () => { st.tau = parseFloat(tSlider.value); render(); });
+    nSlider.addEventListener('input', () => { st.noise = parseFloat(nSlider.value); render(); });
+    body.querySelector('#cl-v-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-v]');
+      if (!btn) return;
+      st.view = btn.dataset.v;
+      body.querySelectorAll('#cl-v-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    btnFn.addEventListener('click', () => { st.falseNeg = !st.falseNeg; render(); });
+    body.querySelector('#cl-opt').addEventListener('click', () => { st.tau = 0.07; tSlider.value = '0.07'; render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 17. LEAKAGE (Causal Attention Mask & Decoder Leakage Inspector)
+   * ========================================================================= */
+  function labLeakage(host) {
+    const body = makeShell(
+      host,
+      'Decoder Audit Lab',
+      'Causal Attention Mask & Decoder Leakage Inspector',
+      'Toggle three classic transformer masking bugs on a 6-token sequence to watch leaked future and padding cells light up in crimson with exact PyTorch fixes.'
+    );
+
+    const tokens = ['The', 'cat', 'sat', 'down', '<PAD>', '<PAD>'];
+    const isPad = [false, false, false, false, true, true];
+    // Deterministic pre-mask attention logits
+    const rawLogits = [
+      [1.4, 0.8, 0.5, 0.4, 0.7, 0.6],
+      [0.9, 1.5, 1.1, 0.6, 0.7, 0.6],
+      [0.6, 1.0, 1.6, 1.2, 0.8, 0.7],
+      [0.5, 0.7, 1.1, 1.7, 0.9, 0.8],
+      [0.3, 0.3, 0.4, 0.4, 1.0, 0.9],
+      [0.2, 0.3, 0.3, 0.4, 0.9, 1.0]
+    ];
+
+    const st = {
+      noTriu: true,
+      padLeak: true,
+      kvOffByOne: false,
+      selected: null
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="lk-mat-svg"></div>
+        <div class="mlq-lab-stage" style="display:flex;flex-direction:column;gap:10px">
+          <div style="font-size:11px;font-weight:800;color:${C.muted};letter-spacing:.03em">EXACT PYTORCH FIX PREVIEW</div>
+          <pre class="mlq-fix-pre" id="lk-fix-code"></pre>
+          <div id="lk-cell-info" style="font-size:12.5px;color:${C.ink};background:#fff;border:1px solid #e2e4f2;border-radius:10px;padding:9px 11px"></div>
+        </div>
+      </div>
+      <div class="mlq-chip-row">
+        <button class="mlq-chip on" type="button" id="lk-b1"><i class="mlq-chip-dot"></i>Missing upper-triangular mask</button>
+        <button class="mlq-chip on" type="button" id="lk-b2"><i class="mlq-chip-dot"></i>Padding tokens leaking into softmax</button>
+        <button class="mlq-chip" type="button" id="lk-b3"><i class="mlq-chip-dot"></i>KV-cache decode offset off-by-one</button>
+      </div>
+      <div class="mlq-lab-actions">
+        <button class="mlq-btn mint" type="button" id="lk-fix-all">Fix All Bugs (Clean Causal)</button>
+        <button class="mlq-btn" type="button" id="lk-all-bugs">Enable All 3 Bugs</button>
+      </div>
+      <div class="mlq-lab-kpis" id="lk-kpis"></div>
+      <div class="mlq-lab-note" id="lk-note"></div>
+    `;
+
+    const matWrap = body.querySelector('#lk-mat-svg');
+    const fixCode = body.querySelector('#lk-fix-code');
+    const cellInfo = body.querySelector('#lk-cell-info');
+    const kpis = body.querySelector('#lk-kpis');
+    const note = body.querySelector('#lk-note');
+    const b1 = body.querySelector('#lk-b1');
+    const b2 = body.querySelector('#lk-b2');
+    const b3 = body.querySelector('#lk-b3');
+
+    function render() {
+      b1.classList.toggle('on', st.noTriu);
+      b2.classList.toggle('on', st.padLeak);
+      b3.classList.toggle('on', st.kvOffByOne);
+
+      const N = tokens.length;
+      const attn = [];
+      const leakedFuture = [];
+      const leakedPad = [];
+      const masked = [];
+
+      let leakedCount = 0;
+      let futureMass = 0;
+      let padMass = 0;
+      let activeRows = 0;
+
+      for (let i = 0; i < N; i++) {
+        const rowMask = new Array(N).fill(false);
+        for (let j = 0; j < N; j++) {
+          // Legal causal boundary is j <= i (and !isPad[j])
+          let isMasked = false;
+          if (!st.noTriu) {
+            const boundary = st.kvOffByOne ? i + 1 : i; // off-by-one lets query i peek at key i+1!
+            if (j > boundary) isMasked = true;
+          }
+          if (!st.padLeak && isPad[j]) {
+            isMasked = true;
+          }
+          rowMask[j] = isMasked;
+        }
+        masked.push(rowMask);
+
+        const vals = rawLogits[i].map((v, j) => rowMask[j] ? -Infinity : v);
+        const mx = Math.max(...vals);
+        const ex = vals.map(v => Number.isFinite(v) ? Math.exp(v - mx) : 0);
+        const sm = ex.reduce((a, b) => a + b, 0) || 1;
+        const probs = ex.map(e => e / sm);
+        attn.push(probs);
+
+        const lf = new Array(N).fill(false);
+        const lp = new Array(N).fill(false);
+        if (!isPad[i]) activeRows++;
+        for (let j = 0; j < N; j++) {
+          if (probs[j] > 1e-4) {
+            if (!isPad[i] && j > i && !isPad[j]) {
+              lf[j] = true; leakedCount++; futureMass += probs[j];
+            } else if (!isPad[i] && isPad[j]) {
+              lp[j] = true; leakedCount++; padMass += probs[j];
+            }
+          }
+        }
+        leakedFuture.push(lf);
+        leakedPad.push(lp);
+      }
+
+      const avgFuturePct = (futureMass / activeRows) * 100;
+      const avgPadPct = (padMass / activeRows) * 100;
+
+      // Render clickable 6x6 SVG matrix
+      const W1 = 336, H1 = 276, ox = 60, oy = 48, cell = 34;
+      let gridSvg = '';
+      for (let j = 0; j < N; j++) {
+        gridSvg += `<text x="${ox + j * cell + cell / 2}" y="${oy - 9}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${isPad[j] ? C.roseDark : C.muted}">${safeEsc(tokens[j])}</text>`;
+      }
+      for (let i = 0; i < N; i++) {
+        gridSvg += `<text x="${ox - 7}" y="${oy + i * cell + cell / 2 + 3.5}" text-anchor="end" font-size="9.5" font-weight="800" fill="${isPad[i] ? C.muted : C.ink}">${safeEsc(tokens[i])}</text>`;
+        for (let j = 0; j < N; j++) {
+          const p = attn[i][j];
+          const isLeak = leakedFuture[i][j] || leakedPad[i][j];
+          const isM = masked[i][j];
+          const isSel = st.selected && st.selected[0] === i && st.selected[1] === j;
+          let fill = '#eceef7';
+          let txt = '−∞';
+          let txCol = '#8c91ad';
+          if (!isM) {
+            txt = (p * 100).toFixed(0) + '%';
+            if (isLeak) {
+              fill = `rgba(228,83,135,${(0.38 + clamp(p * 1.4, 0, 0.60)).toFixed(2)})`;
+              txCol = '#fff';
+            } else if (isPad[i]) {
+              fill = '#eef0f8';
+              txCol = '#7b809e';
+            } else {
+              fill = `rgba(105,68,235,${(0.16 + clamp(p * 1.15, 0, 0.80)).toFixed(2)})`;
+              txCol = p > 0.35 ? '#fff' : C.ink;
+            }
+          }
+          const x = ox + j * cell, y = oy + i * cell;
+          gridSvg += `<g data-cell="${i},${j}" style="cursor:pointer">
+            <rect x="${x}" y="${y}" width="${cell - 2}" height="${cell - 2}" rx="5" fill="${fill}" stroke="${isSel ? C.ink : isLeak ? C.roseDark : '#d6d9ec'}" stroke-width="${isSel ? 2.4 : isLeak ? 1.8 : 1}"/>
+            <text x="${x + cell / 2 - 1}" y="${y + cell / 2 + 3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${txCol}">${txt}</text>
+          </g>`;
+        }
+      }
+
+      matWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="6 by 6 causal attention weight matrix showing leaked future and padding cells">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">6×6 ATTENTION MATRIX (CLICK ANY CELL TO INSPECT)</text>
+        ${gridSvg}
+        <text x="${ox + (N * cell) / 2}" y="${H1 - 8}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.muted}">Rows = Queries (i), Cols = Keys (j) | Crimson = Illegal Leak</text>
+      </svg>`;
+
+      // Wire cell clicks
+      matWrap.querySelectorAll('g[data-cell]').forEach(g => {
+        g.addEventListener('click', () => {
+          const [ci, cj] = g.dataset.cell.split(',').map(Number);
+          st.selected = [ci, cj];
+          render();
+        });
+      });
+
+      // Dynamic fix preview code
+      const fixLines = [];
+      if (st.noTriu || st.kvOffByOne) {
+        fixLines.push('# 1. Exact causal mask supporting KV-cache offset past_len');
+        fixLines.push('q_pos = torch.arange(past_len, past_len + T, device=x.device)[:, None]');
+        fixLines.push('k_pos = torch.arange(0, S, device=x.device)[None, :]');
+        fixLines.push('causal_mask = k_pos <= q_pos  # True where allowed');
+        fixLines.push("scores = scores.masked_fill(~causal_mask, float('-inf'))");
+      }
+      if (st.padLeak) {
+        fixLines.push('# 2. Mask padding keys BEFORE softmax');
+        fixLines.push("scores = scores.masked_fill(~key_pad_mask[:, None, None, :], float('-inf'))");
+      }
+      if (!fixLines.length) {
+        fixLines.push('# Clean causal + padding-safe attention!');
+        fixLines.push('out = F.scaled_dot_product_attention(');
+        fixLines.push('    q, k, v, attn_mask=combined_mask, dropout_p=0.0');
+        fixLines.push(')');
+        fixLines.push('# Regression test: perturb x[:, t+1:] -> assert logits[:, :t+1] identical!');
+      }
+      fixCode.textContent = fixLines.join('\n');
+
+      if (st.selected) {
+        const [si, sj] = st.selected;
+        const p = attn[si][sj];
+        const statusTxt = leakedFuture[si][sj]
+          ? `<strong style="color:${C.roseDark}">FUTURE LEAK!</strong> Query <code>${safeEsc(tokens[si])}</code> (pos ${si}) attends <strong>${(p * 100).toFixed(1)}%</strong> to future key <code>${safeEsc(tokens[sj])}</code> (pos ${sj}).`
+          : leakedPad[si][sj]
+            ? `<strong style="color:${C.roseDark}">PADDING LEAK!</strong> Query <code>${safeEsc(tokens[si])}</code> wastes <strong>${(p * 100).toFixed(1)}%</strong> softmax mass on <code>&lt;PAD&gt;</code>.`
+            : masked[si][sj]
+              ? `<strong style="color:${C.mintDark}">Properly Masked (−∞ → 0%).</strong>`
+              : `<strong style="color:${C.purpleDark}">Valid Causal Edge:</strong> Query <code>${safeEsc(tokens[si])}</code> attends <strong>${(p * 100).toFixed(1)}%</strong> to past/self key <code>${safeEsc(tokens[sj])}</code>.`;
+        cellInfo.innerHTML = statusTxt;
+      } else {
+        cellInfo.innerHTML = `Click any matrix cell to inspect <code>(query i, key j)</code>. Valid tokens are <code>[0..3]</code>; indices <code>4, 5</code> are <code>&lt;PAD&gt;</code>.`;
+      }
+
+      const pass = leakedCount === 0;
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Leaked Cells</span><span class="mlq-kpi-val ${pass ? 'mint' : 'rose'}">${leakedCount}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Future Mass Leaked</span><span class="mlq-kpi-val ${avgFuturePct > 0 ? 'rose' : 'mint'}">${fmt(avgFuturePct, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Pad Mass Leaked</span><span class="mlq-kpi-val ${avgPadPct > 0 ? 'rose' : 'mint'}">${fmt(avgPadPct, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Perturb Future Test</span><span class="mlq-kpi-val ${pass ? 'mint' : 'rose'}">${pass ? 'PASS' : 'FAIL'}</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (pass ? 'ok' : 'danger');
+      note.innerHTML = pass
+        ? `<strong>Regression test PASSED:</strong> Zero future or padding leakage! Perturbing tokens <code>j &gt; i</code> (with dropout=0, cache off) leaves prefix logits <code>logits[:, :i+1]</code> bit-for-bit invariant.`
+        : `<strong>Leakage detected (${leakedCount} illegal cells):</strong> ${st.noTriu ? 'Missing upper-triangular mask leaks future tokens. ' : ''}${st.kvOffByOne ? 'KV-cache off-by-one lets query i peek at key i+1. ' : ''}${st.padLeak ? 'Unmasked &lt;PAD&gt; keys steal softmax mass from real context.' : ''}`;
+    }
+
+    b1.addEventListener('click', () => { st.noTriu = !st.noTriu; render(); });
+    b2.addEventListener('click', () => { st.padLeak = !st.padLeak; render(); });
+    b3.addEventListener('click', () => {
+      st.kvOffByOne = !st.kvOffByOne;
+      if (st.kvOffByOne) st.noTriu = false; // make off-by-one clearly visible
+      render();
+    });
+    body.querySelector('#lk-fix-all').addEventListener('click', () => { st.noTriu = false; st.padLeak = false; st.kvOffByOne = false; render(); });
+    body.querySelector('#lk-all-bugs').addEventListener('click', () => { st.noTriu = true; st.padLeak = true; st.kvOffByOne = true; render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 18. WORKERS (Concurrent Reward Workers & 429/Timeout Backoff Simulator)
+   * ========================================================================= */
+  function labWorkers(host) {
+    const body = makeShell(
+      host,
+      'Async Concurrency Simulator',
+      'Concurrent Reward Workers & 429/Timeout Backoff',
+      'Tune semaphore concurrency C, upstream rate limit, and per-call timeout to inspect 429 retry storms, exponential backoff + jitter recovery, and p99 latency.'
+    );
+
+    const st = {
+      C: 8,
+      rate: 8,
+      timeout: 1.6,
+      backoff: true,
+      cursorT: 6.0,
+      playing: false
+    };
+
+    let timer = null;
+    function stopPlay() {
+      st.playing = false;
+      if (timer) { clearInterval(timer); timer = null; }
+      const b = body.querySelector('#wk-play');
+      if (b) b.textContent = 'Play Timeline';
+    }
+    addCleanup(stopPlay);
+
+    body.innerHTML = `
+      <div class="mlq-lab-stage" id="wk-svg-wrap"></div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>200 OK (Scored)</span>
+        <span><i class="mlq-dot" style="background:${C.amber}"></i>Exp Backoff + Jitter</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>429 Throttled</span>
+        <span><i class="mlq-dot" style="background:#7f1d1d"></i>Timeout (Fallback)</span>
+      </div>
+      <div class="mlq-lab-kpis" id="wk-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Semaphore Concurrency (C)</span><code id="wk-c-val">8</code></span>
+          <input type="range" id="wk-c" min="1" max="32" step="1" value="8" aria-label="Worker concurrency semaphore C">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Upstream Rate Limit (req/s)</span><code id="wk-r-val">8 req/s</code></span>
+          <input type="range" id="wk-r" min="2" max="24" step="1" value="8" aria-label="Upstream rate limit">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Per-Call Timeout</span><code id="wk-t-val">1.6 s</code></span>
+          <input type="range" id="wk-t" min="0.4" max="4.0" step="0.2" value="1.6" aria-label="Per-call timeout in seconds">
+        </label>
+      </div>
+      <div class="mlq-lab-actions">
+        <button class="mlq-btn primary" type="button" id="wk-step">Step +0.5s</button>
+        <button class="mlq-btn mint" type="button" id="wk-play">Play Timeline</button>
+        <button class="mlq-chip ok-on" type="button" id="wk-bo"><i class="mlq-chip-dot"></i>Exp Backoff + Full Jitter</button>
+        <button class="mlq-btn" type="button" id="wk-herd">Thundering Herd</button>
+      </div>
+      <div class="mlq-lab-note" id="wk-note"></div>
+    `;
+
+    const svgWrap = body.querySelector('#wk-svg-wrap');
+    const kpis = body.querySelector('#wk-kpis');
+    const note = body.querySelector('#wk-note');
+    const cSlider = body.querySelector('#wk-c');
+    const rSlider = body.querySelector('#wk-r');
+    const tSlider = body.querySelector('#wk-t');
+    const btnBo = body.querySelector('#wk-bo');
+    const btnPlay = body.querySelector('#wk-play');
+
+    function simulate() {
+      const rng = mulberry32(20261229);
+      const N = 32;
+      const lanes = Math.min(8, st.C);
+      const laneFree = new Array(st.C).fill(0);
+      // Token-bucket upstream capacity (bucket size = max(2, rate * 0.5))
+      const minGap = 1 / st.rate;
+      let nextTokenAt = 0;
+      const segs = [];
+      let totalCalls = 0, throttleCount = 0, okCount = 0, timeoutCount = 0;
+      const latencies = [];
+
+      for (let j = 0; j < N; j++) {
+        // Pick earliest free semaphore slot
+        let slot = 0;
+        for (let s = 1; s < st.C; s++) {
+          if (laneFree[s] < laneFree[slot]) slot = s;
+        }
+        const jobStart = laneFree[slot];
+        let t = jobStart;
+        let done = false;
+        let attempt = 0;
+        const laneVis = slot % lanes;
+
+        while (!done && attempt < 6) {
+          totalCalls++;
+          // Congestion factor when C > rate * 0.9
+          const callLat = 0.22 + rng() * 0.32 + (rng() < 0.14 ? 0.55 : 0) + Math.max(0, (st.C - st.rate) * 0.015);
+          const canAdmit = t + 0.08 >= nextTokenAt;
+
+          if (!canAdmit) {
+            throttleCount++;
+            const hitEnd = t + 0.08;
+            if (hitEnd - jobStart >= st.timeout) {
+              segs.push({ lane: laneVis, t0: t, t1: jobStart + st.timeout, type: 'timeout' });
+              t = jobStart + st.timeout;
+              timeoutCount++;
+              done = true;
+              break;
+            }
+            segs.push({ lane: laneVis, t0: t, t1: hitEnd, type: '429' });
+            const wait = st.backoff
+              ? Math.min(1.6, 0.16 * Math.pow(2, attempt)) * (0.25 + 0.75 * rng())
+              : 0.05; // tight hammer retry without backoff
+            const boEnd = Math.min(jobStart + st.timeout, hitEnd + wait);
+            if (boEnd > hitEnd + 0.01) {
+              segs.push({ lane: laneVis, t0: hitEnd, t1: boEnd, type: 'backoff' });
+            }
+            t = boEnd;
+            if (t - jobStart >= st.timeout - 1e-6) {
+              timeoutCount++;
+              done = true;
+              break;
+            }
+            attempt++;
+          } else {
+            nextTokenAt = Math.max(t, nextTokenAt) + minGap;
+            const endT = t + callLat;
+            if (endT - jobStart > st.timeout) {
+              segs.push({ lane: laneVis, t0: t, t1: jobStart + st.timeout, type: 'timeout' });
+              t = jobStart + st.timeout;
+              timeoutCount++;
+              done = true;
+            } else {
+              segs.push({ lane: laneVis, t0: t, t1: endT, type: 'ok' });
+              t = endT;
+              okCount++;
+              latencies.push((t - jobStart) * 1000);
+              done = true;
+            }
+          }
+        }
+        if (!done) {
+          timeoutCount++;
+        }
+        laneFree[slot] = t + 0.02;
+      }
+
+      const maxT = Math.max(2.5, Math.min(10, Math.max(...segs.map(s => s.t1), 2.5)));
+      latencies.sort((a, b) => a - b);
+      const p99 = latencies.length ? latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * 0.99))] : st.timeout * 1000;
+      const goodput = okCount / Math.max(0.5, maxT);
+      const rate429 = totalCalls ? (throttleCount / totalCalls) * 100 : 0;
+      const toPct = (timeoutCount / N) * 100;
+      return { segs, lanes, maxT, p99, goodput, rate429, toPct, okCount, N };
+    }
+
+    function render() {
+      body.querySelector('#wk-c-val').textContent = String(st.C);
+      body.querySelector('#wk-r-val').textContent = `${st.rate} req/s`;
+      body.querySelector('#wk-t-val').textContent = `${fmt(st.timeout, 1)} s`;
+      btnBo.classList.toggle('ok-on', st.backoff);
+
+      const sim = simulate();
+      if (st.cursorT > sim.maxT) st.cursorT = sim.maxT;
+      const W = 640, H = 228, pL = 56, pR = 18, pT = 26, pB = 30;
+      const plotW = W - pL - pR;
+      const laneH = (H - pT - pB) / sim.lanes;
+      const xOf = t => pL + clamp(t / sim.maxT, 0, 1) * plotW;
+
+      let rows = '';
+      for (let l = 0; l < sim.lanes; l++) {
+        const y = pT + l * laneH;
+        rows += `<rect x="${pL}" y="${(y + 2).toFixed(1)}" width="${plotW}" height="${Math.max(10, laneH - 4).toFixed(1)}" rx="4" fill="#eef0f8"/>`;
+        rows += `<text x="${pL - 7}" y="${(y + laneH / 2 + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="800" fill="${C.muted}">Slot ${l + 1}</text>`;
+      }
+
+      const colorOf = { ok: C.mint, backoff: C.amber, '429': C.rose, timeout: '#7f1d1d' };
+      let bars = '';
+      sim.segs.forEach(s => {
+        if (s.t0 > st.cursorT) return;
+        const x0 = xOf(s.t0);
+        const x1 = xOf(Math.min(s.t1, st.cursorT));
+        const w = Math.max(2.5, x1 - x0 - 0.8);
+        const y = pT + s.lane * laneH + 3;
+        const h = Math.max(8, laneH - 6);
+        bars += `<rect x="${x0.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${colorOf[s.type]}"/>`;
+      });
+
+      const curX = xOf(st.cursorT);
+      let ticks = '';
+      for (let i = 0; i <= 5; i++) {
+        const tv = (i / 5) * sim.maxT;
+        const tx = xOf(tv);
+        ticks += `<line x1="${tx.toFixed(1)}" y1="${pT}" x2="${tx.toFixed(1)}" y2="${H - pB}" stroke="#dfe2f1" stroke-dasharray="2 3"/>`;
+        ticks += `<text x="${tx.toFixed(1)}" y="${H - 11}" text-anchor="middle" font-size="9.5" fill="${C.muted}">${fmt(tv, 1)}s</text>`;
+      }
+
+      svgWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Concurrent reward worker lanes showing 200 OK, 429 throttles, backoff, and timeouts">
+        <text x="14" y="16" font-size="10.5" font-weight="800" fill="${C.muted}">ASYNC SEMAPHORE LANES (${sim.lanes} of ${st.C} shown | t = ${fmt(st.cursorT, 1)}s / ${fmt(sim.maxT, 1)}s)</text>
+        ${rows}
+        ${ticks}
+        ${bars}
+        <line x1="${curX.toFixed(1)}" y1="${pT - 2}" x2="${curX.toFixed(1)}" y2="${H - pB + 2}" stroke="${C.purple}" stroke-width="2"/>
+      </svg>`;
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Goodput</span><span class="mlq-kpi-val mint">${fmt(sim.goodput, 1)} req/s</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">429 Throttle Rate</span><span class="mlq-kpi-val ${sim.rate429 > 25 ? 'rose' : sim.rate429 > 8 ? 'amber' : 'mint'}">${fmt(sim.rate429, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">p99 Latency</span><span class="mlq-kpi-val purple">${Math.round(sim.p99)} ms</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Timeout Rate</span><span class="mlq-kpi-val ${sim.toPct > 15 ? 'rose' : 'mint'}">${fmt(sim.toPct, 1)}%</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (sim.rate429 > 35 || sim.toPct > 25 ? 'danger' : sim.rate429 > 12 ? 'warn' : 'ok');
+      note.innerHTML = !st.backoff && sim.rate429 > 20
+        ? `<strong>Retry Storm!</strong> Without backoff + jitter, ${st.C} workers hammer the ${st.rate} req/s judge immediately on 429 (${fmt(sim.rate429, 1)}% throttled, ${fmt(sim.toPct, 1)}% timed out). Enable <strong>Exp Backoff + Full Jitter</strong> and bound semaphore <code>C</code>!`
+        : sim.toPct > 20
+          ? `<strong>Tight Timeout (${fmt(st.timeout, 1)}s):</strong> ${fmt(sim.toPct, 1)}% of reward calls hit timeout and fall back to partial-failure policy. Remember: start the timeout when work begins (not while queued behind the semaphore) and never silently impute 0 for an essential judge!`
+          : `<strong>Healthy Concurrency:</strong> Semaphore <code>C=${st.C}</code> against ${st.rate} req/s achieves <strong>${fmt(sim.goodput, 1)} req/s</strong> goodput (${sim.okCount}/${sim.N} scored) with p99 = <strong>${Math.round(sim.p99)} ms</strong>.`;
+    }
+
+    cSlider.addEventListener('input', () => { st.C = parseInt(cSlider.value, 10); st.cursorT = 10; render(); });
+    rSlider.addEventListener('input', () => { st.rate = parseInt(rSlider.value, 10); st.cursorT = 10; render(); });
+    tSlider.addEventListener('input', () => { st.timeout = parseFloat(tSlider.value); st.cursorT = 10; render(); });
+    btnBo.addEventListener('click', () => { st.backoff = !st.backoff; st.cursorT = 10; render(); });
+    body.querySelector('#wk-step').addEventListener('click', () => {
+      stopPlay();
+      const sim = simulate();
+      st.cursorT = st.cursorT >= sim.maxT - 0.05 ? 0.5 : Math.min(sim.maxT, st.cursorT + 0.5);
+      render();
+    });
+    btnPlay.addEventListener('click', () => {
+      if (st.playing) { stopPlay(); return; }
+      const sim = simulate();
+      if (isQuiet()) { st.cursorT = sim.maxT; render(); return; }
+      st.playing = true;
+      if (st.cursorT >= sim.maxT - 0.05) st.cursorT = 0.2;
+      btnPlay.textContent = 'Pause';
+      timer = setInterval(() => {
+        const cur = simulate();
+        st.cursorT += 0.25;
+        if (st.cursorT >= cur.maxT) {
+          st.cursorT = cur.maxT;
+          stopPlay();
+        }
+        render();
+      }, 180);
+    });
+    body.querySelector('#wk-herd').addEventListener('click', () => {
+      stopPlay();
+      st.C = 28; st.rate = 6; st.timeout = 1.4; st.backoff = false; st.cursorT = 10;
+      cSlider.value = '28'; rSlider.value = '6'; tSlider.value = '1.4';
+      render();
+    });
+
+    render();
+  }
+
+  /* =========================================================================
+   * 19. RAG (Hybrid RAG: BM25 + Dense RRF & Cross-Encoder Reranking Lab)
+   * ========================================================================= */
+  function labRag(host) {
+    const body = makeShell(
+      host,
+      'Retrieval & Ranking Lab',
+      'Hybrid RAG: BM25 + Dense RRF & Cross-Encoder Reranking',
+      'Switch between exact-code, semantic, and mixed queries. Tune RRF constant k, dense/sparse blend, and cross-encoder reranking to measure Recall@3 and MRR lift.'
+    );
+
+    const presets = {
+      code: {
+        label: 'Exact Error Code',
+        query: 'CUDA_ERROR_ILLEGAL_ADDRESS in FlashAttn-2 kv_cache',
+        docs: [
+          { id: 'D1', title: 'FlashAttn-2 kv_cache stride bug (CUDA_ERROR_ILLEGAL_ADDRESS)', rel: true, bm25: 18.4, dense: 0.62, ce: 0.97 },
+          { id: 'D2', title: 'Fix illegal address when paged kv_cache block_table overflows', rel: true, bm25: 15.9, dense: 0.68, ce: 0.94 },
+          { id: 'D3', title: 'CUDA_ERROR_ILLEGAL_ADDRESS triage checklist for custom kernels', rel: true, bm25: 14.2, dense: 0.54, ce: 0.88 },
+          { id: 'D4', title: 'Intro to GPU memory hierarchy and HBM bandwidth', rel: false, bm25: 4.1, dense: 0.84, ce: 0.24 },
+          { id: 'D5', title: 'Attention caching patterns in modern LLM serving', rel: false, bm25: 5.8, dense: 0.86, ce: 0.36 },
+          { id: 'D6', title: 'PyTorch CUDA out-of-memory allocator tuning guide', rel: false, bm25: 7.2, dense: 0.81, ce: 0.31 }
+        ]
+      },
+      semantic: {
+        label: 'Semantic Concept',
+        query: 'why autoregressive models lose accuracy over very long contexts',
+        docs: [
+          { id: 'D1', title: 'Lost in the Middle: U-shaped retrieval recall across context windows', rel: true, bm25: 4.2, dense: 0.93, ce: 0.96 },
+          { id: 'D2', title: 'RoPE base frequency extrapolation & attention sink entropy drift', rel: true, bm25: 3.9, dense: 0.89, ce: 0.92 },
+          { id: 'D3', title: 'Needle-in-a-Haystack failure modes in 128k decoder Transformers', rel: true, bm25: 5.1, dense: 0.86, ce: 0.89 },
+          { id: 'D4', title: 'Evaluating model accuracy on short-context GLUE benchmarks', rel: false, bm25: 13.6, dense: 0.56, ce: 0.22 },
+          { id: 'D5', title: 'Autoregressive decoding latency vs batch size scaling', rel: false, bm25: 12.8, dense: 0.59, ce: 0.27 },
+          { id: 'D6', title: 'Why loss curves plateau during very long training runs', rel: false, bm25: 11.4, dense: 0.52, ce: 0.19 }
+        ]
+      },
+      mixed: {
+        label: 'Mixed Technical',
+        query: 'RMSNorm BF16 variance underflow vs LayerNorm stability',
+        docs: [
+          { id: 'D1', title: 'FP32 upcast inside RMSNorm prevents BF16 mantissa variance drift', rel: true, bm25: 13.2, dense: 0.88, ce: 0.98 },
+          { id: 'D2', title: 'Comparing LayerNorm vs RMSNorm gradient norms in 70B pretraining', rel: true, bm25: 14.8, dense: 0.77, ce: 0.91 },
+          { id: 'D3', title: 'Numerical precision pitfalls: BF16 7-bit significand in reductions', rel: true, bm25: 8.6, dense: 0.90, ce: 0.93 },
+          { id: 'D4', title: 'RMSNorm Triton kernel speed benchmarks (no accuracy analysis)', rel: false, bm25: 15.4, dense: 0.61, ce: 0.34 },
+          { id: 'D5', title: 'BF16 mixed precision overview for vision backbones', rel: false, bm25: 11.1, dense: 0.82, ce: 0.28 },
+          { id: 'D6', title: 'BatchNorm vs GroupNorm stability on small mini-batches', rel: false, bm25: 7.4, dense: 0.79, ce: 0.21 }
+        ]
+      }
+    };
+
+    const st = {
+      preset: 'mixed',
+      k: 60,
+      denseW: 0.50,
+      rerank: true
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-actions" style="margin-top:0;margin-bottom:10px">
+        <span class="mlq-seg" id="rag-q-seg" role="group" aria-label="Query preset">
+          <button type="button" data-q="code">Exact Error Code</button>
+          <button type="button" data-q="semantic">Semantic Concept</button>
+          <button type="button" data-q="mixed" class="active">Mixed Technical</button>
+        </span>
+        <button class="mlq-chip ok-on" type="button" id="rag-ce"><i class="mlq-chip-dot"></i>Cross-Encoder Reranker</button>
+      </div>
+      <div style="font-size:12.5px;color:${C.ink};background:#f0ecff;border:1px solid #d7cdfc;border-radius:10px;padding:7px 11px;margin-bottom:12px">
+        <strong>Query:</strong> <code id="rag-q-text" style="color:${C.purpleDark};font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"></code>
+      </div>
+      <div class="mlq-lab-grid3" id="rag-lists"></div>
+      <div class="mlq-lab-stage" id="rag-svg-wrap" style="margin-top:12px"></div>
+      <div class="mlq-lab-kpis" id="rag-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>RRF Smoothing Constant (k)</span><code id="rag-k-val">60</code></span>
+          <input type="range" id="rag-k" min="10" max="100" step="5" value="60" aria-label="RRF constant k">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Dense vs Sparse Blend (α)</span><code id="rag-w-val">50% Dense / 50% BM25</code></span>
+          <input type="range" id="rag-w" min="0.00" max="1.00" step="0.05" value="0.50" aria-label="Dense versus sparse weight">
+        </label>
+      </div>
+      <div class="mlq-lab-note" id="rag-note"></div>
+    `;
+
+    const listsWrap = body.querySelector('#rag-lists');
+    const svgWrap = body.querySelector('#rag-svg-wrap');
+    const kpis = body.querySelector('#rag-kpis');
+    const note = body.querySelector('#rag-note');
+    const qText = body.querySelector('#rag-q-text');
+    const kSlider = body.querySelector('#rag-k');
+    const wSlider = body.querySelector('#rag-w');
+    const btnCe = body.querySelector('#rag-ce');
+
+    function evalMetrics(list) {
+      const totalRel = list.filter(d => d.rel).length || 1;
+      const top3Rel = list.slice(0, 3).filter(d => d.rel).length;
+      const recall3 = top3Rel / totalRel;
+      let mrr = 0;
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].rel) { mrr = 1 / (i + 1); break; }
+      }
+      return { recall3, mrr };
+    }
+
+    function renderCol(title, list, scoreFn, badgeColor) {
+      const m = evalMetrics(list);
+      const rows = list.map((d, idx) => `
+        <div class="mlq-rank-item ${d.rel ? 'rel' : ''}">
+          <span class="mlq-rank-num">${idx + 1}</span>
+          <div class="mlq-rank-body">
+            <span class="mlq-rank-title">${safeEsc(d.title)}</span>
+            <span class="mlq-rank-meta">${safeEsc(d.id)} · ${safeEsc(scoreFn(d))}${d.rel ? ' · ★ relevant' : ''}</span>
+          </div>
+        </div>
+      `).join('');
+      return `<div class="mlq-rank-col">
+        <div class="mlq-rank-head">
+          <span>${safeEsc(title)}</span>
+          <span style="font-size:11px;color:${badgeColor}">R@3 ${(m.recall3 * 100).toFixed(0)}%</span>
+        </div>
+        ${rows}
+      </div>`;
+    }
+
+    function render() {
+      const p = presets[st.preset];
+      qText.textContent = p.query;
+      body.querySelector('#rag-k-val').textContent = String(st.k);
+      body.querySelector('#rag-w-val').textContent = `${Math.round(st.denseW * 100)}% Dense / ${Math.round((1 - st.denseW) * 100)}% BM25`;
+      btnCe.classList.toggle('ok-on', st.rerank);
+
+      const bm25List = [...p.docs].sort((a, b) => b.bm25 - a.bm25);
+      const denseList = [...p.docs].sort((a, b) => b.dense - a.dense);
+      const bmRank = Object.fromEntries(bm25List.map((d, i) => [d.id, i + 1]));
+      const dnRank = Object.fromEntries(denseList.map((d, i) => [d.id, i + 1]));
+
+      const fusedRaw = p.docs.map(d => {
+        const rrf = (1 - st.denseW) / (st.k + bmRank[d.id]) + st.denseW / (st.k + dnRank[d.id]);
+        return { ...d, rrf };
+      }).sort((a, b) => b.rrf - a.rrf);
+
+      const fusedList = st.rerank
+        ? [...fusedRaw].sort((a, b) => (b.ce * 0.85 + b.rrf * 10) - (a.ce * 0.85 + a.rrf * 10))
+        : fusedRaw;
+
+      const mBm = evalMetrics(bm25List);
+      const mDn = evalMetrics(denseList);
+      const mFu = evalMetrics(fusedList);
+
+      listsWrap.innerHTML =
+        renderCol('1. BM25 Sparse', bm25List, d => `BM25=${fmt(d.bm25, 1)}`, C.purpleDark) +
+        renderCol('2. Dense Vector', denseList, d => `cos=${fmt(d.dense, 2)}`, C.blue) +
+        renderCol(st.rerank ? '3. RRF + Cross-Enc' : '3. Fused RRF Only', fusedList, d => st.rerank ? `CE=${fmt(d.ce, 2)} (RRF ${fmt(d.rrf * 1000, 1)})` : `RRF=${fmt(d.rrf * 1000, 2)}`, C.mintDark);
+
+      // Comparison bar chart SVG
+      const W = 640, H = 132, pL = 134, pR = 26, bW = W - pL - pR;
+      const rowsData = [
+        { lbl: 'BM25 Sparse', r3: mBm.recall3, mrr: mBm.mrr, col: C.purple },
+        { lbl: 'Dense Vector', r3: mDn.recall3, mrr: mDn.mrr, col: C.blue },
+        { lbl: st.rerank ? 'RRF + Cross-Encoder' : 'Fused RRF', r3: mFu.recall3, mrr: mFu.mrr, col: C.mint }
+      ];
+      let bars = '';
+      rowsData.forEach((row, i) => {
+        const y = 26 + i * 33;
+        const wR3 = Math.max(8, row.r3 * (bW * 0.46));
+        const wMrr = Math.max(8, row.mrr * (bW * 0.46));
+        bars += `<text x="${pL - 8}" y="${y + 14}" text-anchor="end" font-size="10.5" font-weight="800" fill="${C.ink}">${row.lbl}</text>`;
+        bars += `<rect x="${pL}" y="${y}" width="${(bW * 0.46).toFixed(1)}" height="18" rx="5" fill="#e9ecf7"/>`;
+        bars += `<rect x="${pL}" y="${y}" width="${wR3.toFixed(1)}" height="18" rx="5" fill="${row.col}"/>`;
+        bars += `<text x="${(pL + 6).toFixed(1)}" y="${y + 13}" font-size="9.5" font-weight="800" fill="#fff">R@3 ${Math.round(row.r3 * 100)}%</text>`;
+
+        const x2 = pL + bW * 0.52;
+        bars += `<rect x="${x2.toFixed(1)}" y="${y}" width="${(bW * 0.46).toFixed(1)}" height="18" rx="5" fill="#e9ecf7"/>`;
+        bars += `<rect x="${x2.toFixed(1)}" y="${y}" width="${wMrr.toFixed(1)}" height="18" rx="5" fill="${row.col}" opacity="0.82"/>`;
+        bars += `<text x="${(x2 + 6).toFixed(1)}" y="${y + 13}" font-size="9.5" font-weight="800" fill="#fff">MRR ${fmt(row.mrr, 2)}</text>`;
+      });
+
+      svgWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recall at 3 and Mean Reciprocal Rank comparison across BM25, Dense, and Fused RRF">
+        <text x="${pL}" y="15" font-size="10.5" font-weight="800" fill="${C.muted}">RECALL@3</text>
+        <text x="${(pL + bW * 0.52).toFixed(1)}" y="15" font-size="10.5" font-weight="800" fill="${C.muted}">MEAN RECIPROCAL RANK (MRR)</text>
+        ${bars}
+      </svg>`;
+
+      const bestSingleR3 = Math.max(mBm.recall3, mDn.recall3);
+      const r3Lift = (mFu.recall3 - bestSingleR3) * 100;
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">BM25 R@3 / MRR</span><span class="mlq-kpi-val purple">${(mBm.recall3 * 100).toFixed(0)}% / ${fmt(mBm.mrr, 2)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Dense R@3 / MRR</span><span class="mlq-kpi-val">${(mDn.recall3 * 100).toFixed(0)}% / ${fmt(mDn.mrr, 2)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Fused Recall@3</span><span class="mlq-kpi-val mint">${(mFu.recall3 * 100).toFixed(0)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Fused MRR (Lift)</span><span class="mlq-kpi-val ${r3Lift >= 0 ? 'mint' : 'amber'}">${fmt(mFu.mrr, 2)} (${r3Lift >= 0 ? '+' : ''}${fmt(r3Lift, 0)}pp R@3)</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (mFu.recall3 >= 0.99 ? 'ok' : '');
+      note.innerHTML = `<strong>Why Hybrid RRF works:</strong> Reciprocal Rank Fusion <code>Σ w_m / (k + rank_m)</code> merges uncalibrated BM25 and cosine scales cleanly without score normalization. Smaller <strong>k=${st.k}</strong> weights #1 hits aggressively, while <strong>Cross-Encoder reranking</strong> applies full query–chunk cross-attention over top candidates to eliminate lexical traps.`;
+    }
+
+    body.querySelector('#rag-q-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-q]');
+      if (!btn) return;
+      st.preset = btn.dataset.q;
+      body.querySelectorAll('#rag-q-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    kSlider.addEventListener('input', () => { st.k = parseInt(kSlider.value, 10); render(); });
+    wSlider.addEventListener('input', () => { st.denseW = parseFloat(wSlider.value); render(); });
+    btnCe.addEventListener('click', () => { st.rerank = !st.rerank; render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 20. ETA (Asymmetric Pinball Loss & Quantile ETA Lab)
+   * ========================================================================= */
+  function labEta(host) {
+    const body = makeShell(
+      host,
+      'Probabilistic Forecasting Lab',
+      'Asymmetric Pinball Loss & Quantile ETA Optimization',
+      'Sweep target quantile τ and late-vs-early customer pain ratio r to watch the optimal ETA shift along a right-skewed delivery distribution.'
+    );
+
+    const st = {
+      tau: 0.80,
+      ratio: 4.0 // late pain / early pain -> optimal tau* = r / (1 + r) = 0.80
+    };
+
+    // Precompute right-skewed delivery-time distribution (shifted log-normal + traffic tail, minutes 14..78)
+    const gridN = 220;
+    const xMin = 14, xMax = 78;
+    const dx = (xMax - xMin) / (gridN - 1);
+    const xs = [];
+    const pdfRaw = [];
+    for (let i = 0; i < gridN; i++) {
+      const y = xMin + i * dx;
+      const u = Math.max(0.5, y - 12);
+      const lnPdf = Math.exp(-Math.pow((Math.log(u) - 2.88) / 0.40, 2) / 2) / (u * 0.40 * Math.sqrt(2 * Math.PI));
+      const tail = 0.14 * normalPdf(y, 49, 8.5);
+      xs.push(y);
+      pdfRaw.push(0.86 * lnPdf + tail);
+    }
+    const area = pdfRaw.reduce((a, b) => a + b, 0) * dx;
+    const pdf = pdfRaw.map(v => v / area);
+    const cdf = [];
+    let acc = 0;
+    for (let i = 0; i < gridN; i++) {
+      acc += pdf[i] * dx;
+      cdf.push(Math.min(1, acc));
+    }
+    const meanEta = xs.reduce((s, y, i) => s + y * pdf[i] * dx, 0);
+
+    function quantileOf(q) {
+      for (let i = 0; i < gridN; i++) {
+        if (cdf[i] >= q) return xs[i];
+      }
+      return xs[gridN - 1];
+    }
+
+    function expectedPain(eta, ratio) {
+      let cost = 0;
+      for (let i = 0; i < gridN; i++) {
+        const diff = xs[i] - eta;
+        const loss = diff > 0 ? ratio * diff : -diff;
+        cost += loss * pdf[i] * dx;
+      }
+      return cost;
+    }
+
+    body.innerHTML = `
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="eta-pdf-svg"></div>
+        <div class="mlq-lab-stage" id="eta-pin-svg"></div>
+      </div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Promised ETA (Quantile τ)</span>
+        <span><i class="mlq-dot" style="background:${C.amber}"></i>Bayes-Optimal τ* = r/(1+r)</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Late Delivery Tail (y &gt; ETA)</span>
+        <span><i class="mlq-dot" style="background:#8d92ad"></i>MSE Mean (${fmt(meanEta, 1)}m)</span>
+      </div>
+      <div class="mlq-lab-kpis" id="eta-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Target Quantile (τ)</span><code id="eta-t-val">0.80</code></span>
+          <input type="range" id="eta-t" min="0.10" max="0.95" step="0.01" value="0.80" aria-label="Target quantile tau">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Late / Early Customer Pain Ratio (r)</span><code id="eta-r-val">4.0 : 1</code></span>
+          <input type="range" id="eta-r" min="0.5" max="10.0" step="0.5" value="4.0" aria-label="Late versus early customer pain ratio">
+        </label>
+      </div>
+      <div class="mlq-lab-actions">
+        <button class="mlq-btn primary" type="button" id="eta-match">Snap to Bayes-Optimal τ* = r/(1+r)</button>
+        <button class="mlq-btn" type="button" id="eta-p50">P50 Median</button>
+        <button class="mlq-btn mint" type="button" id="eta-p90">P90 SLA (9:1)</button>
+      </div>
+      <div class="mlq-lab-note" id="eta-note"></div>
+    `;
+
+    const pdfWrap = body.querySelector('#eta-pdf-svg');
+    const pinWrap = body.querySelector('#eta-pin-svg');
+    const kpis = body.querySelector('#eta-kpis');
+    const note = body.querySelector('#eta-note');
+    const tSlider = body.querySelector('#eta-t');
+    const rSlider = body.querySelector('#eta-r');
+
+    function render() {
+      body.querySelector('#eta-t-val').textContent = fmt(st.tau, 2);
+      body.querySelector('#eta-r-val').textContent = `${fmt(st.ratio, 1)} : 1`;
+
+      const etaTau = quantileOf(st.tau);
+      const tauStar = st.ratio / (1 + st.ratio);
+      const etaStar = quantileOf(tauStar);
+      const lateRate = (1 - st.tau) * 100;
+      const painTau = expectedPain(etaTau, st.ratio);
+      const painMean = expectedPain(meanEta, st.ratio);
+      const painStar = expectedPain(etaStar, st.ratio);
+      const painSavedPct = ((painMean - painTau) / painMean) * 100;
+
+      // Left SVG: Skewed delivery PDF
+      const W1 = 340, H1 = 248, pL = 34, pR = 16, pT = 34, pB = 34;
+      const maxP = Math.max(...pdf) * 1.15;
+      const xOf = y => pL + ((y - xMin) / (xMax - xMin)) * (W1 - pL - pR);
+      const yOf = p => pT + (1 - p / maxP) * (H1 - pT - pB);
+
+      const earlyPts = [`${xOf(xMin).toFixed(1)},${yOf(0).toFixed(1)}`];
+      const latePts = [];
+      let lateStarted = false;
+      const linePts = [];
+      for (let i = 0; i < gridN; i++) {
+        const px = xOf(xs[i]).toFixed(1), py = yOf(pdf[i]).toFixed(1);
+        linePts.push(`${px},${py}`);
+        if (xs[i] <= etaTau) {
+          earlyPts.push(`${px},${py}`);
+        } else {
+          if (!lateStarted) {
+            latePts.push(`${xOf(etaTau).toFixed(1)},${yOf(0).toFixed(1)}`);
+            latePts.push(`${xOf(etaTau).toFixed(1)},${py}`);
+            lateStarted = true;
+          }
+          latePts.push(`${px},${py}`);
+        }
+      }
+      earlyPts.push(`${xOf(etaTau).toFixed(1)},${yOf(0).toFixed(1)}`);
+      if (latePts.length) latePts.push(`${xOf(xMax).toFixed(1)},${yOf(0).toFixed(1)}`);
+
+      pdfWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="Right-skewed delivery time density with promised quantile ETA marker">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">SKEWED DELIVERY TIME PDF (MINUTES)</text>
+        <polygon points="${earlyPts.join(' ')}" fill="${C.mint}" opacity="0.22"/>
+        ${latePts.length ? `<polygon points="${latePts.join(' ')}" fill="${C.rose}" opacity="0.34"/>` : ''}
+        <polyline points="${linePts.join(' ')}" fill="none" stroke="${C.ink}" stroke-width="2.2"/>
+        <line x1="${xOf(meanEta).toFixed(1)}" y1="${pT + 10}" x2="${xOf(meanEta).toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="#8d92ad" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <line x1="${xOf(etaStar).toFixed(1)}" y1="${pT + 4}" x2="${xOf(etaStar).toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${C.amber}" stroke-width="2" stroke-dasharray="5 3"/>
+        <line x1="${xOf(etaTau).toFixed(1)}" y1="${pT}" x2="${xOf(etaTau).toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${C.purple}" stroke-width="2.8"/>
+        <rect x="${clamp(xOf(etaTau) - 34, pL, W1 - 76).toFixed(1)}" y="${pT - 2}" width="68" height="17" rx="5" fill="${C.purple}"/>
+        <text x="${clamp(xOf(etaTau), pL + 34, W1 - 42).toFixed(1)}" y="${pT + 10}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">ETA ${fmt(etaTau, 1)}m</text>
+        <line x1="${pL}" y1="${yOf(0).toFixed(1)}" x2="${W1 - pR}" y2="${yOf(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <text x="${xOf(20).toFixed(1)}" y="${H1 - 12}" text-anchor="middle" font-size="9.5" fill="${C.muted}">20m</text>
+        <text x="${xOf(40).toFixed(1)}" y="${H1 - 12}" text-anchor="middle" font-size="9.5" fill="${C.muted}">40m</text>
+        <text x="${xOf(60).toFixed(1)}" y="${H1 - 12}" text-anchor="middle" font-size="9.5" fill="${C.muted}">60m</text>
+        <text x="${xOf(75).toFixed(1)}" y="${H1 - 12}" text-anchor="middle" font-size="9.5" fill="${C.muted}">75m</text>
+      </svg>`;
+
+      // Right SVG: Asymmetric Pinball Loss V-Curve rho_tau(e) vs residual e = y - y_hat
+      const W2 = 300, H2 = 248, qL = 38, qR = 16, qT = 34, qB = 34;
+      const eMin = -20, eMax = 20;
+      const maxLoss = 20;
+      const xe = e => qL + ((e - eMin) / (eMax - eMin)) * (W2 - qL - qR);
+      const yl = v => qT + (1 - clamp(v / maxLoss, 0, 1)) * (H2 - qT - qB);
+
+      const pinLeft = `${xe(eMin).toFixed(1)},${yl((1 - st.tau) * Math.abs(eMin)).toFixed(1)}`;
+      const pinMid = `${xe(0).toFixed(1)},${yl(0).toFixed(1)}`;
+      const pinRight = `${xe(eMax).toFixed(1)},${yl(st.tau * eMax).toFixed(1)}`;
+
+      const msePts = [];
+      for (let e = eMin; e <= eMax; e += 1) {
+        msePts.push(`${xe(e).toFixed(1)},${yl(0.045 * e * e).toFixed(1)}`);
+      }
+
+      pinWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Asymmetric pinball loss V-curve versus residual error">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">PINBALL LOSS ρ_τ(y − ŷ) V-CURVE</text>
+        <line x1="${xe(0).toFixed(1)}" y1="${qT}" x2="${xe(0).toFixed(1)}" y2="${yl(0).toFixed(1)}" stroke="#cfd3e6" stroke-dasharray="3 3"/>
+        <line x1="${qL}" y1="${yl(0).toFixed(1)}" x2="${W2 - qR}" y2="${yl(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <polyline points="${msePts.join(' ')}" fill="none" stroke="#b5bad1" stroke-width="1.8" stroke-dasharray="4 3"/>
+        <polyline points="${pinLeft} ${pinMid} ${pinRight}" fill="none" stroke="${C.purple}" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="${xe(0).toFixed(1)}" cy="${yl(0).toFixed(1)}" r="4" fill="${C.purple}"/>
+        <text x="${xe(-11).toFixed(1)}" y="${Math.max(qT + 14, yl((1 - st.tau) * 11) - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="${C.mintDark}">Early slope −${fmt(1 - st.tau, 2)}</text>
+        <text x="${xe(11).toFixed(1)}" y="${Math.max(qT + 14, yl(st.tau * 11) - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="${C.roseDark}">Late slope +${fmt(st.tau, 2)}</text>
+        <text x="${qL + 4}" y="${H2 - 12}" font-size="9.5" fill="${C.muted}">−20m (Early)</text>
+        <text x="${xe(0).toFixed(1)}" y="${H2 - 12}" text-anchor="middle" font-size="9.5" fill="${C.ink}">0</text>
+        <text x="${W2 - qR}" y="${H2 - 12}" text-anchor="end" font-size="9.5" fill="${C.muted}">+20m (Late)</text>
+      </svg>`;
+
+      const gap = Math.abs(st.tau - tauStar);
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Promised ETA (<span style="text-transform:none">ŷ_τ</span>)</span><span class="mlq-kpi-val purple">${fmt(etaTau, 1)} min</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Late Rate (<span style="text-transform:none">1 − τ</span>)</span><span class="mlq-kpi-val ${lateRate > 25 ? 'rose' : 'mint'}">${fmt(lateRate, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Optimal <span style="text-transform:none">τ* = r/(1+r)</span></span><span class="mlq-kpi-val amber">${fmt(tauStar, 2)} (${fmt(etaStar, 1)}m)</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Customer Pain vs MSE</span><span class="mlq-kpi-val ${painSavedPct >= 0 ? 'mint' : 'rose'}">${fmt(painTau, 1)} (${painSavedPct >= 0 ? '−' : '+'}${fmt(Math.abs(painSavedPct), 1)}%)</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (gap < 0.03 ? 'ok' : 'warn');
+      note.innerHTML = gap < 0.03
+        ? `<strong>Bayes-optimal SLA achieved!</strong> When late minutes hurt <strong>${fmt(st.ratio, 1)}×</strong> more than early minutes, training with Pinball Loss at <strong>τ* = r/(1+r) = ${fmt(tauStar, 2)}</strong> cuts expected customer pain from ${fmt(painMean, 1)} (MSE mean ${fmt(meanEta, 1)}m) down to <strong>${fmt(painStar, 1)}</strong>.`
+        : `<strong>Suboptimal quantile (τ=${fmt(st.tau, 2)} vs τ*=${fmt(tauStar, 2)}):</strong> Current expected pain is <strong>${fmt(painTau, 1)}</strong> vs minimum achievable <strong>${fmt(painStar, 1)}</strong> at <code>${fmt(etaStar, 1)} min</code>. Click <em>Snap to Bayes-Optimal τ*</em> to align the loss slope with business pain.`;
+    }
+
+    tSlider.addEventListener('input', () => { st.tau = parseFloat(tSlider.value); render(); });
+    rSlider.addEventListener('input', () => { st.ratio = parseFloat(rSlider.value); render(); });
+    body.querySelector('#eta-match').addEventListener('click', () => {
+      st.tau = clamp(Math.round((st.ratio / (1 + st.ratio)) * 100) / 100, 0.10, 0.95);
+      tSlider.value = fmt(st.tau, 2);
+      render();
+    });
+    body.querySelector('#eta-p50').addEventListener('click', () => {
+      st.tau = 0.50; st.ratio = 1.0; tSlider.value = '0.50'; rSlider.value = '1.0'; render();
+    });
+    body.querySelector('#eta-p90').addEventListener('click', () => {
+      st.tau = 0.90; st.ratio = 9.0; tSlider.value = '0.90'; rSlider.value = '9.0'; render();
+    });
+    render();
+  }
+
+  /* =========================================================================
+   * 21. DEBUG-TRANSFORMER (Interactive PyTorch Bug-Hunter Lab!)
+   * ========================================================================= */
+  function labDebugTransformer(host) {
+    const body = makeShell(
+      host,
+      'OpenAI / Anthropic Coding Screen',
+      'Interactive PyTorch Bug-Hunter: CausalSelfAttention.forward()',
+      'Click the 4 buggy lines hidden in this 22-line KV-cached RoPE self-attention forward pass. Each click diagnoses the root cause and unlocks the clean diff.'
+    );
+
+    const lines = [
+      { n: 1, code: 'class CausalSelfAttention(nn.Module):', ok: 'Class definition header is clean.' },
+      { n: 2, code: '    def forward(self, x, kv_cache=None):', ok: 'Method signature cleanly accepts optional (k, v) cache.' },
+      { n: 3, code: '        B, T, C = x.shape', ok: 'Standard [Batch, SeqLen, ModelDim] unpacking.' },
+      { n: 4, code: '        H, D = self.n_head, C // self.n_head', ok: 'Head count H and per-head dimension D are computed cleanly.' },
+      { n: 5, code: '        q, k, v = self.qkv(x).chunk(3, dim=-1)', ok: 'Fused QKV projection split into 3 tensors along last dim is valid.' },
+      { n: 6, code: '        q = q.view(B, T, H, D).transpose(1, 2)', ok: 'Reshaping q to [B, H, T, D] works cleanly here (qkv output is contiguous).' },
+      { n: 7, code: '        k = k.view(B, T, H, D).transpose(1, 2)', ok: 'Reshaping k to [B, H, T, D] matches q layout.' },
+      { n: 8, code: '        v = v.view(B, T, H, D).transpose(1, 2)', ok: 'Reshaping v to [B, H, T, D] matches q and k layout.' },
+      { n: 9, code: '        past_len = 0 if kv_cache is None else kv_cache[0].size(2)', ok: 'Correctly reads cached sequence length along dim=2 of [B, H, S_past, D].' },
+      {
+        n: 10,
+        code: '        pos = torch.arange(T, device=x.device)',
+        bugId: 3,
+        bugTitle: 'Bug #3: RoPE positions ignore past_len during KV-cache decode!',
+        root: 'During incremental decode (T=1, past_len>0), torch.arange(T) always passes position [0] to RoPE! Every new token is rotated at angle 0, breaking relative offsets against cached keys.',
+        fix: 'pos = torch.arange(past_len, past_len + T, device=x.device)'
+      },
+      { n: 11, code: '        q, k = apply_rope(q, k, pos)', ok: 'Applying RoPE before concatenating k to kv_cache is right—look at line 10 for what pos passed in!' },
+      { n: 12, code: '        if kv_cache is not None:', ok: 'Cache guard is valid.' },
+      { n: 13, code: '            k = torch.cat([kv_cache[0], k], dim=2)', ok: 'Concatenating cached keys along sequence dim=2 is correct.' },
+      { n: 14, code: '            v = torch.cat([kv_cache[1], v], dim=2)', ok: 'Concatenating cached values along sequence dim=2 is correct.' },
+      { n: 15, code: '        S = k.size(2)', ok: 'S = past_len + T is the full key/value length.' },
+      {
+        n: 16,
+        code: '        att = q @ k.transpose(-2, -1)',
+        bugId: 1,
+        bugTitle: 'Bug #1: Missing 1 / math.sqrt(D) attention scaling!',
+        root: 'Without dividing by math.sqrt(D), dot-product variance scales as O(D), saturating softmax into near one-hot peaks and causing vanishing gradients.',
+        fix: 'att = (q @ k.transpose(-2, -1)) / math.sqrt(D)'
+      },
+      {
+        n: 17,
+        code: '        mask = torch.triu(torch.ones(T, S, device=x.device), 1).bool()',
+        bugId: 2,
+        bugTitle: 'Bug #2: Wrong causal mask diagonal when past_len > 0!',
+        root: 'diagonal=1 assumes query 0 sits at key 0. During KV-cache decode (T=1, past_len=50, S=51), triu(..., 1) masks keys 1..50—wiping out almost all cached history! Must use diagonal=past_len + 1.',
+        fix: 'mask = torch.triu(torch.ones(T, S, device=x.device, dtype=torch.bool), diagonal=past_len + 1)'
+      },
+      { n: 18, code: "        att = att.masked_fill(mask, float('-inf'))", ok: "Masking True positions to -inf before softmax is standard (the bug is how mask was built on line 17!)." },
+      { n: 19, code: '        probs = F.softmax(att, dim=-1)', ok: 'Softmax along key dimension dim=-1 is correct.' },
+      { n: 20, code: '        out = probs @ v', ok: 'Weighted value sum [B, H, T, S] @ [B, H, S, D] -> [B, H, T, D] is correct.' },
+      {
+        n: 21,
+        code: '        out = out.transpose(1, 2).view(B, T, C)',
+        bugId: 4,
+        bugTitle: 'Bug #4: .transpose(1, 2).view(...) without .contiguous()!',
+        root: 'transpose(1, 2) swaps strides without copying memory, so .view(B, T, C) throws RuntimeError: view size is not compatible with input tensor size and stride.',
+        fix: 'out = out.transpose(1, 2).contiguous().view(B, T, C)  # or .reshape(B, T, C)'
+      },
+      { n: 22, code: '        return self.out_proj(out), (k, v)', ok: 'Returning output projection and updated (k, v) cache tuple is clean.' }
+    ];
+
+    const st = {
+      found: new Set(),
+      hintedLine: null,
+      lastMiss: null,
+      lastFeedback: null,
+      clicks: 0,
+      showDiff: false
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-kpis" id="dt-kpis" style="margin-top:0"></div>
+      <div class="mlq-code-hunter" id="dt-code" role="group" aria-label="Clickable 22-line PyTorch CausalSelfAttention snippet"></div>
+      <div class="mlq-lab-actions">
+        <button class="mlq-btn primary" type="button" id="dt-diff-btn">Show clean diff</button>
+        <button class="mlq-btn" type="button" id="dt-hint-btn">Hint next bug</button>
+        <button class="mlq-btn" type="button" id="dt-reset-btn">Reset hunt</button>
+      </div>
+      <div class="mlq-lab-note" id="dt-feedback"></div>
+      <div class="mlq-diff-box" id="dt-diff-box" hidden></div>
+    `;
+
+    const kpis = body.querySelector('#dt-kpis');
+    const codeWrap = body.querySelector('#dt-code');
+    const fb = body.querySelector('#dt-feedback');
+    const diffBox = body.querySelector('#dt-diff-box');
+    const diffBtn = body.querySelector('#dt-diff-btn');
+
+    function render() {
+      const foundCount = st.found.size;
+      const done = foundCount === 4;
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Bugs Diagnosed</span><span class="mlq-kpi-val ${done ? 'mint' : 'purple'}">${foundCount} / 4</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Lines Inspected</span><span class="mlq-kpi-val">${st.clicks}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Accuracy</span><span class="mlq-kpi-val ${done ? 'mint' : 'amber'}">${st.clicks ? Math.round((foundCount / st.clicks) * 100) + '%' : '—'}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Status</span><span class="mlq-kpi-val ${done ? 'mint' : 'rose'}">${done ? 'ALL 4 FIXED!' : (4 - foundCount) + ' left'}</span></div>
+      `;
+
+      codeWrap.innerHTML = lines.map(ln => {
+        const isFound = ln.bugId && st.found.has(ln.bugId);
+        const isMiss = st.lastMiss === ln.n;
+        const isHint = st.hintedLine === ln.n && !isFound;
+        const cls = isFound ? 'found' : isMiss ? 'miss' : isHint ? 'hinted' : '';
+        const tag = isFound ? `<span class="mlq-ltag ok">BUG #${ln.bugId}</span>` : isHint ? `<span class="mlq-ltag hint">HINT</span>` : '';
+        return `<button type="button" class="mlq-cline ${cls}" data-line="${ln.n}"${ln.bugId ? ` data-bug="${ln.bugId}"` : ''}>
+          <span class="mlq-lnum">${ln.n}</span>
+          <span class="mlq-lcode">${safeEsc(ln.code)}</span>
+          ${tag}
+        </button>`;
+      }).join('');
+
+      codeWrap.querySelectorAll('button.mlq-cline').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lnNum = parseInt(btn.dataset.line, 10);
+          const item = lines.find(x => x.n === lnNum);
+          if (!item) return;
+          st.clicks++;
+          if (item.bugId) {
+            st.found.add(item.bugId);
+            st.lastMiss = null;
+            if (st.hintedLine === lnNum) st.hintedLine = null;
+            st.lastFeedback = {
+              kind: 'ok',
+              html: `<strong>Bug found on Line ${item.n}! ${safeEsc(item.bugTitle)}</strong><br>${safeEsc(item.root)}<br><strong>Fix:</strong> <code>${safeEsc(item.fix)}</code>`
+            };
+          } else {
+            st.lastMiss = lnNum;
+            st.lastFeedback = {
+              kind: 'warn',
+              html: `<strong>Line ${item.n} is clean:</strong> ${safeEsc(item.ok)} Keep scanning for shape/stride, RoPE offset, scaling, and KV-cache masking bugs.`
+            };
+          }
+          render();
+        });
+      });
+
+      if (st.lastFeedback) {
+        fb.className = 'mlq-lab-note ' + st.lastFeedback.kind;
+        fb.innerHTML = st.lastFeedback.html;
+      } else {
+        fb.className = 'mlq-lab-note';
+        fb.innerHTML = `<strong>Screen prompt:</strong> Inspect lines 1–22 and click every line that causes silent numerical corruption, wrong KV-cached decoding, or a PyTorch runtime crash. (<strong>0 / 4 bugs diagnosed</strong> so far.)`;
+      }
+
+      diffBtn.textContent = st.showDiff ? 'Hide clean diff' : 'Show clean diff';
+      diffBox.hidden = !st.showDiff;
+      if (st.showDiff) {
+        const buggy = lines.filter(l => l.bugId);
+        diffBox.innerHTML = buggy.map(b => `
+          <div style="color:#9ea6cc;font-weight:700;margin-bottom:3px">@@ Line ${b.n} — ${safeEsc(b.bugTitle)} @@</div>
+          <span class="mlq-diff-del">- ${safeEsc(b.code.trim())}</span>
+          <span class="mlq-diff-add">+ ${safeEsc(b.fix)}</span>
+        `).join('');
+      }
+    }
+
+    diffBtn.addEventListener('click', () => { st.showDiff = !st.showDiff; render(); });
+    body.querySelector('#dt-hint-btn').addEventListener('click', () => {
+      const next = lines.find(l => l.bugId && !st.found.has(l.bugId));
+      if (next) {
+        st.hintedLine = next.n;
+        st.lastMiss = null;
+        st.lastFeedback = {
+          kind: '',
+          html: `<strong>Hint:</strong> Look closely at <strong>Line ${next.n}</strong> — think about what happens when <code>past_len &gt; 0</code>, head dimension <code>D</code> grows, or tensor strides change!`
+        };
+      }
+      render();
+    });
+    body.querySelector('#dt-reset-btn').addEventListener('click', () => {
+      st.found.clear();
+      st.hintedLine = null;
+      st.lastMiss = null;
+      st.lastFeedback = null;
+      st.clicks = 0;
+      st.showDiff = false;
+      render();
+    });
+
+    render();
+  }
+
+  /* =========================================================================
+   * 22. LLM-SERVING (Continuous Batching & Prefill/Decode Disaggregation Lab)
+   * ========================================================================= */
+  function labLlmServing(host) {
+    const body = makeShell(
+      host,
+      'Inference Systems Simulator',
+      'Continuous Batching & Prefill/Decode Disaggregation',
+      'Switch between Static Batching, Continuous Batching, and Prefill/Decode Disaggregation across skewed prompt/output lengths to compare GPU bubbles, TTFT p95, and Decode ITL p95.'
+    );
+
+    const st = {
+      mode: 'continuous', // static | continuous | disagg
+      skew: 3.5
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-actions" style="margin-top:0;margin-bottom:12px">
+        <span class="mlq-seg" id="ls-m-seg" role="group" aria-label="Serving architecture mode">
+          <button type="button" data-m="static">Static Batching</button>
+          <button type="button" data-m="continuous" class="active">Continuous Batching</button>
+          <button type="button" data-m="disagg">Prefill/Decode Disaggregated</button>
+        </span>
+      </div>
+      <div class="mlq-lab-stage" id="ls-svg-wrap"></div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Prefill (Compute-Bound)</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Decode (Memory-BW-Bound)</span>
+        <span><i class="mlq-dot" style="background:${C.amber}"></i>Prefill Stall on Decode / KV Xfer</span>
+        <span><i class="mlq-dot" style="background:#cfd3e3"></i>Idle Padding Bubble</span>
+      </div>
+      <div class="mlq-lab-kpis" id="ls-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Prompt / Output Length Skew</span><code id="ls-sk-val">3.5×</code></span>
+          <input type="range" id="ls-sk" min="1.0" max="6.0" step="0.5" value="3.5" aria-label="Prompt and output length skew">
+        </label>
+      </div>
+      <div class="mlq-lab-note" id="ls-note"></div>
+    `;
+
+    const svgWrap = body.querySelector('#ls-svg-wrap');
+    const kpis = body.querySelector('#ls-kpis');
+    const note = body.querySelector('#ls-note');
+    const skSlider = body.querySelector('#ls-sk');
+
+    function buildWorkload(skew) {
+      // 8 requests with skewed prefill & decode durations (in ms units scaled for visual clarity)
+      const base = [
+        { id: 'R1', arr: 0, p: 18, d: 22, heavy: false },
+        { id: 'R2', arr: 2, p: 42, d: 68, heavy: true },
+        { id: 'R3', arr: 4, p: 14, d: 18, heavy: false },
+        { id: 'R4', arr: 6, p: 24, d: 34, heavy: false },
+        { id: 'R5', arr: 18, p: 46, d: 24, heavy: true },
+        { id: 'R6', arr: 22, p: 16, d: 20, heavy: false },
+        { id: 'R7', arr: 28, p: 38, d: 52, heavy: true },
+        { id: 'R8', arr: 34, p: 15, d: 22, heavy: false }
+      ];
+      return base.map(r => {
+        const mult = r.heavy ? (0.65 + 0.35 * skew) : (1.15 - 0.08 * skew);
+        return {
+          id: r.id,
+          arr: r.arr,
+          prefill: Math.round(r.p * clamp(mult, 0.55, 2.6)),
+          decode: Math.round(r.d * clamp(mult, 0.55, 2.8))
+        };
+      });
+    }
+
+    function simulate(mode, skew) {
+      const reqs = buildWorkload(skew);
+      const lanes = []; // { name, segs: [{t0, t1, type, label}] }
+      let busyTime = 0, bubbleTime = 0;
+      const ttfts = [];
+      let itlP95 = 0;
+
+      if (mode === 'static') {
+        for (let s = 0; s < 4; s++) lanes.push({ name: `GPU Slot ${s}`, segs: [] });
+        // Two static waves of 4
+        let waveStart = 0;
+        for (let w = 0; w < 2; w++) {
+          const wave = reqs.slice(w * 4, w * 4 + 4);
+          const waveArr = Math.max(waveStart, wave[wave.length - 1].arr);
+          const maxP = Math.max(...wave.map(r => r.prefill));
+          const maxTot = Math.max(...wave.map(r => r.prefill + r.decode));
+          wave.forEach((r, s) => {
+            const p0 = waveArr;
+            const p1 = p0 + r.prefill;
+            const d0 = p0 + maxP; // padded prefill sync
+            const d1 = d0 + r.decode;
+            const wEnd = p0 + maxP + (maxTot - r.prefill < r.decode ? r.decode : Math.max(...wave.map(x => x.decode)));
+            lanes[s].segs.push({ t0: p0, t1: p1, type: 'prefill', label: `${r.id} P` });
+            if (d0 > p1) {
+              lanes[s].segs.push({ t0: p1, t1: d0, type: 'bubble', label: '' });
+              bubbleTime += (d0 - p1);
+            }
+            lanes[s].segs.push({ t0: d0, t1: d1, type: 'decode', label: `${r.id} D` });
+            if (wEnd > d1) {
+              lanes[s].segs.push({ t0: d1, t1: wEnd, type: 'bubble', label: 'IDLE' });
+              bubbleTime += (wEnd - d1);
+            }
+            busyTime += r.prefill + r.decode;
+            ttfts.push((d0 - r.arr) * 4.5);
+          });
+          waveStart = waveArr + maxP + Math.max(...wave.map(x => x.decode)) + 4;
+        }
+        itlP95 = 38 + skew * 7.5;
+      } else if (mode === 'continuous') {
+        const freeAt = [0, 0, 0, 0];
+        for (let s = 0; s < 4; s++) lanes.push({ name: `Slot ${s} (Shared)`, segs: [] });
+        let stallEvents = 0;
+        reqs.forEach(r => {
+          let s = 0;
+          for (let i = 1; i < 4; i++) if (freeAt[i] < freeAt[s]) s = i;
+          const start = Math.max(r.arr, freeAt[s]);
+          if (start > freeAt[s] + 1) {
+            lanes[s].segs.push({ t0: freeAt[s], t1: start, type: 'bubble', label: '' });
+            bubbleTime += (start - freeAt[s]);
+          }
+          const p1 = start + r.prefill;
+          lanes[s].segs.push({ t0: start, t1: p1, type: 'prefill', label: `${r.id} P` });
+          // In shared engine, concurrent heavy prefills inject brief decode stall chunks
+          const hasStall = r.decode > 32 && skew >= 2.0;
+          if (hasStall) {
+            stallEvents++;
+            const mid = p1 + Math.round(r.decode * 0.45);
+            const stallDur = Math.round(6 + skew * 2.2);
+            lanes[s].segs.push({ t0: p1, t1: mid, type: 'decode', label: `${r.id} D` });
+            lanes[s].segs.push({ t0: mid, t1: mid + stallDur, type: 'stall', label: 'Stall' });
+            lanes[s].segs.push({ t0: mid + stallDur, t1: mid + stallDur + (r.decode - (mid - p1)), type: 'decode', label: '' });
+            freeAt[s] = mid + stallDur + (r.decode - (mid - p1));
+            bubbleTime += stallDur * 0.4;
+          } else {
+            lanes[s].segs.push({ t0: p1, t1: p1 + r.decode, type: 'decode', label: `${r.id} D` });
+            freeAt[s] = p1 + r.decode;
+          }
+          busyTime += r.prefill + r.decode;
+          ttfts.push((p1 - r.arr) * 3.8);
+        });
+        itlP95 = 26 + skew * 9.5 + stallEvents * 3;
+      } else {
+        // Prefill / Decode Disaggregated: 2 Prefill pool slots + 2 Decode pool slots
+        lanes.push({ name: 'Prefill GPU-0', segs: [] });
+        lanes.push({ name: 'Prefill GPU-1', segs: [] });
+        lanes.push({ name: 'Decode GPU-2', segs: [] });
+        lanes.push({ name: 'Decode GPU-3', segs: [] });
+        const pFree = [0, 0];
+        const dFree = [0, 0];
+        reqs.forEach(r => {
+          const ps = pFree[0] <= pFree[1] ? 0 : 1;
+          const p0 = Math.max(r.arr, pFree[ps]);
+          // Prefill pool runs faster (dedicated tensor cores, no decode contention)
+          const pDur = Math.max(10, Math.round(r.prefill * 0.78));
+          const p1 = p0 + pDur;
+          lanes[ps].segs.push({ t0: p0, t1: p1, type: 'prefill', label: `${r.id} P` });
+          pFree[ps] = p1;
+
+          // Fast RDMA/NVLink KV handoff (4 units)
+          const kvDur = 4;
+          const ds = dFree[0] <= dFree[1] ? 0 : 1;
+          const d0 = Math.max(p1 + kvDur, dFree[ds]);
+          lanes[2 + ds].segs.push({ t0: p1, t1: p1 + kvDur, type: 'stall', label: 'KV' });
+          const dDur = Math.max(14, Math.round(r.decode * 0.86));
+          lanes[2 + ds].segs.push({ t0: d0, t1: d0 + dDur, type: 'decode', label: `${r.id} D` });
+          dFree[ds] = d0 + dDur;
+          busyTime += pDur + dDur;
+          ttfts.push((p1 + kvDur - r.arr) * 3.2);
+        });
+        itlP95 = 16 + skew * 1.4; // flat, jitter-free decode ITL!
+      }
+
+      const endT = Math.max(...lanes.flatMap(l => l.segs.map(s => s.t1)), 80);
+      const totalCap = endT * lanes.length;
+      const utilPct = clamp((busyTime / totalCap) * 100, 12, 98);
+      const bubblePct = mode === 'disagg' ? Math.max(2, (100 - utilPct) * 0.25) : clamp((bubbleTime / totalCap) * 100, 0, 70);
+      ttfts.sort((a, b) => a - b);
+      const ttftP95 = ttfts[Math.min(ttfts.length - 1, Math.floor(ttfts.length * 0.95))];
+      return { lanes, endT, utilPct, bubblePct, ttftP95, itlP95 };
+    }
+
+    function render() {
+      body.querySelector('#ls-sk-val').textContent = fmt(st.skew, 1) + '×';
+      const sim = simulate(st.mode, st.skew);
+
+      const W = 640, H = 210, pL = 94, pR = 16, pT = 28, pB = 28;
+      const plotW = W - pL - pR;
+      const laneH = (H - pT - pB) / sim.lanes.length;
+      const xOf = t => pL + (t / (sim.endT * 1.03)) * plotW;
+
+      const fillOf = { prefill: C.purple, decode: C.mint, bubble: '#dfe2f0', stall: C.amber };
+      let rows = '';
+      sim.lanes.forEach((ln, idx) => {
+        const y = pT + idx * laneH;
+        rows += `<rect x="${pL}" y="${(y + 4).toFixed(1)}" width="${plotW}" height="${(laneH - 8).toFixed(1)}" rx="6" fill="#eef0f8"/>`;
+        rows += `<text x="${pL - 8}" y="${(y + laneH / 2 + 4).toFixed(1)}" text-anchor="end" font-size="10" font-weight="800" fill="${C.ink}">${safeEsc(ln.name)}</text>`;
+        ln.segs.forEach(s => {
+          const x0 = xOf(s.t0), x1 = xOf(s.t1);
+          const w = Math.max(3, x1 - x0 - 1.2);
+          rows += `<rect x="${x0.toFixed(1)}" y="${(y + 5).toFixed(1)}" width="${w.toFixed(1)}" height="${(laneH - 10).toFixed(1)}" rx="4" fill="${fillOf[s.type]}" ${s.type === 'bubble' ? 'stroke="#b8bdd4" stroke-dasharray="3 2"' : ''}/>`;
+          if (s.label && w > 26) {
+            rows += `<text x="${(x0 + w / 2).toFixed(1)}" y="${(y + laneH / 2 + 3.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${s.type === 'bubble' ? '#6c7291' : '#fff'}">${safeEsc(s.label)}</text>`;
+          }
+        });
+      });
+
+      const modeTitle = st.mode === 'static' ? 'STATIC BATCHING (WAVE SYNC BUBBLES)' : st.mode === 'continuous' ? 'CONTINUOUS BATCHING (ITERATION-LEVEL)' : 'PREFILL / DECODE DISAGGREGATED POOL';
+      svgWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="GPU slot Gantt chart for ${modeTitle}">
+        <text x="14" y="17" font-size="10.5" font-weight="800" fill="${C.muted}">${modeTitle} — MAKESPAN ${Math.round(sim.endT * 3)} ms</text>
+        ${rows}
+        <line x1="${pL}" y1="${H - pB}" x2="${W - pR}" y2="${H - pB}" stroke="#d5d8ec"/>
+        <text x="${pL}" y="${H - 10}" font-size="9.5" fill="${C.muted}">0 ms</text>
+        <text x="${((pL + W - pR) / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="${C.muted}">Wall-Clock Time →</text>
+        <text x="${W - pR}" y="${H - 10}" text-anchor="end" font-size="9.5" fill="${C.muted}">${Math.round(sim.endT * 3)} ms</text>
+      </svg>`;
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">GPU Utilization</span><span class="mlq-kpi-val ${sim.utilPct > 72 ? 'mint' : sim.utilPct > 52 ? 'amber' : 'rose'}">${fmt(sim.utilPct, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">TTFT p95</span><span class="mlq-kpi-val purple">${Math.round(sim.ttftP95)} ms</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Decode ITL p95</span><span class="mlq-kpi-val ${sim.itlP95 < 28 ? 'mint' : sim.itlP95 < 50 ? 'amber' : 'rose'}">${Math.round(sim.itlP95)} ms</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Idle Bubble Waste</span><span class="mlq-kpi-val ${sim.bubblePct > 20 ? 'rose' : 'mint'}">${fmt(sim.bubblePct, 1)}%</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (st.mode === 'disagg' ? 'ok' : st.mode === 'static' ? 'danger' : 'warn');
+      if (st.mode === 'static') {
+        note.innerHTML = `<strong>Static Batching Bottleneck:</strong> At ${fmt(st.skew, 1)}× length skew, short requests idle in <strong>${fmt(sim.bubblePct, 1)}% padding bubbles</strong> waiting for the longest output in the wave, inflating TTFT p95 to <strong>${Math.round(sim.ttftP95)} ms</strong>.`;
+      } else if (st.mode === 'continuous') {
+        note.innerHTML = `<strong>Continuous Batching eliminates wave bubbles</strong> (utilization jumps to <strong>${fmt(sim.utilPct, 1)}%</strong>), but mixing long prefills on the same GPU still causes amber <strong>prefill-induced decode ITL spikes (${Math.round(sim.itlP95)} ms)</strong>!`;
+      } else {
+        note.innerHTML = `<strong>Prefill/Decode Disaggregation wins both SLAs:</strong> Compute-bound prefills run on dedicated Prefill GPUs, transfer KV blocks over NVLink/RDMA, and leave Decode GPUs completely free of prefill stalls—slashing Decode ITL p95 to <strong>${Math.round(sim.itlP95)} ms</strong>!`;
+      }
+    }
+
+    body.querySelector('#ls-m-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-m]');
+      if (!btn) return;
+      st.mode = btn.dataset.m;
+      body.querySelectorAll('#ls-m-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    skSlider.addEventListener('input', () => { st.skew = parseFloat(skSlider.value); render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 23. ALIGNMENT (DPO vs RLHF Preference Margin & Beta KL-Penalty Lab)
+   * ========================================================================= */
+  function labAlignment(host) {
+    const body = makeShell(
+      host,
+      'Post-Training Alignment Lab',
+      'DPO vs RLHF Preference Margin & β KL-Penalty',
+      'Sweep KL weight β and policy log-ratio margin Δ = log(π_θ/π_ref)(y_w) − log(π_θ/π_ref)(y_l) to see DPO sigmoid loss, implicit gradient weighting, and KL-drift regimes.'
+    );
+
+    const st = {
+      beta: 0.12,
+      delta: 1.2
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="al-loss-svg"></div>
+        <div class="mlq-lab-stage" id="al-grad-svg"></div>
+      </div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Current β Curve</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Active Margin Δ Point</span>
+        <span><i class="mlq-dot" style="background:#b5bad1"></i>Reference β=0.05 / β=0.50</span>
+      </div>
+      <div class="mlq-lab-kpis" id="al-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>KL Penalty Weight (β)</span><code id="al-b-val">0.12</code></span>
+          <input type="range" id="al-b" min="0.02" max="0.80" step="0.02" value="0.12" aria-label="DPO KL penalty weight beta">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Log-Ratio Margin (Δ = r_w − r_l)</span><code id="al-d-val">+1.2</code></span>
+          <input type="range" id="al-d" min="-4.0" max="6.0" step="0.1" value="1.2" aria-label="Policy log-ratio margin delta">
+        </label>
+      </div>
+      <div class="mlq-lab-actions">
+        <button class="mlq-btn" type="button" id="al-hack">Tiny β=0.02 (Reward Hack Risk)</button>
+        <button class="mlq-btn primary" type="button" id="al-bal">Balanced β=0.10</button>
+        <button class="mlq-btn" type="button" id="al-freeze">Huge β=0.70 (Near π_ref)</button>
+        <button class="mlq-btn mint" type="button" id="al-hard">Hard Misranked (Δ=−2.0)</button>
+      </div>
+      <div class="mlq-lab-note" id="al-note"></div>
+    `;
+
+    const lossWrap = body.querySelector('#al-loss-svg');
+    const gradWrap = body.querySelector('#al-grad-svg');
+    const kpis = body.querySelector('#al-kpis');
+    const note = body.querySelector('#al-note');
+    const bSlider = body.querySelector('#al-b');
+    const dSlider = body.querySelector('#al-d');
+
+    function sigmoid(z) {
+      if (z >= 0) { const ez = Math.exp(-z); return 1 / (1 + ez); }
+      const ez = Math.exp(z); return ez / (1 + ez);
+    }
+
+    function dpoLoss(beta, delta) {
+      const z = beta * delta;
+      // Numerically stable -log(sigmoid(z)) = log(1 + exp(-z))
+      return z >= 0 ? Math.log1p(Math.exp(-z)) : -z + Math.log1p(Math.exp(z));
+    }
+
+    function dpoGrad(beta, delta) {
+      return beta * sigmoid(-beta * delta);
+    }
+
+    function render() {
+      body.querySelector('#al-b-val').textContent = fmt(st.beta, 2);
+      body.querySelector('#al-d-val').textContent = (st.delta >= 0 ? '+' : '') + fmt(st.delta, 1);
+
+      const curLoss = dpoLoss(st.beta, st.delta);
+      const curGrad = dpoGrad(st.beta, st.delta);
+      const winProb = sigmoid(st.beta * st.delta);
+      const klDrift = clamp(0.18 / st.beta, 0.2, 12.0); // illustrative KL divergence proxy ~ 1/beta
+
+      const dMin = -4.0, dMax = 6.0;
+
+      // Left SVG: DPO Loss -log sigma(beta * Delta)
+      const W1 = 330, H1 = 248, pL = 38, pR = 16, pT = 32, pB = 34;
+      const yMaxL = 4.0;
+      const x1 = d => pL + ((d - dMin) / (dMax - dMin)) * (W1 - pL - pR);
+      const y1 = v => pT + (1 - clamp(v / yMaxL, 0, 1)) * (H1 - pT - pB);
+
+      const mkCurve = (fn, beta, xFn, yFn) => {
+        const pts = [];
+        for (let i = 0; i <= 100; i++) {
+          const d = dMin + (i / 100) * (dMax - dMin);
+          pts.push(`${xFn(d).toFixed(1)},${yFn(fn(beta, d)).toFixed(1)}`);
+        }
+        return pts.join(' ');
+      };
+
+      lossWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="DPO sigmoid loss versus policy log-ratio margin">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">DPO LOSS: −log σ(β · Δ)</text>
+        <line x1="${x1(0).toFixed(1)}" y1="${pT}" x2="${x1(0).toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="#cfd3e6" stroke-dasharray="3 3"/>
+        <line x1="${pL}" y1="${y1(0).toFixed(1)}" x2="${W1 - pR}" y2="${y1(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <text x="${pL - 5}" y="${(y1(yMaxL) + 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">4.0</text>
+        <text x="${pL - 5}" y="${(y1(Math.LN2) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0.69</text>
+        <text x="${pL - 5}" y="${(y1(0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0</text>
+        <polyline points="${mkCurve(dpoLoss, 0.05, x1, y1)}" fill="none" stroke="#c0c4d9" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <polyline points="${mkCurve(dpoLoss, 0.50, x1, y1)}" fill="none" stroke="#c0c4d9" stroke-width="1.6" stroke-dasharray="2 3"/>
+        <polyline points="${mkCurve(dpoLoss, st.beta, x1, y1)}" fill="none" stroke="${C.purple}" stroke-width="2.8"/>
+        <line x1="${x1(st.delta).toFixed(1)}" y1="${pT}" x2="${x1(st.delta).toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="${C.mint}" stroke-dasharray="3 3"/>
+        <circle cx="${x1(st.delta).toFixed(1)}" cy="${y1(curLoss).toFixed(1)}" r="5.5" fill="${C.mint}" stroke="#fff" stroke-width="2"/>
+        <text x="${pL}" y="${H1 - 12}" font-size="9.5" fill="${C.muted}">Δ=−4</text>
+        <text x="${x1(0).toFixed(1)}" y="${H1 - 12}" text-anchor="middle" font-size="9.5" fill="${C.ink}">0</text>
+        <text x="${W1 - pR}" y="${H1 - 12}" text-anchor="end" font-size="9.5" fill="${C.muted}">Δ=+6</text>
+      </svg>`;
+
+      // Right SVG: Gradient Weight |dL/dDelta| = beta * sigma(-beta * Delta) + KL Drift bar
+      const W2 = 310, H2 = 248, qL = 38, qR = 16, qT = 32, qB = 76;
+      const yMaxG = 0.85;
+      const x2 = d => qL + ((d - dMin) / (dMax - dMin)) * (W2 - qL - qR);
+      const y2 = v => qT + (1 - clamp(v / yMaxG, 0, 1)) * (H2 - qT - qB);
+      const klFrac = clamp(klDrift / 9.0, 0.03, 1.0);
+      const klColor = st.beta < 0.06 ? C.rose : st.beta > 0.45 ? C.amber : C.mint;
+
+      gradWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="DPO gradient magnitude curve and KL drift gauge">
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">GRADIENT WEIGHT: β · σ(−β · Δ)</text>
+        <line x1="${x2(0).toFixed(1)}" y1="${qT}" x2="${x2(0).toFixed(1)}" y2="${y2(0).toFixed(1)}" stroke="#cfd3e6" stroke-dasharray="3 3"/>
+        <line x1="${qL}" y1="${y2(0).toFixed(1)}" x2="${W2 - qR}" y2="${y2(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <text x="${qL - 5}" y="${(y2(0.8) + 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0.8</text>
+        <text x="${qL - 5}" y="${(y2(0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0</text>
+        <polyline points="${mkCurve(dpoGrad, 0.05, x2, y2)}" fill="none" stroke="#c0c4d9" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <polyline points="${mkCurve(dpoGrad, 0.50, x2, y2)}" fill="none" stroke="#c0c4d9" stroke-width="1.6" stroke-dasharray="2 3"/>
+        <polyline points="${mkCurve(dpoGrad, st.beta, x2, y2)}" fill="none" stroke="${C.rose}" stroke-width="2.6"/>
+        <circle cx="${x2(st.delta).toFixed(1)}" cy="${y2(curGrad).toFixed(1)}" r="5.5" fill="${C.mint}" stroke="#fff" stroke-width="2"/>
+        <text x="${qL}" y="${y2(0) + 14}" font-size="9.5" fill="${C.muted}">Hard (−4)</text>
+        <text x="${W2 - qR}" y="${y2(0) + 14}" text-anchor="end" font-size="9.5" fill="${C.muted}">Confident (+6)</text>
+
+        <text x="14" y="210" font-size="10" font-weight="800" fill="${C.ink}">Implied KL Drift D_KL(π_θ ∥ π_ref) ~ 1/β: ${fmt(klDrift, 1)} nats</text>
+        <rect x="14" y="218" width="${W2 - 28}" height="14" rx="5" fill="#e9ecf7"/>
+        <rect x="14" y="218" width="${((W2 - 28) * klFrac).toFixed(1)}" height="14" rx="5" fill="${klColor}"/>
+      </svg>`;
+
+      const regime = st.beta < 0.06 ? 'Reward-Hack Risk' : st.beta > 0.45 ? 'Frozen Near π_ref' : 'Balanced Alignment';
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">DPO Loss</span><span class="mlq-kpi-val purple">${fmt(curLoss, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Grad Weight <span style="text-transform:none">βσ(−βΔ)</span></span><span class="mlq-kpi-val rose">${fmt(curGrad, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Implicit <span style="text-transform:none">P(y_w ≻ y_l)</span></span><span class="mlq-kpi-val mint">${(winProb * 100).toFixed(1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">KL Regime</span><span class="mlq-kpi-val ${st.beta < 0.06 ? 'rose' : st.beta > 0.45 ? 'amber' : 'mint'}">${regime}</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (st.beta < 0.06 ? 'danger' : st.beta > 0.45 ? 'warn' : 'ok');
+      if (st.beta < 0.06) {
+        note.innerHTML = `<strong>Tiny β = ${fmt(st.beta, 2)} (Reward-Hacking Risk):</strong> Weak KL regularization lets <code>π_θ</code> drift far from <code>π_ref</code> (~${fmt(klDrift, 1)} nats), overfitting preference noise and causing verbosity/coherence collapse.`;
+      } else if (st.beta > 0.45) {
+        note.innerHTML = `<strong>Huge β = ${fmt(st.beta, 2)} (Policy Frozen Near π_ref):</strong> Strong KL anchoring keeps drift tiny (~${fmt(klDrift, 1)} nats), and for positive margins (Δ &gt; 0) the gradient <code>βσ(−βΔ) = ${fmt(curGrad, 3)}</code> collapses quickly—underfitting human preferences.`;
+      } else {
+        note.innerHTML = `<strong>Balanced DPO (β = ${fmt(st.beta, 2)}, Δ = ${fmt(st.delta, 1)}):</strong> DPO’s closed-form implicit reward <code>r̂(x,y) = β log(π_θ/π_ref)</code> replaces RLHF’s separate reward model + PPO loop, automatically upweighting misranked pairs (<code>Δ &lt; 0</code>) where <code>σ(−βΔ)</code> approaches 1.`;
+      }
+    }
+
+    bSlider.addEventListener('input', () => { st.beta = parseFloat(bSlider.value); render(); });
+    dSlider.addEventListener('input', () => { st.delta = parseFloat(dSlider.value); render(); });
+    body.querySelector('#al-hack').addEventListener('click', () => { st.beta = 0.02; bSlider.value = '0.02'; render(); });
+    body.querySelector('#al-bal').addEventListener('click', () => { st.beta = 0.10; bSlider.value = '0.10'; render(); });
+    body.querySelector('#al-freeze').addEventListener('click', () => { st.beta = 0.70; bSlider.value = '0.70'; render(); });
+    body.querySelector('#al-hard').addEventListener('click', () => { st.delta = -2.0; dSlider.value = '-2.0'; render(); });
+    render();
+  }
+
+  /* =========================================================================
    * DISPATCHER
    * ========================================================================= */
   const REGISTRY = {
@@ -3217,7 +5712,19 @@ const renderLab = (function () {
     'packing': labPacking,
     'flash-attn': labFlashAttn,
     'spec-decode': labSpecDecode,
-    'lora': labLora
+    'lora': labLora,
+    'ddp': labDdp,
+    'batchnorm': host => labNorms(host, 'batchnorm'),
+    'debug-rmsnorm': host => labNorms(host, 'debug-rmsnorm'),
+    'nan': labNan,
+    'contrastive': labContrastive,
+    'leakage': labLeakage,
+    'workers': labWorkers,
+    'rag': labRag,
+    'eta': labEta,
+    'debug-transformer': labDebugTransformer,
+    'llm-serving': labLlmServing,
+    'alignment': labAlignment
   };
 
   function renderLabImpl(q, host) {
