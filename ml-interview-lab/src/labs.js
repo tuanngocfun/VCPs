@@ -2027,7 +2027,7 @@ const renderLab = (function () {
         <line x1="${xOf(1).toFixed(1)}" y1="${pT}" x2="${xOf(1).toFixed(1)}" y2="${H - pB}" stroke="#dfe2f1"/>
         <text x="${pL - 6}" y="${(yOf(0) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="${C.muted}">0</text>
         <text x="${xOf(1 - st.eps).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10" font-weight="700" fill="${C.purpleDark}">${fmt(1 - st.eps, 2)}</text>
-        <text x="${xOf(1).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10" fill="${C.muted}">1.0</text>
+        ${xOf(1 + st.eps) - xOf(1) > 26 ? `<text x="${xOf(1).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10" fill="${C.muted}">1.0</text>` : ''}
         <text x="${xOf(1 + st.eps).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="10" font-weight="700" fill="${C.purpleDark}">${fmt(1 + st.eps, 2)}</text>
         <polyline points="${unclipPts.join(' ')}" fill="none" stroke="#9ea4bf" stroke-width="1.8" stroke-dasharray="5 4"/>
         <polyline points="${surrPts.join(' ')}" fill="none" stroke="${A >= 0 ? C.mint : C.rose}" stroke-width="3" stroke-linejoin="round"/>
@@ -2955,7 +2955,7 @@ const renderLab = (function () {
 
         <!-- Optimal K* marker -->
         <circle cx="${xOf(Kstar).toFixed(1)}" cy="${yOf(maxSpd).toFixed(1)}" r="8" fill="${C.amberSoft}" stroke="${C.amber}" stroke-width="2.2"/>
-        <text x="${xOf(Kstar).toFixed(1)}" y="${Math.max(15, yOf(maxSpd) - 13).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${C.amberDark}">${svgSup('K', '*', `=${Kstar} (${fmt(maxSpd, 2)}×)`)}</text>
+        <text x="${xOf(Kstar).toFixed(1)}" y="${Math.max(15, yOf(maxSpd) - 13).toFixed(1)}" text-anchor="${Kstar > 8 ? 'end' : 'middle'}" font-size="10.5" font-weight="800" fill="${C.amberDark}">${svgSup('K', '*', `=${Kstar} (${fmt(maxSpd, 2)}×)`)}</text>
 
         <!-- Current K marker -->
         <line x1="${xOf(st.K).toFixed(1)}" y1="${pT}" x2="${xOf(st.K).toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="3 3"/>
@@ -4001,9 +4001,9 @@ const renderLab = (function () {
         <polyline points="${pts}" fill="none" stroke="${C.purple}" stroke-width="2.5"/>
         <line x1="${cx.toFixed(1)}" y1="${pT}" x2="${cx.toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${C.mint}" stroke-dasharray="3 3"/>
         <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="${C.mint}" stroke="#fff" stroke-width="2"/>
-        <text x="${pL}" y="${H2 - 14}" font-size="9.5" fill="${C.muted}">τ=0.02</text>
+        ${cx - pL > 52 ? `<text x="${pL}" y="${H2 - 14}" font-size="9.5" fill="${C.muted}">τ=0.02</text>` : ''}
         <text x="${cx.toFixed(1)}" y="${H2 - 14}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.mintDark}">τ=${fmt(st.tau, 2)}</text>
-        <text x="${W2 - pR}" y="${H2 - 14}" text-anchor="end" font-size="9.5" fill="${C.muted}">τ=0.50</text>
+        ${W2 - pR - cx > 52 ? `<text x="${W2 - pR}" y="${H2 - 14}" text-anchor="end" font-size="9.5" fill="${C.muted}">τ=0.50</text>` : ''}
       </svg>`;
 
       kpis.innerHTML = `
@@ -4909,8 +4909,8 @@ const renderLab = (function () {
         <polyline points="${msePts.join(' ')}" fill="none" stroke="#b5bad1" stroke-width="1.8" stroke-dasharray="4 3"/>
         <polyline points="${pinLeft} ${pinMid} ${pinRight}" fill="none" stroke="${C.purple}" stroke-width="3" stroke-linejoin="round"/>
         <circle cx="${xe(0).toFixed(1)}" cy="${yl(0).toFixed(1)}" r="4" fill="${C.purple}"/>
-        <text x="${xe(-11).toFixed(1)}" y="${Math.max(qT + 14, yl((1 - st.tau) * 11) - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="${C.mintDark}">Early slope −${fmt(1 - st.tau, 2)}</text>
-        <text x="${xe(11).toFixed(1)}" y="${Math.max(qT + 14, yl(st.tau * 11) - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="${C.roseDark}">Late slope +${fmt(st.tau, 2)}</text>
+        <text x="${xe(-11).toFixed(1)}" y="${Math.max(qT + 14, yl((1 - st.tau) * 11) - 16).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" stroke="#f7f8fe" stroke-width="4" paint-order="stroke" fill="${C.mintDark}">Early slope −${fmt(1 - st.tau, 2)}</text>
+        <text x="${(xe(11) - 12).toFixed(1)}" y="${Math.max(qT + 14, yl(st.tau * 11) - 4).toFixed(1)}" text-anchor="end" font-size="10" font-weight="800" stroke="#f7f8fe" stroke-width="4" paint-order="stroke" fill="${C.roseDark}">Late slope +${fmt(st.tau, 2)}</text>
         <text x="${qL + 4}" y="${H2 - 12}" font-size="9.5" fill="${C.muted}">−20m (Early)</text>
         <text x="${xe(0).toFixed(1)}" y="${H2 - 12}" text-anchor="middle" font-size="9.5" fill="${C.ink}">0</text>
         <text x="${W2 - qR}" y="${H2 - 12}" text-anchor="end" font-size="9.5" fill="${C.muted}">+20m (Late)</text>
