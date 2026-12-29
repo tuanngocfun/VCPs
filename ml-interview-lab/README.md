@@ -27,9 +27,21 @@ MLQuest is a self-contained, single-file HTML practice lab for machine learning 
 2. Progress, notes, bookmarks, streaks, spaced-repetition signals, and weekly reminder preferences are stored locally in `localStorage` under `mlquest.v1`.
 3. Open **Progress & settings** to **Export / Import progress (.json)** across devices, **Download notes (.md)**, **Download LaTeX (.tex)**, or **Print / Save PDF**.
 
+## See the core idea
+
+41 rounds open with a large animated stage. Two methods receive the same input and run on one clock, so the difference between them is what moves on screen. The other two rounds, FlashAttention and GRPO variants, keep their dedicated mechanism labs.
+
+- The stage plays once when it scrolls into view. Use Play, or pick a numbered step to replay only that step. **Enlarge** fills the window and Escape closes it.
+- RoPE, contrastive learning, the sum of two uniforms and RMSNorm have 3D scenes. Drag them or use the arrow keys to rotate.
+- Several scenes run a real calculation in the page: gradient descent for overfitting, KL fitting and quantile regression, Lloyd's algorithm, a serving scheduler, and 40 simulated A/A tests. Random draws use fixed seeds.
+- With reduced motion turned on, nothing plays by itself and each step jumps to its result.
+- The step-by-step table is now folded under **Check the numbers**, and under **Rehearse the wording** in behavioral rounds.
+
+The player is `src/stage.js`. Scenes live in `stage-math.js`, `stage-systems.js`, `stage-rl.js` and `stage-people.js`. Each scene is a pure function of time, `draw(T, side)`, on a 440 × 310 canvas.
+
 ## Follow an example
 
-Every round includes a playable example. Pick a row to inspect its inputs, intermediate values, result and pseudocode or interview response. Switch settings to compare the same example under another assumption. A dot identifies each changed value. Play advances through the rows at 0.5× to 2× speed. Starting the mock timer hides this example until the mock ends. The numbers are illustrative.
+Every round includes a playable example. Most are folded below the animation. Pick a row to inspect its inputs, intermediate values, result and pseudocode or interview response. Switch settings to compare the same example under another assumption. A dot identifies each changed value. Play advances through the rows at 0.5× to 2× speed. Starting the mock timer hides this example until the mock ends. The numbers are illustrative.
 
 - In **Train a math solver** (`#round/grpo`), follow prompt q37 from four sampled answers to their verifier scores and per-token advantages. Compare a mixed group with a tie. From the mixed group, jump into the C4 learner to see the same sample IDs and an example update.
 - In **Size a KV cache** (`#round/cache`), select Chat C and compare eight KV heads with two. Use Build to assemble one key/value cell, one token plane and the full chat. Drag or use the arrow keys to rotate the tensor. Payload sizes exclude allocator overhead.
@@ -50,7 +62,7 @@ The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz opti
 
 ---
 
-After a build, run `python3 -B test_traces.py` in an environment with Python Playwright and Chromium installed. The checks exercise the offline file at 1440, 390 and 320 pixels, including both settings, row selection, C4 payloads, the 3D canvas, playback and mock mode.
+After a build, run `python3 -B test_stages.py` to check the animations. It compares the claims with reference values, looks for clipped or colliding labels at 1440, 390 and 320 pixels, and exercises playback. Then run `python3 -B test_traces.py` in an environment with Python Playwright and Chromium installed. The checks exercise the offline file at 1440, 390 and 320 pixels, including both settings, row selection, C4 payloads, the 3D canvas, playback and mock mode.
 
 ## Deploying to Netlify (Optional Hosted Mode + Toggleable Weekly Emails)
 
