@@ -1,0 +1,29 @@
+.kvol{container-type:inline-size;min-width:0;margin-top:16px;border-top:1px solid #364060;padding:16px 0 4px;color:#eef4ff}
+.kvol-bar,.kvol-space>div,.kvol-steps span{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.kvol-bar strong{font:650 19px/1.25 Outfit,sans-serif;letter-spacing:-.02em}
+.kvol .kvol-bar button,.kvol .kvol-space button{background:#242c48;border:1px solid #455274;color:#e2ebff;padding:7px 10px;border-radius:9px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.kvol .kvol-bar button:hover,.kvol .kvol-space button:hover{border-color:#90bcff}
+.kvol-body{display:grid;grid-template-columns:minmax(208px,32%) minmax(0,1fr);gap:18px;align-items:center;margin-top:13px}
+.kvol-steps{display:grid;gap:7px}
+.kvol .kvol-steps button{width:100%;display:block;cursor:pointer;background:#1b223b;color:#cbd6ef;border:1px solid #343e5c;border-radius:11px;text-align:left;padding:12px;line-height:1.3}
+.kvol .kvol-steps button:hover{border-color:#90bcff}
+.kvol .kvol-steps button[aria-pressed=true]{background:#302d3a;border-color:#ffd375;color:#fff5df}
+.kvol-steps span{font-size:13px;font-weight:650}
+.kvol-steps b{color:#ffd375;white-space:nowrap}
+.kvol .kvol-steps code{display:block;padding:0;background:none;margin-top:7px;color:#90bcff;font:12px/1.4 ui-monospace,monospace;white-space:normal}
+.kvol .kvol-story p{font-size:13px;line-height:1.5;color:#c2cae2;margin:12px 0 0}
+.kvol-space{min-width:0;background:radial-gradient(ellipse at 50% 52%,#202e50,transparent 72%),radial-gradient(#303955 1px,transparent 1px) 0 0/18px 18px;border:1px solid #333d60;border-radius:13px}
+.kvol-space canvas{display:block;width:100%;height:clamp(265px,40cqw,347px);touch-action:pan-y;cursor:grab;outline-offset:-3px;border-radius:12px}
+.kvol-space canvas:active{cursor:grabbing}
+.kvol-space>div{font-size:12px;line-height:1.35;color:#b4c5e0;padding:6px 12px 10px}
+.kvol .kvol-space button{font-size:11px;padding:6px 9px}
+.kvol :is(canvas,button):focus-visible{outline:2px solid #60e3bf}
+@container (max-width:620px){
+ .kvol-body{grid-template-columns:1fr;gap:11px}
+ .kvol-bar strong{font-size:17px}
+ .kvol .kvol-steps button{padding:9px 11px}
+ .kvol .kvol-steps code{margin-top:3px}
+ .kvol-steps{gap:5px}
+ .kvol .kvol-story p{margin-top:9px}
+ .kvol-space>div{font-size:11px}
+}

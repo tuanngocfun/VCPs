@@ -164,6 +164,7 @@ function roundView(q) {
       </div>
     </section>
 
+    <section data-trace aria-label="Interactive example"></section>
     <section class="round-lab-slot" id="round-lab-slot" hidden></section>
 
     <section class="panel round-walkthrough" aria-label="3-stage interview walkthrough">
@@ -232,6 +233,9 @@ function roundView(q) {
   const root = app.querySelector('.round');
   const qSel = sel => root.querySelector(sel);
 
+  const traceSlot = qSel('[data-trace]');
+  const stopTrace = mountTrace(q, traceSlot);
+
   // Mount interactive visual lab if available for this question
   const labSlot = qSel('#round-lab-slot');
   if (labSlot && typeof renderLab === 'function') {
@@ -283,6 +287,8 @@ function roundView(q) {
   }
 
   function renderMockBar() {
+    traceSlot.hidden = mock.active;
+    if (mock.active) stopTrace();
     const bar = qSel('[data-mock-bar]');
     const debriefEl = qSel('[data-mock-debrief]');
     syncMockClockUI();

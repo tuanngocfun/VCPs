@@ -27,6 +27,16 @@ MLQuest is a self-contained, single-file HTML practice lab for machine learning 
 2. Progress, notes, bookmarks, streaks, spaced-repetition signals, and weekly reminder preferences are stored locally in `localStorage` under `mlquest.v1`.
 3. Open **Progress & settings** to **Export / Import progress (.json)** across devices, **Download notes (.md)**, **Download LaTeX (.tex)**, or **Print / Save PDF**.
 
+## Follow an example
+
+Every round includes a playable example. Pick a row to inspect its inputs, intermediate values, result and pseudocode or interview response. Switch settings to compare the same example under another assumption. A dot identifies each changed value. Play advances through the rows at 0.5× to 2× speed. Starting the mock timer hides this example until the mock ends. The numbers are illustrative.
+
+- In **Train a math solver** (`#round/grpo`), follow prompt q37 from four sampled answers to their verifier scores and per-token advantages. Compare a mixed group with a tie. From the mixed group, jump into the C4 learner to see the same sample IDs and an example update.
+- In **Size a KV cache** (`#round/cache`), select Chat C and compare eight KV heads with two. Use Build to assemble one key/value cell, one token plane and the full chat. Drag or use the arrow keys to rotate the tensor. Payload sizes exclude allocator overhead.
+- In **System Design**, each of 109 directed interactions has an example payload. The selected edge, explanation and example advance together.
+
+The player lives in `src/trace.js`. The four scenario modules are `trace-math.js`, `trace-systems.js`, `trace-reasoning.js` and `trace-rl.js`. Topic-specific drawings live in `trace-figures.js` and `cache-volume.js`. Keep `src/packets.json` aligned with the edge order in `src/systems.json`.
+
 ## Rebuilding `index.html`
 
 `build.py` compiles all fonts, WebP artwork, KaTeX assets, CSS, JSON datasets (including `src/frontier.json` and `src/enrichments.json`), and JavaScript into a single offline `index.html` file using Python 3.10+ standard library only (no `pip` or `npm` required for the static build):
@@ -39,6 +49,8 @@ python3 -B build.py
 The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz options, 4-step progressions, >=30 field notes with valid `reportedDrills` links, and all 6 × 4 C4 system diagrams — and automatically regenerates `netlify/lib/catalog.mjs` so scheduled weekly digest emails stay 100% in sync with the question and system design catalog.
 
 ---
+
+After a build, run `python3 -B test_traces.py` in an environment with Python Playwright and Chromium installed. The checks exercise the offline file at 1440, 390 and 320 pixels, including both settings, row selection, C4 payloads, the 3D canvas, playback and mock mode.
 
 ## Deploying to Netlify (Optional Hosted Mode + Toggleable Weekly Emails)
 

@@ -176,6 +176,7 @@ function design(id = 'music', level = '0', step = '0') {
         <div class="eyebrow">Step ${position(index)} / ${edges.length}</div>
         <h3>${esc(action)}</h3>
         <div class="c4-route"><strong>${esc(nodes[a].name)}</strong>${icon('arrow',15)}<strong>${esc(nodes[b].name)}</strong></div>
+        <div class="c4-packet">Example payload<code>${esc(view.examples[index])}</code></div>
         <p>${esc(detail)}</p>`;
     } else {
       const node = nodes[selected];

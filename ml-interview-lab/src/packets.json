@@ -1,0 +1,171 @@
+{
+  "music": [
+    [
+      "open_home(listener=u7, session=s9) · arm=B",
+      "listener=u7 · market=CH · session=s9 · deadline=100 ms",
+      "check(CH, account=u7, tracks=[t12, t39, t54])",
+      "decision=d81 · shown=t12 · played=43 s · event=e6",
+      "join(d81, e6) · track=t12 · played_30s=true"
+    ],
+    [
+      "publish(bundle=b8, encoder=v5, index=i5, ranker=r3)",
+      "load(index=i5, encoder=v5, dimensions=128)",
+      "activate(bundle=b8, arm=B, rollback=b7)",
+      "recent(listener=u7, session=s9, timeout_ms=10) → [t4, t9]",
+      "search(vector=u7_v5, top_k=200, timeout_ms=30)"
+    ],
+    [
+      "mix(session=s9, market=CH, retrieval_ms=30)",
+      "score(r3, tracks=[t12, t39, t54], features=3×16)",
+      "play_30s · t12=0.81 · t39=0.69 · t54=0.86",
+      "d81 · track=t12 · probability=0.975 · fallback=false"
+    ],
+    [
+      "filter(u7, CH, [t12, t39, t54]) · t54 rights expired",
+      "valid=[(t12, 0.81), (t39, 0.69)] · repeats=0",
+      "pick([t12, t39], epsilon=0.05, draw=0.72)",
+      "d81 · top=t12 · P(t12)=0.95 + 0.05/2 = 0.975"
+    ]
+  ],
+  "grpo": [
+    [
+      "run=g7 · train=LoRA · seed=31 · max_new_tokens=512",
+      "split=train_v4 · batch=19 · count=128 · first=q37",
+      "g7 · base=sft3 · candidate=p20 · code=v8 · grader=v2",
+      "compare(sft3, p20, split=dev_v4, samples_per_prompt=1)",
+      "dev · 500 prompts · sft3=310 correct · p20=327 correct"
+    ],
+    [
+      "g7 · batch=19 · policy=p19 · prompts=128 · draws=4 · T=1",
+      "q37 · s1=42 · s2=40 · s3=42 · s4=44",
+      "q37 · target=42 · scores={s1:1, s2:0, s3:1, s4:0}",
+      "commit(g7, batch=19, checkpoint=p20, shards=4)",
+      "resume(g7, policy=p20, next_batch=20) · workers ready"
+    ],
+    [
+      "q37 · samples=[s1,s2,s3,s4] · rewards=[1,0,1,0]",
+      "q37 · advantages=[+1,−1,+1,−1] · generated tokens only",
+      "s1 · token=42 · pass=2 · old=−1.2 · current=−0.863528",
+      "g7 · batch=19 · pass=2 · loss=−0.037 · groups=128"
+    ],
+    [
+      "s1 · logp_old=−1.2 · logp_now=−0.863528",
+      "s1 · ratio=1.4 · advantage=+1 · clip_width=0.2",
+      "s1 · logp_ref=−1.2 · logp_now=−0.863528",
+      "s1 · gain=min(1.4, 1.2)=1.2 · token_mask=1",
+      "s1 · β=0.04 · KL sample≈0.05076 · loss≈−1.19797"
+    ]
+  ],
+  "eta": [
+    [
+      "scan=e82 · route=r7 · rev=3 · stop=52 · at=09:59:48Z",
+      "r7 · rev=3 · next=53 · stops_left=18 · p64 base=40 min",
+      "parcel=p64 · rev=3 · as_of=10:00Z · by=10:55Z · live",
+      "Parcel p64 · expected by 10:55 UTC · updated 10:00"
+    ],
+    [
+      "e82 · stop=52 · received=09:59:54Z · rev=3",
+      "snapshot=s10 · route=r7 · rev=3 · stops=53–70",
+      "r7/3/s10/p64 · median=10:37Z · shown_by=10:55Z",
+      "scan=e94 · p64 · first_attempt=10:49Z · rev=3",
+      "r7/3/s10/p64 · actual=49 min · residual=+9 min",
+      "deploy(eta_v6, depot=D2) · previous=eta_v5"
+    ],
+    [
+      "r7 · rev=3 · snapshot=s10 · cutoff=10:00:00Z",
+      "p64 · stop=64 · ahead=11 · base=40 min · model=eta_v5",
+      "p64 · residual_q50=−3 min · residual_q90=+12 min",
+      "p64 · rev=3 · raw_upper=10:52Z · display=10:55Z"
+    ],
+    [
+      "restoreMinutes(base=40, residuals=[−3, 12]) → [37, 52]",
+      "calibrateUpper(52, depot=D2, correction=2) → 54",
+      "orderBounds(median=37, upper=54) → [37, 54]",
+      "ceil5(10:00Z + 54 min) → 10:55Z · parcel=p64"
+    ]
+  ],
+  "rag": [
+    [
+      "ask(q9, papers=[P17, P24], field='test split')",
+      "authorize(student=u8, collection=vision) → read",
+      "read(P17@3, P24@1, scope=vision, status=active)",
+      "publish(P17, revision=3, section='Evaluation')"
+    ],
+    [
+      "upsert(P17@3, passages=[A, B], encoder=v6)",
+      "hybrid('test split', papers=[P17@3, P24@1], scope=vision)",
+      "q9 · rerank=24 pairs · draft_from=[B, C]",
+      "q9 · pack=[B, C] · citations=[B, C] · fallback=false"
+    ],
+    [
+      "plan(q9, papers=[P17@3, P24@1], terms='test split')",
+      "P17@3 · B=0.0320 · A=0.0164 · P24@1 · C=0.0328",
+      "pack(q9, B=720 tokens, C=664 tokens, budget=3072)",
+      "q9 · P17 uses test-2019 [B] · P24 uses test-2021 [C]"
+    ],
+    [
+      "bm25(P17@3, 'test split', limit=12, scope=vision)",
+      "dense(P17@3, encoder=v6, query=q9, limit=12)",
+      "P17@3 · lexical ranks A=1, B=2 · RRF offset=60",
+      "P17@3 · B at rank 3 adds 1/63 · A absent",
+      "P17@3 · B=1/62+1/63 ≈ 0.0320 · A=1/61 ≈ 0.0164"
+    ]
+  ],
+  "llm-serving": [
+    [
+      "req=r44 · input=2048 tokens · max_new=96 · timeout=8 s",
+      "load(model=atlas70b_v4, dtype=BF16, TP=4, tokenizer=t8)",
+      "r44 · bucket=2k–4k · TTFT=218 ms · p95 ITL=31 ms",
+      "replica=d2 · KV=97% · preemptions=14/min · alert",
+      "promote(atlas70b_v5, canary=5%, tokenizer=t8)"
+    ],
+    [
+      "r44 · prefix=pf83 · tokens=2048 · prefill=p3",
+      "r44 · blocks 64–127 · 1024 uncached tokens · 320 MiB",
+      "r44 · decode=d2 · prompt_blocks=128 · first_token=318",
+      "r44 · sequence=2 · token_id=472 · delta=' train'",
+      "d2 · r44 · TTFT=218 ms · ITL=31 ms · KV=97%"
+    ],
+    [
+      "reserve(r44, prompt_blocks=128, new_slots=1)",
+      "lookup(pf83, model=atlas70b_v4) → 64 shared blocks",
+      "r44 · page[127]=634 · page[128]=901 · length=2049",
+      "r44 · position=2048 · logit[472]=8.4 · sample=472"
+    ],
+    [
+      "append(r44, token=318, pos=2048) → page[128], slot=0",
+      "lookup(pf83) · hits=64 · first_miss=64",
+      "allocate(r44, logical=128) → physical=901",
+      "free_blocks=0 · evict=r12 · length=96 · recompute"
+    ]
+  ],
+  "agent-eval": [
+    [
+      "task=t18 · repo=atlas · summarize README · read only",
+      "read_file(atlas, README.md) · key=k17 · timeout=2 s",
+      "t18 · turn=2 · call=k17 · verdict=allow · elapsed=81 ms",
+      "fixture=f29 · task=t18 · turn=2 · call=k17 · replay=v3",
+      "prompt=v9 · pass@1=94/100 · violations=0 · release"
+    ],
+    [
+      "recall(tenant=blue, repo=atlas, verified_only=true)",
+      "t18 · call=k17 · read_file(repo=atlas, path='README.md')",
+      "k17 · mount=atlas:ro · cpu=1 · RAM=512 MiB · net=off",
+      "fixture=f29 · k17 · status=ok · bytes=1820 · 81 ms",
+      "gate(prompt=v9, suite=v3) → pass · violations=0"
+    ],
+    [
+      "t18 · turn=2 of 6 · tokens_left=3800 · time_left=8 s",
+      "k17 · read_file(repo='atlas', path='README.md')",
+      "k17 · repo=atlas · path=README.md · action=read",
+      "k17 · verdict=allow · bytes=1820 · elapsed=81 ms"
+    ],
+    [
+      "validate(k17, repo='atlas', path='README.md')",
+      "inspect(t18, k17) · prior_context=untrusted",
+      "k17 · typed_args=valid · scope=atlas/README.md",
+      "k17 · context=untrusted · read_only=true",
+      "k17 · allow scoped read · mark result untrusted"
+    ]
+  ]
+}
