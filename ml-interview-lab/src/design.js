@@ -29,7 +29,7 @@ function design(id = 'music', level = '0', step = '0') {
     : depth === 2 ? 'eta' : node.type === 'External system' ? 'server' : 'layers';
   const zoomTarget = study.levels[depth+1]?.scope;
   const position = n => String(n + 1).padStart(2, '0');
-  const inspect = (name, text) => `<details><summary>${name}${icon('chevron',16)}</summary><p>${esc(text)}</p></details>`;
+  const inspect = (name, text) => `<details><summary>${name}${icon('chevron',16)}</summary><p>${richText(text)}</p></details>`;
   app.innerHTML = `<section class="c4">
     <div class="c4-heading">
       <div><span class="eyebrow">System design</span><h1>${esc(study.title)}</h1></div>
@@ -38,9 +38,11 @@ function design(id = 'music', level = '0', step = '0') {
     <nav class="c4-cases" aria-label="Choose a design case">
       ${systems.map(s=>`<button data-case="${s.id}" aria-pressed="${s===study}">${symbol(s.id,21)}<span>${esc(s.title)}</span></button>`).join('')}
     </nav>
-    <div class="c4-brief">
-      <p>${esc(study.brief)}</p>
-      <div><strong>Assumptions</strong>${study.constraints.map(c=>`<span>${esc(c)}</span>`).join('')}</div>
+    <div style="margin:0 2px 20px">
+      <p style="font-size:clamp(15px,2.5vw,16px);color:#373a56;max-width:1000px">${richText(study.brief)}</p>
+      <div class="c4-brief" style="margin:0">
+        <div><strong>Assumptions</strong>${study.constraints.map(c=>`<span>${esc(c)}</span>`).join('')}</div>
+      </div>
     </div>
     <div class="c4-workshop panel">
       <nav class="c4-depths" aria-label="C4 diagram level">
@@ -48,7 +50,7 @@ function design(id = 'music', level = '0', step = '0') {
       </nav>
       <div class="c4-board">
         <section class="c4-scope" aria-label="Interactive architecture diagram">
-          <div class="c4-caption"><h2>${esc(view.scope)}</h2><p>${esc(view.summary)}</p></div>
+          <div class="c4-caption"><h2>${esc(view.scope)}</h2><p>${richText(view.summary)}</p></div>
           <div class="c4-scene">
             <svg class="c4-wires" aria-hidden="true"></svg>
             ${nodes.map((n,i)=>`<button class="c4-node" data-node="${i}" aria-label="Inspect ${esc(n.name)}, ${esc(n.type)}" aria-pressed="false">
@@ -76,7 +78,7 @@ function design(id = 'music', level = '0', step = '0') {
     <div class="c4-drills">
       <section class="panel">
         <div class="eyebrow">C${depth+1} · Interview follow-up</div>
-        <h3>${esc(view.quiz)}</h3>
+        <h3>${richText(view.quiz)}</h3>
         ${inspect('Compare your answer',view.answer)}
         ${depth<3 ? `<button class="btn small" data-depth="${depth+1}">Explore ${esc(zoomTarget)} ${icon('arrow',16)}</button>` : `<button class="btn small" data-practice>Try the practice round ${icon('arrow',16)}</button>`}
       </section>
@@ -84,7 +86,7 @@ function design(id = 'music', level = '0', step = '0') {
         <div class="eyebrow">Case discussion</div>
         ${inspect('What to ask before drawing',study.interview)}
         ${inspect('Model size, quality and cost',study.tradeoff)}
-        <details><summary>Production incident ${icon('chevron',16)}</summary><h3>${esc(study.incident)}</h3>${inspect('Walk through the response',study.mitigation)}</details>
+        <details><summary>Production incident ${icon('chevron',16)}</summary><h3>${richText(study.incident)}</h3>${inspect('Walk through the response',study.mitigation)}</details>
       </section>
     </div>
     <div class="c4-references"><h3>Further reading</h3>
@@ -177,12 +179,12 @@ function design(id = 'music', level = '0', step = '0') {
         <h3>${esc(action)}</h3>
         <div class="c4-route"><strong>${esc(nodes[a].name)}</strong>${icon('arrow',15)}<strong>${esc(nodes[b].name)}</strong></div>
         <div class="c4-packet">Example payload<code>${esc(view.examples[index])}</code></div>
-        <p>${esc(detail)}</p>`;
+        <p>${richText(detail)}</p>`;
     } else {
       const node = nodes[selected];
       $('.c4-inspect').innerHTML = `
         <div class="eyebrow">${esc(node.type)}</div><h3>${esc(node.name)}</h3>
-        <p>${esc(node.detail)}</p>
+        <p>${richText(node.detail)}</p>
         ${node.name===zoomTarget ? `<button class="btn small primary" data-depth="${depth+1}">Zoom into C${depth+2} ${icon('arrow',15)}</button>` : ''}
         <button class="btn small" data-return>Back to flow</button>`;
     }

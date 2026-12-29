@@ -7,6 +7,7 @@ function mountTrace(q, host) {
   let alt=0, index=0, timer=0, period=4200;
   const first=variants[0];
   const sel=s=>host.querySelector(s);
+  const darkCode=s=>`<code class="eq-code" style="display:inline;margin:0;padding:1px 4px;font-size:.9em;line-height:1.4;color:#ffdc94;background:#ffffff14;white-space:normal">${esc(s)}</code>`;
   host.className='trace panel';
   host.innerHTML=`
     <div class="tx-heading">
@@ -74,7 +75,7 @@ function mountTrace(q, host) {
     sel('.tx-label').textContent=`${talking?'Try saying':'Pseudocode'}  /  ${row.cells[0]}`;
     sel('.tx-code').textContent=row.code;
     sel('.tx-result').textContent=row.equation||`${ex.columns[3]} → ${row.cells[3]}`;
-    sel('.tx-why').textContent=row.why;
+    sel('.tx-why').innerHTML=richText(row.why,esc,tex,darkCode);
     sel('.tx-tokens').innerHTML=row.tokens?row.tokens.map(([txt,weight,active])=>`<span class="${active?'tx-token-active':''}"><b>${esc(txt)}</b><small>${esc(weight)}</small></span>`).join(''):'';
     sel('.tx-figure').innerHTML=traceFigure(q.id,ex,alt,i);
     if(updateVolume)updateVolume(!!alt,i);
@@ -91,7 +92,7 @@ function mountTrace(q, host) {
   function draw(){
     const ex=variants[alt];
     host.querySelectorAll('[data-mode]').forEach((b,i)=>b.setAttribute('aria-pressed',alt===i));
-    sel('.tx-intro').textContent=ex.intro;
+    sel('.tx-intro').innerHTML=richText(ex.intro);
     if(sel('[data-q37]'))sel('[data-q37]').hidden=!!alt;
     sel('.tx-heads').innerHTML=ex.columns.map(c=>`<span>${esc(c)}</span>`).join('');
     buttons.forEach((b,i)=>{
@@ -103,7 +104,7 @@ function mountTrace(q, host) {
       }).join('');
     });
     sel('.tx-summary').hidden=!ex.summary;
-    sel('.tx-summary').textContent=ex.summary||'';
+    sel('.tx-summary').innerHTML=ex.summary?richText(ex.summary,esc,tex,darkCode):'';
     sel('.tx-hint').textContent=alt?'Dots mark values that changed. Select a row to inspect it.':'Select a row to follow its values, or switch settings to compare.';
     frame(index);
   }

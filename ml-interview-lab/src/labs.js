@@ -34,6 +34,24 @@ const renderLab = (function () {
     }[ch]));
   }
 
+  function math(expr, display = false) {
+    if (typeof tex === 'function') return tex(expr, display);
+    return `<code>${safeEsc(expr)}</code>`;
+  }
+
+  function rt(str) {
+    if (typeof richText === 'function') return richText(str, safeEsc, math);
+    return safeEsc(str);
+  }
+
+  function svgSub(base, sub, tail = '') {
+    return `${base}<tspan dy="3" font-size="75%">${sub}</tspan>${tail ? `<tspan dy="-3">${tail}</tspan>` : ''}`;
+  }
+
+  function svgSup(base, sup, tail = '') {
+    return `${base}<tspan dy="-4" font-size="75%">${sup}</tspan>${tail ? `<tspan dy="4">${tail}</tspan>` : ''}`;
+  }
+
   function isQuiet() {
     if (typeof quiet === 'function') return !!quiet();
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -371,7 +389,7 @@ const renderLab = (function () {
   color:#484d6b;
   margin-top:8px;
 }
-.mlq-legend span{
+.mlq-legend > span{
   display:inline-flex;
   align-items:center;
   gap:6px;
@@ -500,6 +518,27 @@ const renderLab = (function () {
   overflow:hidden;
 }
 .mlq-lab,.mlq-lab *{box-sizing:border-box}
+.mlq-lab span.eq .katex,.mlq-lab span.eq .katex *{box-sizing:content-box}
+.mlq-lab span.eq .katex svg{width:100%;height:inherit;display:block;max-width:none}
+.mlq-lab span.eq .katex .hide-tail svg{width:auto;height:inherit}
+.mlq-lab .mlq-kpi-label span.eq,.mlq-lab .mlq-ctrl-top span.eq,.mlq-lab .mlq-lab-title span.eq,.mlq-lab .mlq-lab-sub span.eq,.mlq-lab .mlq-lab-note span.eq,.mlq-lab .mlq-legend span.eq,.mlq-lab .mlq-btn span.eq,.mlq-lab .mlq-seg button span.eq,.mlq-lab .mlq-chip span.eq{text-transform:none;letter-spacing:normal;font-weight:inherit}
+.mlq-lab .mlq-kpi-label .katex{font-size:1.05em}
+.mlq-lab .mlq-kpi-val .katex{font-size:.94em}
+.mlq-lab .mlq-ctrl-top .katex{font-size:1.02em}
+.mlq-lab .mlq-lab-note .katex{font-size:1.02em}
+.mlq-lab .mlq-lab-title .katex{font-size:.96em}
+.mlq-lab .mlq-lab-sub .katex{font-size:1.02em}
+.mlq-lab .mlq-formula{
+  margin:0 0 12px;
+  padding:8px 12px;
+  background:#f7f8fe;
+  border:1px solid #e3e5f2;
+  border-radius:11px;
+  overflow-x:auto;
+  max-width:100%;
+  text-align:center;
+}
+.mlq-lab .mlq-formula .katex{font-size:1.02em}
 .mlq-lab-grid3{
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -660,6 +699,11 @@ const renderLab = (function () {
   .mlq-lab{padding:16px 14px;border-radius:16px}
   .mlq-lab-grid2,.mlq-lab-grid2.eq,.mlq-lab-grid3{grid-template-columns:1fr}
   .mlq-lab-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mlq-kpi{padding:8px 9px}
+  .mlq-kpi-val{font-size:16.5px}
+  .mlq-kpi-label .katex{font-size:.98em}
+  .mlq-lab .mlq-formula{padding:6px 8px}
+  .mlq-lab .mlq-formula .katex{font-size:.92em}
   .mlq-pipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mlq-canvas-wrap canvas{height:270px}
   .mlq-group-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -673,12 +717,13 @@ const renderLab = (function () {
   function makeShell(host, badge, title, subtitle) {
     ensureStyle();
     host.hidden = false;
-    host.innerHTML = `<div class="mlq-lab" role="region" aria-label="${safeEsc(title)}">
+    const plainTitle = String(title ?? '').replace(/\\[()[\]]/g, '');
+    host.innerHTML = `<div class="mlq-lab" role="region" aria-label="${safeEsc(plainTitle)}">
       <div class="mlq-lab-head">
         <div>
           <span class="mlq-lab-badge">${safeEsc(badge)}</span>
-          <h3 class="mlq-lab-title">${safeEsc(title)}</h3>
-          <p class="mlq-lab-sub">${safeEsc(subtitle)}</p>
+          <h3 class="mlq-lab-title">${rt(title)}</h3>
+          <p class="mlq-lab-sub">${rt(subtitle)}</p>
         </div>
       </div>
       <div class="mlq-lab-body"></div>
@@ -693,8 +738,8 @@ const renderLab = (function () {
     const body = makeShell(
       host,
       'Interactive Visual Lab',
-      'Top-p (Nucleus) & Temperature Sampler',
-      'Adjust temperature T and cumulative threshold p to see which tokens survive—including the exact crossing token—then sample empirically.'
+      'Top-\\(p\\) (Nucleus) & Temperature Sampler',
+      'Adjust temperature \\(T\\) and cumulative threshold \\(p\\) to see which tokens survive—including the exact crossing token—then sample empirically.'
     );
 
     const presets = {
@@ -743,11 +788,11 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="nuc-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Top-p threshold (p)</span><code id="nuc-p-val">0.75</code></span>
+          <span class="mlq-ctrl-top"><span>Top-${math('p')} threshold (${math('p')})</span><code id="nuc-p-val">0.75</code></span>
           <input type="range" id="nuc-p" min="0.10" max="1.00" step="0.01" value="0.75" aria-label="Top-p threshold">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Temperature (T)</span><code id="nuc-t-val">1.00</code></span>
+          <span class="mlq-ctrl-top"><span>Temperature (${math('T')})</span><code id="nuc-t-val">1.00</code></span>
           <input type="range" id="nuc-t" min="0.30" max="2.50" step="0.05" value="1.00" aria-label="Sampling temperature">
         </label>
       </div>
@@ -907,16 +952,16 @@ const renderLab = (function () {
       const entropy = -items.reduce((acc, it) => acc + (it.renorm > 1e-12 ? it.renorm * Math.log2(it.renorm) : 0), 0);
       const lastStr = st.lastSample ? `${st.lastSample.word} (#${st.lastSample.id})` : '—';
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Nucleus Size</span><span class="mlq-kpi-val purple">${k} / ${V}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Nucleus Size ${math('k')}</span><span class="mlq-kpi-val purple">${k} / ${V}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Retained Mass</span><span class="mlq-kpi-val mint">${(keptMass * 100).toFixed(1)}%</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Post-Filter Entropy</span><span class="mlq-kpi-val">${fmt(entropy, 2)} bits</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Post-Filter ${math('H(q)')}</span><span class="mlq-kpi-val">${fmt(entropy, 2)} bits</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Draws (${st.totalSamples})</span><span class="mlq-kpi-val rose">${safeEsc(lastStr)}</span></div>
       `;
 
       const crossItem = items[k - 1];
       note.innerHTML = st.p >= 0.999
-        ? `At <strong>p = 1.00</strong>, all ${V} valid tokens remain in the candidate set—no truncation occurs.`
-        : `Prefix stops at <strong>#${crossItem.id} (${safeEsc(crossItem.word)})</strong> where cumulative mass reaches <strong>${(keptMass * 100).toFixed(1)}% ≥ ${(st.p * 100).toFixed(0)}%</strong>. Dropping the crossing token would under-cover <em>p</em>. Renormalizing divides each kept probability by ${fmt(keptMass, 3)}.`;
+        ? `At ${math('p = 1.00')}, all ${V} valid tokens remain in the candidate set—no truncation occurs.`
+        : `Prefix stops at <strong>#${crossItem.id} (${safeEsc(crossItem.word)})</strong> where cumulative mass reaches ${math(`${(keptMass * 100).toFixed(1)}\\% \\ge ${(st.p * 100).toFixed(0)}\\%`)}. Dropping the crossing token would under-cover ${math('p')}. Renormalizing sets ${math(`q_i = p_i / ${fmt(keptMass, 3)}`)}.`;
     }
 
     pSlider.addEventListener('input', () => { st.p = parseFloat(pSlider.value); render(); });
@@ -956,7 +1001,7 @@ const renderLab = (function () {
       host,
       '3D Interactive Simulation',
       '3D Rotating K-Means Clustering (Lloyd’s Algorithm)',
-      'Drag to orbit the 3D point cloud. Compare Random vs k-means++ seeding and step through Assign and Update to watch inertia J drop monotonically.'
+      'Drag to orbit the 3D point cloud. Compare Random vs k-means++ seeding and step through Assign and Update to watch inertia \\(J = \\sum_i \\|x_i - \\mu_{c_i}\\|_2^2\\) drop monotonically.'
     );
 
     body.innerHTML = `
@@ -970,14 +1015,14 @@ const renderLab = (function () {
         <div style="display:flex;flex-direction:column;gap:10px;justify-content:space-between">
           <div class="mlq-lab-kpis" id="km-kpis" style="margin:0;grid-template-columns:repeat(2,minmax(0,1fr))"></div>
           <div class="mlq-lab-stage" style="flex:1;display:flex;flex-direction:column;justify-content:center">
-            <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Inertia J History</div>
+            <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Inertia ${math('J')} History</div>
             <div id="km-spark"></div>
           </div>
         </div>
       </div>
       <div class="mlq-lab-actions" style="justify-content:space-between">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-          <span style="font-size:13px;font-weight:700;color:${C.muted}">k:</span>
+          <span style="font-size:13px;font-weight:700;color:${C.muted}">${math('k')}:</span>
           <span class="mlq-seg" id="km-k-seg" role="group" aria-label="Number of clusters">
             <button type="button" data-k="2">2</button>
             <button type="button" data-k="3">3</button>
@@ -1202,8 +1247,8 @@ const renderLab = (function () {
       st.labels.forEach(l => { if (l >= 0) counts[l]++; });
 
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Inertia J</span><span class="mlq-kpi-val purple">${fmt(currJ, 2)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">J Drop</span><span class="mlq-kpi-val mint">−${fmt(dropPct, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Inertia ${math('J')}</span><span class="mlq-kpi-val purple">${fmt(currJ, 2)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${math('J')} Drop</span><span class="mlq-kpi-val mint">−${fmt(dropPct, 1)}%</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Step / Phase</span><span class="mlq-kpi-val" style="font-size:15px">${st.iter} · ${safeEsc(st.phase)}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Cluster Sizes</span><span class="mlq-kpi-val" style="font-size:15px">${counts.join(' / ')}</span></div>
       `;
@@ -1237,8 +1282,8 @@ const renderLab = (function () {
 
       note.className = 'mlq-lab-note' + (st.converged ? ' ok' : '');
       note.innerHTML = st.converged
-        ? `<strong>Fixed point reached!</strong> Neither nearest-centroid assignment nor cluster means can reduce <em>J = ${fmt(currJ, 2)}</em> further. Try <strong>Reset</strong> or switch between <em>Random</em> and <em>k-means++</em> to compare local optima.`
-        : `Each <strong>Assign</strong> step minimizes point-to-center distance for fixed μ; each <strong>Update</strong> moves μ to each cluster’s 3D mean. Neither step can ever increase inertia <em>J</em>.`;
+        ? `<strong>Fixed point reached!</strong> Neither nearest-centroid assignment nor cluster means can reduce ${math(`J = ${fmt(currJ, 2)}`)} further. Try <strong>Reset</strong> or switch between <em>Random</em> and <em>k-means++</em> to compare local optima.`
+        : `Each <strong>Assign</strong> step minimizes point-to-center distance for fixed ${math('\\mu_j')}; each <strong>Update</strong> moves ${math('\\mu_j')} to each cluster’s 3D mean. Neither step can ever increase inertia ${math('J')}.`;
     }
 
     function project(pt, w, h) {
@@ -1458,8 +1503,8 @@ const renderLab = (function () {
     const body = makeShell(
       host,
       'Interactive Probability Lab',
-      'Sum of Two Uniforms Convolution (Z = X + Y)',
-      'Slide z across [0, 2] to inspect the sliding overlap [0, 1] ∩ [z − 1, z], the exact triangular PDF/CDF, and Monte Carlo draws.'
+      'Sum of Two Uniforms Convolution (\\(Z = X + Y\\))',
+      'Slide \\(z \\in [0, 2]\\) to inspect the overlap \\([0, 1] \\cap [z - 1, z]\\), the exact triangular PDF \\(f_Z(z)\\) and CDF \\(F_Z(z)\\), and Monte Carlo draws.'
     );
 
     const st = {
@@ -1472,26 +1517,26 @@ const renderLab = (function () {
 
     body.innerHTML = `
       <div class="mlq-lab-stage" style="margin-bottom:12px">
-        <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">1. Sliding Convolution Overlap: f_Z(z) = length([0, 1] ∩ [z − 1, z])</div>
+        <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">1. Sliding Convolution Overlap: ${math('f_Z(z) = \\operatorname{len}([0, 1] \\cap [z - 1, z])')}</div>
         <div id="uni-conv"></div>
       </div>
       <div class="mlq-lab-stage">
-        <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">2. Exact Triangular PDF f_Z(z), CDF F_Z(z) & Empirical Histogram</div>
+        <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">2. Exact Triangular PDF ${math('f_Z(z)')}, CDF ${math('F_Z(z)')} &amp; Empirical Histogram</div>
         <div id="uni-pdf"></div>
       </div>
       <div class="mlq-lab-kpis" id="uni-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Sum value (z)</span><code id="uni-z-val">1.50</code></span>
+          <span class="mlq-ctrl-top"><span>Sum value (${math('z')})</span><code id="uni-z-val">1.50</code></span>
           <input type="range" id="uni-z" min="0" max="2" step="0.02" value="1.50" aria-label="Sum value z">
         </label>
       </div>
       <div class="mlq-lab-actions">
         <button class="mlq-btn primary" type="button" id="uni-sim">Simulate 1,000 draws</button>
         <button class="mlq-btn" type="button" id="uni-clear">Clear histogram</button>
-        <button class="mlq-btn" type="button" data-z="0.40">z = 0.40</button>
-        <button class="mlq-btn" type="button" data-z="1.00">z = 1.00</button>
-        <button class="mlq-btn" type="button" data-z="1.50">z = 1.50</button>
+        <button class="mlq-btn" type="button" data-z="0.40">${math('z = 0.40')}</button>
+        <button class="mlq-btn" type="button" data-z="1.00">${math('z = 1.00')}</button>
+        <button class="mlq-btn" type="button" data-z="1.50">${math('z = 1.50')}</button>
       </div>
       <div class="mlq-lab-note" id="uni-note"></div>
     `;
@@ -1529,9 +1574,9 @@ const renderLab = (function () {
         ${ticks1}
         <line x1="${pL}" y1="96" x2="${W - pR}" y2="96" stroke="#bfc4dc" stroke-width="1.5"/>
         <rect x="${x1(0).toFixed(1)}" y="28" width="${(x1(1) - x1(0)).toFixed(1)}" height="28" rx="6" fill="${C.purple}" opacity="0.22" stroke="${C.purple}" stroke-width="2"/>
-        <text x="${x1(0.5).toFixed(1)}" y="46" text-anchor="middle" font-size="11.5" font-weight="800" fill="${C.purpleDark}">f_X(x) on [0, 1]</text>
+        <text x="${x1(0.5).toFixed(1)}" y="46" text-anchor="middle" font-size="11.5" font-weight="800" fill="${C.purpleDark}">${svgSub('f', 'X', '(x) on [0, 1]')}</text>
         <rect x="${x1(z - 1).toFixed(1)}" y="60" width="${(x1(z) - x1(z - 1)).toFixed(1)}" height="28" rx="6" fill="${C.amber}" opacity="0.24" stroke="${C.amber}" stroke-width="2"/>
-        <text x="${x1(z - 0.5).toFixed(1)}" y="78" text-anchor="middle" font-size="11.5" font-weight="800" fill="${C.amberDark}">f_Y(z − x) on [${fmt(z - 1, 2)}, ${fmt(z, 2)}]</text>
+        <text x="${x1(z - 0.5).toFixed(1)}" y="78" text-anchor="middle" font-size="11.5" font-weight="800" fill="${C.amberDark}">${svgSub('f', 'Y', `(z − x) on [${fmt(z - 1, 2)}, ${fmt(z, 2)}]`)}</text>
         ${overlap > 0.001 ? `<rect x="${x1(a).toFixed(1)}" y="24" width="${(x1(b) - x1(a)).toFixed(1)}" height="70" rx="5" fill="${C.mint}" opacity="0.22" stroke="${C.mint}" stroke-width="2" stroke-dasharray="4 3"/>
         <text x="${x1((a + b) / 2).toFixed(1)}" y="17" text-anchor="middle" font-size="11.5" font-weight="800" fill="${C.mintDark}">Overlap = ${fmt(overlap, 2)}</text>` : ''}
       </svg>`;
@@ -1598,8 +1643,8 @@ const renderLab = (function () {
         <line x1="${x2(z).toFixed(1)}" y1="${pT}" x2="${x2(z).toFixed(1)}" y2="${y2(0).toFixed(1)}" stroke="${C.ink}" stroke-width="1.8" stroke-dasharray="4 3"/>
         <circle cx="${x2(z).toFixed(1)}" cy="${y2(fz).toFixed(1)}" r="5" fill="${C.purple}" stroke="#fff" stroke-width="2"/>
         <circle cx="${x2(z).toFixed(1)}" cy="${y2(Fz).toFixed(1)}" r="5" fill="${C.mint}" stroke="#fff" stroke-width="2"/>
-        <text x="${x2(0.28).toFixed(1)}" y="${pT + 14}" font-size="11" font-weight="800" fill="${C.purpleDark}">— PDF f_Z(z)</text>
-        <text x="${x2(0.95).toFixed(1)}" y="${pT + 14}" font-size="11" font-weight="800" fill="${C.mintDark}">-- CDF F_Z(z)</text>
+        <text x="${x2(0.28).toFixed(1)}" y="${pT + 14}" font-size="11" font-weight="800" fill="${C.purpleDark}">— PDF ${svgSub('f', 'Z', '(z)')}</text>
+        <text x="${x2(0.95).toFixed(1)}" y="${pT + 14}" font-size="11" font-weight="800" fill="${C.mintDark}">-- CDF ${svgSub('F', 'Z', '(z)')}</text>
         ${st.simN > 0 ? `<text x="${x2(1.55).toFixed(1)}" y="${pT + 14}" font-size="11" font-weight="800" fill="${C.amberDark}">■ Sim (N=${st.simN})</text>` : ''}
       </svg>`;
 
@@ -1610,13 +1655,13 @@ const renderLab = (function () {
       }
 
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Density f_Z(z)</span><span class="mlq-kpi-val purple">${fmt(fz, 3)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">CDF P(Z ≤ z)</span><span class="mlq-kpi-val mint">${(Fz * 100).toFixed(1)}%</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Upper Tail P(Z > z)</span><span class="mlq-kpi-val rose">${(tail * 100).toFixed(1)}%</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Sim P(Z > z)</span><span class="mlq-kpi-val amber">${empTailStr}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Density ${math('f_Z(z)')}</span><span class="mlq-kpi-val purple">${fmt(fz, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">CDF ${math('P(Z \\le z)')}</span><span class="mlq-kpi-val mint">${(Fz * 100).toFixed(1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Upper Tail ${math('P(Z > z)')}</span><span class="mlq-kpi-val rose">${(tail * 100).toFixed(1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Sim ${math('P(Z > z)')}</span><span class="mlq-kpi-val amber">${empTailStr}</span></div>
       `;
 
-      note.innerHTML = `At <strong>z = ${fmt(z, 2)}</strong>, the density height <strong>f_Z(${fmt(z, 2)}) = ${fmt(fz, 3)}</strong> equals the overlap width of [${fmt(a, 2)}, ${fmt(b, 2)}], whereas the tail probability <strong>P(Z > ${fmt(z, 2)}) = ${fmt(tail, 3)}</strong> is the shaded triangle area on the right—two distinct quantities!`;
+      note.innerHTML = `At ${math(`z = ${fmt(z, 2)}`)}, the density height ${math(`f_Z(${fmt(z, 2)}) = ${fmt(fz, 3)}`)} equals the overlap width of ${math(`[${fmt(a, 2)}, ${fmt(b, 2)}]`)}, whereas the tail probability ${math(`P(Z > ${fmt(z, 2)}) = ${fmt(tail, 3)}`)} is the shaded triangle area on the right—two distinct quantities!`;
     }
 
     zSlider.addEventListener('input', () => { st.z = parseFloat(zSlider.value); render(); });
@@ -1656,7 +1701,7 @@ const renderLab = (function () {
       host,
       'Interactive Geometry Lab',
       'RoPE: Rotary Position Embedding Invariance',
-      'Rotate query q by mθ and key k by nθ in the 2D complex plane. Shift both positions together to prove ⟨R_{mθ}q, R_{nθ}k⟩ depends only on (m − n).'
+      'Rotate query \\(q\\) by \\(m\\theta\\) and key \\(k\\) by \\(n\\theta\\) in the 2D complex plane. Shift both positions together to prove \\(\\langle R_{m\\theta} q, R_{n\\theta} k \\rangle\\) depends only on \\(m - n\\).'
     );
 
     const st = {
@@ -1675,15 +1720,15 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="rope-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Query position (m)</span><code id="rope-m-val">5</code></span>
+          <span class="mlq-ctrl-top"><span>Query position (${math('m')})</span><code id="rope-m-val">5</code></span>
           <input type="range" id="rope-m" min="0" max="32" step="1" value="5" aria-label="Query position m">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Key position (n)</span><code id="rope-n-val">9</code></span>
+          <span class="mlq-ctrl-top"><span>Key position (${math('n')})</span><code id="rope-n-val">9</code></span>
           <input type="range" id="rope-n" min="0" max="32" step="1" value="9" aria-label="Key position n">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Frequency (θ rad/pos)</span><code id="rope-th-val">0.35</code></span>
+          <span class="mlq-ctrl-top"><span>Frequency (${math('\\theta')} rad/pos)</span><code id="rope-th-val">0.35</code></span>
           <input type="range" id="rope-th" min="0.05" max="1.00" step="0.05" value="0.35" aria-label="Rotation frequency theta">
         </label>
       </div>
@@ -1757,7 +1802,7 @@ const renderLab = (function () {
       const yEnd = cy - arcR * Math.sin(aq + diff);
       const sweep = diff >= 0 ? 0 : 1;
 
-      planeWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="2D complex plane showing rotated query q_m and key k_n">
+      planeWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="2D complex plane showing rotated query and key vectors">
         <text x="12" y="18" font-size="11.5" font-weight="800" fill="${C.muted}">2D COMPLEX PLANE (Re, Im)</text>
         <circle cx="${cx}" cy="${cy}" r="${R}" fill="#fff" stroke="#d5d8ec" stroke-width="1.5"/>
         <circle cx="${cx}" cy="${cy}" r="${R * 0.5}" fill="none" stroke="#eceef8" stroke-dasharray="3 3"/>
@@ -1765,10 +1810,10 @@ const renderLab = (function () {
         <line x1="${cx}" y1="${cy - R - 18}" x2="${cx}" y2="${cy + R + 18}" stroke="#dfe2f1"/>
         <path d="M ${cx} ${cy} L ${xStart.toFixed(1)} ${yStart.toFixed(1)} A ${arcR} ${arcR} 0 0 ${sweep} ${xEnd.toFixed(1)} ${yEnd.toFixed(1)} Z" fill="${C.amber}" opacity="0.24"/>
         <path d="M ${xStart.toFixed(1)} ${yStart.toFixed(1)} A ${arcR} ${arcR} 0 0 ${sweep} ${xEnd.toFixed(1)} ${yEnd.toFixed(1)}" fill="none" stroke="${C.amber}" stroke-width="2"/>
-        ${arrow(cx, cy, st.q[0], st.q[1], R, C.purple, 'q₀', true)}
-        ${arrow(cx, cy, st.k[0], st.k[1], R, C.mint, 'k₀', true)}
-        ${arrow(cx, cy, qm[0], qm[1], R, C.purple, 'q_m')}
-        ${arrow(cx, cy, kn[0], kn[1], R, C.mint, 'k_n')}
+        ${arrow(cx, cy, st.q[0], st.q[1], R, C.purple, svgSub('q', '0'), true)}
+        ${arrow(cx, cy, st.k[0], st.k[1], R, C.mint, svgSub('k', '0'), true)}
+        ${arrow(cx, cy, qm[0], qm[1], R, C.purple, svgSub('q', 'm'))}
+        ${arrow(cx, cy, kn[0], kn[1], R, C.mint, svgSub('k', 'n'))}
         <circle cx="${cx}" cy="${cy}" r="3.5" fill="${C.ink}"/>
       </svg>`;
 
@@ -1800,13 +1845,13 @@ const renderLab = (function () {
       </svg>`;
 
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Offset (m − n)</span><span class="mlq-kpi-val purple">${delta}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">⟨R_mθ q, R_nθ k⟩</span><span class="mlq-kpi-val mint">${fmt(directDot, 5)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">qᵀ R_(n−m)θ k</span><span class="mlq-kpi-val">${fmt(relDot, 5)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">|Difference|</span><span class="mlq-kpi-val amber">${Math.abs(directDot - relDot).toExponential(1)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Offset ${math('m - n')}</span><span class="mlq-kpi-val purple">${delta}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${math('\\langle R_{m\\theta} q, R_{n\\theta} k \\rangle')}</span><span class="mlq-kpi-val mint">${fmt(directDot, 5)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${math('q^\\top R_{(n-m)\\theta} k')}</span><span class="mlq-kpi-val">${fmt(relDot, 5)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${math('|\\text{Diff}|')}</span><span class="mlq-kpi-val amber">${Math.abs(directDot - relDot).toExponential(1)}</span></div>
       `;
 
-      note.innerHTML = `<strong>Shift invariance verified:</strong> Clicking <em>Shift both +7</em> spins both vectors around the circle, yet <strong>m − n = ${delta}</strong> stays fixed and the dot product remains locked at <strong>${fmt(directDot, 5)}</strong>.`;
+      note.innerHTML = `<strong>Shift invariance verified:</strong> Clicking <em>Shift both +7</em> spins both vectors around the circle, yet ${math(`m - n = ${delta}`)} stays fixed and the dot product remains locked at ${math(fmt(directDot, 5))}.`;
     }
 
     mSlider.addEventListener('input', () => { st.m = parseInt(mSlider.value, 10); render(); });
@@ -1842,8 +1887,8 @@ const renderLab = (function () {
       'Interactive RL Lab',
       isGrpo ? 'GRPO Group Advantage & Policy Ratio Clipping' : 'PPO Clipped Surrogate & GRPO Group Advantage',
       isGrpo
-        ? 'Toggle binary verifier rewards r₁..r₄ to see group-relative advantages Aᵢ = (rᵢ − r̄)/σ, zero-variance ties, and how clipping gates the policy gradient.'
-        : 'Compare group-normalized GRPO advantages with PPO’s clipped surrogate L(ρ) = min(ρA, clip(ρ, 1−ε, 1+ε)A) across positive and negative A.'
+        ? 'Toggle binary verifier rewards \\(r_1 \\dots r_4\\) to see group-relative advantages \\(A_i = (r_i - \\bar{r})/\\sigma\\), zero-variance ties, and how clipping gates the policy gradient.'
+        : 'Compare group-normalized GRPO advantages with PPO’s clipped surrogate \\(L(\\rho) = \\min(\\rho A, \\operatorname{clip}(\\rho, 1-\\varepsilon, 1+\\varepsilon)A)\\) across positive and negative \\(A\\).'
     );
 
     const st = {
@@ -1857,7 +1902,7 @@ const renderLab = (function () {
       <div class="mlq-lab-grid2 eq">
         <div class="mlq-lab-stage" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px">
           <div>
-            <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">GRPO Rollout Group (click to toggle rᵢ ∈ {0, 1})</div>
+            <div style="font-size:12px;font-weight:800;color:${C.muted};text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">GRPO Rollout Group (click to toggle ${math('r_i \\in \\{0, 1\\}')})</div>
             <div class="mlq-group-cards" id="pg-cards"></div>
           </div>
           <div id="pg-adv-bars"></div>
@@ -1872,18 +1917,18 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="pg-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Policy ratio (ρ = π_θ / π_old)</span><code id="pg-rho-val">1.40</code></span>
+          <span class="mlq-ctrl-top"><span>Policy ratio (${math('\\rho = \\pi_\\theta / \\pi_{\\text{old}}')})</span><code id="pg-rho-val">1.40</code></span>
           <input type="range" id="pg-rho" min="0.40" max="1.80" step="0.02" value="1.40" aria-label="Policy ratio rho">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Clip width (ε)</span><code id="pg-eps-val">0.20</code></span>
+          <span class="mlq-ctrl-top"><span>Clip width (${math('\\varepsilon')})</span><code id="pg-eps-val">0.20</code></span>
           <input type="range" id="pg-eps" min="0.05" max="0.40" step="0.01" value="0.20" aria-label="Clip width epsilon">
         </label>
         <div class="mlq-ctrl">
           <span class="mlq-ctrl-top"><span>Surrogate advantage sign</span><code id="pg-sign-val">+A</code></span>
           <span class="mlq-seg" role="group" aria-label="Advantage sign">
-            <button type="button" id="pg-pos" class="active">+A (Positive)</button>
-            <button type="button" id="pg-neg">−A (Negative)</button>
+            <button type="button" id="pg-pos" class="active">${math('+A')} (Positive)</button>
+            <button type="button" id="pg-neg">${math('-A')} (Negative)</button>
           </span>
         </div>
       </div>
@@ -1942,7 +1987,7 @@ const renderLab = (function () {
         const x = a >= 0 ? midX : midX - w;
         const col = Math.abs(a) < 1e-9 ? '#b8bdd4' : a > 0 ? C.mint : C.rose;
         return `
-          <text x="4" y="${y + 12}" font-size="11" font-weight="700" fill="${C.muted}">A${i + 1}</text>
+          <text x="4" y="${y + 12}" font-size="11" font-weight="700" fill="${C.muted}">${svgSub('A', String(i + 1))}</text>
           <rect x="${x.toFixed(1)}" y="${y + 2}" width="${Math.max(2, w).toFixed(1)}" height="13" rx="4" fill="${col}"/>
           <text x="${(a >= 0 ? x + w + 5 : x - 5).toFixed(1)}" y="${y + 12}" text-anchor="${a >= 0 ? 'start' : 'end'}" font-size="10.5" font-weight="700" fill="${C.ink}">${a >= 0 ? '+' : ''}${fmt(a, 2)}</text>
         `;
@@ -1992,21 +2037,21 @@ const renderLab = (function () {
       </svg>`;
 
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Group Mean / Std</span><span class="mlq-kpi-val">${fmt(mean, 2)} / ${fmt(sigma, 3)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Unclipped ρA</span><span class="mlq-kpi-val">${fmt(rawVal, 3)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Clipped L(ρ)</span><span class="mlq-kpi-val ${A >= 0 ? 'mint' : 'rose'}">${fmt(Lval, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Group ${math('\\bar{r} / \\sigma')}</span><span class="mlq-kpi-val">${fmt(mean, 2)} / ${fmt(sigma, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Unclipped ${math('\\rho A')}</span><span class="mlq-kpi-val">${fmt(rawVal, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Clipped ${math('L(\\rho)')}</span><span class="mlq-kpi-val ${A >= 0 ? 'mint' : 'rose'}">${fmt(Lval, 3)}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Gradient State</span><span class="mlq-kpi-val ${isFlat ? 'amber' : 'purple'}">${zeroVar ? 'Zero-Var Tie' : isFlat ? 'Clipped (0)' : 'Active'}</span></div>
       `;
 
       if (zeroVar) {
         note.className = 'mlq-lab-note warn';
-        note.innerHTML = `<strong>Zero-variance group (σ = 0)!</strong> All 4 completions received identical reward (${st.rewards[0]}), so every group-relative advantage <strong>Aᵢ = 0</strong>. This rollout produces zero policy-gradient signal (only an external KL penalty can still update weights).`;
+        note.innerHTML = `<strong>Zero-variance group (${math('\\sigma = 0')})!</strong> All 4 completions received identical reward (${st.rewards[0]}), so every group-relative advantage ${math('A_i = 0')}. This rollout produces zero policy-gradient signal (only an external KL penalty can still update weights).`;
       } else if (isFlat) {
         note.className = 'mlq-lab-note ok';
-        note.innerHTML = `At <strong>ρ = ${fmt(st.rho, 2)}</strong> with <strong>A = ${fmt(A, 2)}</strong>, the min-clip hits the flat cap at <strong>${fmt(clipRatio, 2)} · A = ${fmt(Lval, 3)}</strong>, zeroing the gradient so the policy does not overshoot.`;
+        note.innerHTML = `At ${math(`\\rho = ${fmt(st.rho, 2)}`)} with ${math(`A = ${fmt(A, 2)}`)}, the min-clip hits the flat cap at ${math(`${fmt(clipRatio, 2)} \\cdot A = ${fmt(Lval, 3)}`)}, zeroing the gradient so the policy does not overshoot.`;
       } else {
         note.className = 'mlq-lab-note';
-        note.innerHTML = `At <strong>ρ = ${fmt(st.rho, 2)}</strong> with <strong>A = ${fmt(A, 2)}</strong>, <strong>ρA = ${fmt(rawVal, 3)}</strong> is ≤ clipped <strong>${fmt(clipVal, 3)}</strong>, so the gradient remains active (notice clipping is asymmetric—it never stops correcting a move in the wrong direction).`;
+        note.innerHTML = `At ${math(`\\rho = ${fmt(st.rho, 2)}`)} with ${math(`A = ${fmt(A, 2)}`)}, ${math(`\\rho A = ${fmt(rawVal, 3)}`)} is ${math('\\le')} clipped ${math(fmt(clipVal, 3))}, so the gradient remains active (notice clipping is asymmetric—it never stops correcting a move in the wrong direction).`;
       }
     }
 
@@ -2036,7 +2081,7 @@ const renderLab = (function () {
       host,
       'Interactive Systems Lab',
       'KV-Cache Memory & GQA GPU Capacity Sizer',
-      'Size exact KV-cache memory (2 · L · n_kv · d_h · S · B · b) against an 80 GB HBM GPU and compare Grouped-Query Attention against MHA.'
+      'Size exact KV-cache memory \\(2 L n_{\\text{kv}} d_h S B b\\) against an 80 GB HBM GPU and compare Grouped-Query Attention against MHA.'
     );
 
     const ctxSteps = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072];
@@ -2057,23 +2102,23 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="kv-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Layers (L)</span><code id="kv-L-val">32</code></span>
+          <span class="mlq-ctrl-top"><span>Layers (${math('L')})</span><code id="kv-L-val">32</code></span>
           <input type="range" id="kv-L" min="16" max="80" step="4" value="32" aria-label="Number of layers">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Query heads (n_q)</span><code id="kv-nq-val">32</code></span>
+          <span class="mlq-ctrl-top"><span>Query heads (${math('n_q')})</span><code id="kv-nq-val">32</code></span>
           <input type="range" id="kv-nq" min="0" max="3" step="1" value="2" aria-label="Query heads">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>GQA KV heads (n_kv)</span><code id="kv-nkv-val">8</code></span>
+          <span class="mlq-ctrl-top"><span>GQA KV heads (${math('n_{\\text{kv}}')})</span><code id="kv-nkv-val">8</code></span>
           <input type="range" id="kv-nkv" min="0" max="5" step="1" value="3" aria-label="KV heads">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Context length (S)</span><code id="kv-S-val">8,192</code></span>
+          <span class="mlq-ctrl-top"><span>Context length (${math('S')})</span><code id="kv-S-val">8,192</code></span>
           <input type="range" id="kv-S" min="0" max="7" step="1" value="3" aria-label="Context length">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Batch size (B)</span><code id="kv-B-val">16</code></span>
+          <span class="mlq-ctrl-top"><span>Batch size (${math('B')})</span><code id="kv-B-val">16</code></span>
           <input type="range" id="kv-B" min="1" max="64" step="1" value="16" aria-label="Batch size">
         </label>
         <div class="mlq-ctrl">
@@ -2164,7 +2209,7 @@ const renderLab = (function () {
         ${wPx > 102 ? `<text x="${(pL + wPx / 2).toFixed(1)}" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">Weights ${fmt(weightsGB, 1)} GB</text>` : ''}
         ${kvPx > 78 ? `<text x="${(pL + wPx + kvPx / 2).toFixed(1)}" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">KV ${fmt(kvGB, 1)} GB</text>` : ''}
 
-        <text x="${pL}" y="84" font-size="11.5" font-weight="800" fill="${C.muted}">MHA BASELINE (n_kv = ${st.nq}): KV ${fmt(mhaGB, 1)} GB (${fmt(gqaRatio, 1)}× larger)</text>
+        <text x="${pL}" y="84" font-size="11.5" font-weight="800" fill="${C.muted}">MHA BASELINE (${svgSub('n', 'kv')} = ${st.nq}): KV ${fmt(mhaGB, 1)} GB (${fmt(gqaRatio, 1)}× larger)</text>
         <rect x="${pL}" y="92" width="${barW}" height="24" rx="7" fill="#eaecf6" stroke="#d5d8ec"/>
         <rect x="${pL}" y="92" width="${Math.max(4, wPx).toFixed(1)}" height="24" rx="7" fill="${C.purple}" opacity="0.55"/>
         <rect x="${(pL + wPx).toFixed(1)}" y="92" width="${Math.max(2, mhaPx).toFixed(1)}" height="24" rx="5" fill="${C.amber}" opacity="0.78"/>
@@ -2184,8 +2229,8 @@ const renderLab = (function () {
 
       note.className = 'mlq-lab-note ' + (oom ? 'danger' : 'ok');
       note.innerHTML = oom
-        ? `<strong>OOM! ${fmt(totalGB, 1)} GB exceeds 80 GB HBM</strong> (${fmt(weightsGB, 1)} GB weights + ${fmt(kvGB, 1)} GB KV cache). Lower <em>n_kv</em> (GQA), quantize KV to FP8/INT4, or cap batch size ≤ <strong>${maxBatch}</strong>.`
-        : `<strong>Fits in 80 GB HBM</strong> (${fmt(totalGB, 1)} / 80 GB used, ${fmt(gpuGB - totalGB, 1)} GB headroom). Exact formula: <code>2 × ${st.L} × ${st.nkv} × ${st.dh} × ${b} B = ${bytesPerToken.toLocaleString()} B/token</code>.`;
+        ? `<strong>OOM! ${fmt(totalGB, 1)} GB exceeds 80 GB HBM</strong> (${fmt(weightsGB, 1)} GB weights + ${fmt(kvGB, 1)} GB KV cache). Lower ${math('n_{\\text{kv}}')} (GQA), quantize KV to FP8/INT4, or cap batch size ${math(`B \\le ${maxBatch}`)}.`
+        : `<strong>Fits in 80 GB HBM</strong> (${fmt(totalGB, 1)} / 80 GB used, ${fmt(gpuGB - totalGB, 1)} GB headroom). Exact per-token KV size: ${math(`2 \\times ${st.L} \\times ${st.nkv} \\times ${st.dh} \\times ${b}\\,\\text{B} = ${bytesPerToken.toLocaleString()}\\,\\text{B/tok}`)}.`;
     }
 
     sL.addEventListener('input', () => { st.L = parseInt(sL.value, 10); render(); });
@@ -2234,7 +2279,7 @@ const renderLab = (function () {
       host,
       'Interactive Distribution Lab',
       'Forward vs Reverse KL Divergence (Mode-Covering vs Mode-Seeking)',
-      'Fit a unimodal Gaussian Q(x) = N(μ, σ²) to a bimodal target P(x). Watch how D_KL(P‖Q) forces mass over both modes while D_KL(Q‖P) locks onto one mode.'
+      'Fit a unimodal Gaussian \\(Q(x) = \\mathcal{N}(\\mu, \\sigma^2)\\) to a bimodal target \\(P(x)\\). Watch how \\(D_{\\text{KL}}(P\\|Q)\\) forces mass over both modes while \\(D_{\\text{KL}}(Q\\|P)\\) locks onto one mode.'
     );
 
     const st = { mu: 0.0, sigma: 2.32 };
@@ -2242,18 +2287,18 @@ const renderLab = (function () {
     body.innerHTML = `
       <div class="mlq-lab-stage" id="kl-svg-wrap"></div>
       <div class="mlq-legend">
-        <span><i class="mlq-dot" style="background:${C.purple}"></i>Target bimodal P(x)</span>
-        <span><i class="mlq-dot" style="background:${C.mint}"></i>Approximation Q(x) = N(μ, σ²)</span>
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Target bimodal ${math('P(x)')}</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Approximation ${math('Q(x) = \\mathcal{N}(\\mu, \\sigma^2)')}</span>
       </div>
       <div class="mlq-lab-kpis" id="kl-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Q Mean (μ)</span><code id="kl-mu-val">0.00</code></span>
+          <span class="mlq-ctrl-top"><span>${math('Q')} Mean (${math('\\mu')})</span><code id="kl-mu-val">0.00</code></span>
           <input type="range" id="kl-mu" min="-3.50" max="3.50" step="0.05" value="0.00" aria-label="Gaussian mean mu">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Q Std Dev (σ)</span><code id="kl-sig-val">2.32</code></span>
-          <input type="range" id="kl-sig" min="0.35" max="3.50" step="0.05" value="2.32" aria-label="Gaussian standard deviation sigma">
+          <span class="mlq-ctrl-top"><span>${math('Q')} Std Dev (${math('\\sigma')})</span><code id="kl-sig-val">2.32</code></span>
+          <input type="range" id="kl-sig" min="0.35" max="3.50" step="0.01" value="2.32" aria-label="Gaussian standard deviation sigma">
         </label>
       </div>
       <div class="mlq-lab-actions">
@@ -2275,7 +2320,7 @@ const renderLab = (function () {
     const targetP = x => 0.5 * normalPdf(x, -2.2, 0.75) + 0.5 * normalPdf(x, 2.2, 0.75);
 
     function computeKLs(mu, sigma) {
-      const N = 400, xMin = -8, xMax = 8, dx = (xMax - xMin) / N;
+      const N = 640, xMin = -16, xMax = 16, dx = (xMax - xMin) / N;
       let fwd = 0, rev = 0;
       for (let i = 0; i < N; i++) {
         const x = xMin + (i + 0.5) * dx;
@@ -2332,17 +2377,17 @@ const renderLab = (function () {
           : 'Intermediate';
 
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Forward D_KL(P‖Q)</span><span class="mlq-kpi-val purple">${fmt(fwd, 3)} nats</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Reverse D_KL(Q‖P)</span><span class="mlq-kpi-val rose">${fmt(rev, 3)} nats</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Forward ${math('D_{\\text{KL}}(P\\|Q)')}</span><span class="mlq-kpi-val purple">${fmt(fwd, 3)} nats</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Reverse ${math('D_{\\text{KL}}(Q\\|P)')}</span><span class="mlq-kpi-val rose">${fmt(rev, 3)} nats</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Behavior</span><span class="mlq-kpi-val mint">${regime}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Q(0) Valley Mass</span><span class="mlq-kpi-val amber">${fmt(normalPdf(0, st.mu, st.sigma), 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${math('Q(0)')} Valley Mass</span><span class="mlq-kpi-val amber">${fmt(normalPdf(0, st.mu, st.sigma), 3)}</span></div>
       `;
 
       note.innerHTML = regime === 'Mode-Covering'
-        ? `<strong>Forward KL (Zero-Avoiding):</strong> Minimizing E_P[log(P/Q)] forces Q to cover both modes (μ = 0, σ ≈ 2.32), placing high density in the low-probability valley x = 0.`
+        ? `<strong>Forward KL (Zero-Avoiding):</strong> Minimizing ${math('\\mathbb{E}_P[\\log(P/Q)]')} forces ${math('Q')} to cover both modes (${math('\\mu = 0, \\sigma \\approx 2.32')}), placing high density in the low-probability valley ${math('x = 0')}.`
         : regime === 'Mode-Seeking'
-          ? `<strong>Reverse KL (Zero-Forcing):</strong> Minimizing E_Q[log(Q/P)] locks onto one mode (D_KL(Q‖P) ≈ ln 2 ≈ 0.693 nats) while D_KL(P‖Q) explodes (${fmt(fwd, 1)} nats) because Q ignores the other mode.`
-          : `Drag μ and σ or click the 1-click presets to compare the exact Forward KL (moment-matching) vs Reverse KL (single-mode) optima.`;
+          ? `<strong>Reverse KL (Zero-Forcing):</strong> Minimizing ${math('\\mathbb{E}_Q[\\log(Q/P)]')} locks onto one mode (${math('D_{\\text{KL}}(Q\\|P) \\approx \\ln 2 \\approx 0.693')} nats) while ${math('D_{\\text{KL}}(P\\|Q)')} explodes (${fmt(fwd, 1)} nats) because ${math('Q')} ignores the other mode.`
+          : `Drag ${math('\\mu')} and ${math('\\sigma')} or click the 1-click presets to compare the exact Forward KL (moment-matching) vs Reverse KL (single-mode) optima.`;
     }
 
     muSlider.addEventListener('input', () => { st.mu = parseFloat(muSlider.value); render(); });
@@ -2374,7 +2419,7 @@ const renderLab = (function () {
       host,
       'Interactive Decision Lab',
       'Review Budget & Decision Threshold Trade-off',
-      'Slide or drag threshold τ across 10,000 daily shipments (50 actual errors, 100 max reviews). Watch TP/FP/FN/TN, Precision/Recall/F1, and review queue capacity.'
+      'Slide or drag threshold \\(\\tau\\) across 10,000 daily shipments (50 actual errors, 100 max reviews). Watch TP/FP/FN/TN, Precision/Recall/\\(F_1\\), and review queue capacity.'
     );
 
     const N_POS = 50, N_NEG = 9950, BUDGET = 100;
@@ -2386,7 +2431,7 @@ const renderLab = (function () {
       <div class="mlq-lab-stage" id="th-svg-wrap"></div>
       <div class="mlq-legend">
         <span><i class="mlq-dot" style="background:${C.blue}"></i>Clean shipments (9,950)</span>
-        <span><i class="mlq-dot" style="background:${C.rose}"></i>True errors (50) · FP right of τ</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>True errors (50) · FP right of ${math('\\tau')}</span>
         <span><i class="mlq-dot" style="background:${C.mint}"></i>Caught errors (TP)</span>
         <span><i class="mlq-dot" style="background:${C.amber}"></i>Missed errors (FN)</span>
       </div>
@@ -2394,14 +2439,14 @@ const renderLab = (function () {
       <div class="mlq-meter-list" id="th-meters"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Decision Threshold (τ)</span><code id="th-tau-val">0.59</code></span>
+          <span class="mlq-ctrl-top"><span>Decision Threshold (${math('\\tau')})</span><code id="th-tau-val">0.59</code></span>
           <input type="range" id="th-tau" min="0.15" max="0.90" step="0.005" value="0.585" aria-label="Decision threshold tau">
         </label>
       </div>
       <div class="mlq-lab-actions">
         <button class="mlq-btn primary" type="button" id="th-fit">Fit 100-Review Budget</button>
-        <button class="mlq-btn" type="button" id="th-f1">Maximize F1</button>
-        <button class="mlq-btn" type="button" id="th-hi">High Precision (τ = 0.70)</button>
+        <button class="mlq-btn" type="button" id="th-f1">Maximize ${math('F_1')}</button>
+        <button class="mlq-btn" type="button" id="th-hi">High Precision (${math('\\tau = 0.70')})</button>
       </div>
       <div class="mlq-lab-note" id="th-note"></div>
     `;
@@ -2489,14 +2534,14 @@ const renderLab = (function () {
       meters.innerHTML = `
         <div class="mlq-meter"><div class="mlq-meter-top"><span>Precision</span><span>${(m.prec * 100).toFixed(1)}%</span></div><div class="mlq-meter-bar"><i style="width:${(m.prec * 100).toFixed(1)}%;background:${C.purple}"></i></div></div>
         <div class="mlq-meter"><div class="mlq-meter-top"><span>Recall</span><span>${(m.rec * 100).toFixed(1)}%</span></div><div class="mlq-meter-bar"><i style="width:${(m.rec * 100).toFixed(1)}%;background:${C.mint}"></i></div></div>
-        <div class="mlq-meter"><div class="mlq-meter-top"><span>F1 Score</span><span>${(m.f1 * 100).toFixed(1)}%</span></div><div class="mlq-meter-bar"><i style="width:${(m.f1 * 100).toFixed(1)}%;background:${C.blue}"></i></div></div>
+        <div class="mlq-meter"><div class="mlq-meter-top"><span>${math('F_1')} Score</span><span>${(m.f1 * 100).toFixed(1)}%</span></div><div class="mlq-meter-bar"><i style="width:${(m.f1 * 100).toFixed(1)}%;background:${C.blue}"></i></div></div>
         <div class="mlq-meter"><div class="mlq-meter-top"><span>Queue Budget (${overBudget ? 'OVER!' : 'OK'})</span><span>${m.flagged}/${BUDGET}</span></div><div class="mlq-meter-bar"><i style="width:${utilPct.toFixed(1)}%;background:${overBudget ? C.rose : C.amber}"></i></div></div>
       `;
 
       note.className = 'mlq-lab-note ' + (overBudget ? 'danger' : 'ok');
       note.innerHTML = overBudget
-        ? `<strong>Review queue overloaded!</strong> ${m.flagged} shipments exceed the 100-review daily limit by ${m.flagged - BUDGET}. Raise τ to stay within human capacity.`
-        : `<strong>Within budget (${m.flagged}/100 reviews):</strong> Catches ${m.tp}/50 errors (${(m.rec * 100).toFixed(0)}% recall) at ${(m.prec * 100).toFixed(1)}% precision. Net daily value (20×TP − 2×Reviews) = <strong>${m.savings >= 0 ? '+' : ''}${m.savings} units</strong>.`;
+        ? `<strong>Review queue overloaded!</strong> ${m.flagged} shipments exceed the 100-review daily limit by ${m.flagged - BUDGET}. Raise ${math('\\tau')} to stay within human capacity.`
+        : `<strong>Within budget (${m.flagged}/100 reviews):</strong> Catches ${m.tp}/50 errors (${(m.rec * 100).toFixed(0)}% recall) at ${(m.prec * 100).toFixed(1)}% precision. Net daily value (${math('20\\,\\text{TP} - 2\\,\\text{Reviews}')}) = <strong>${m.savings >= 0 ? '+' : ''}${m.savings} units</strong>.`;
     }
 
     // Smooth pointer drag attached once to stable container
@@ -2594,7 +2639,7 @@ const renderLab = (function () {
       <div class="mlq-lab-actions" style="justify-content:space-between">
         <button class="mlq-btn primary" type="button" id="pk-gen">Generate new lengths</button>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:13px;font-weight:700;color:${C.muted}">Context L:</span>
+          <span style="font-size:13px;font-weight:700;color:${C.muted}">Context ${math('L')}:</span>
           <span class="mlq-seg" id="pk-L-seg" role="group" aria-label="Context length L">
             <button type="button" data-l="8">8</button>
             <button type="button" data-l="10" class="active">10</button>
@@ -2740,11 +2785,11 @@ const renderLab = (function () {
           if (qs.pad || ks.pad) {
             cellInfo.textContent = `Slot (${qi}, ${kj}): Padding token — masked out of attention and loss.`;
           } else if (kj > qi) {
-            cellInfo.textContent = `Query ${qi} (D${qs.docId + 1}, pos ${qs.pos}) → Key ${kj}: Future token — causal mask (−∞).`;
+            cellInfo.innerHTML = `Query ${qi} (D${qs.docId + 1}, pos ${qs.pos}) → Key ${kj}: Future token — causal mask (${math('-\\infty')}).`;
           } else if (qs.docId === ks.docId) {
             cellInfo.innerHTML = `<span style="color:${C.mintDark}">ALLOWED:</span> Query ${qi} (D${qs.docId + 1}, pos ${qs.pos}) attends to Key ${kj} (same doc, pos ${ks.pos}).`;
           } else {
-            cellInfo.innerHTML = `<span style="color:${C.roseDark}">BLOCKED (−∞):</span> Query ${qi} (D${qs.docId + 1}) cannot see earlier Key ${kj} (D${ks.docId + 1}) — zero cross-doc leakage!`;
+            cellInfo.innerHTML = `<span style="color:${C.roseDark}">BLOCKED (${math('-\\infty')}):</span> Query ${qi} (D${qs.docId + 1}) cannot see earlier Key ${kj} (D${ks.docId + 1}) — zero cross-doc leakage!`;
           }
         }
       }
@@ -2756,7 +2801,7 @@ const renderLab = (function () {
         <div class="mlq-kpi"><span class="mlq-kpi-label">Valid Targets</span><span class="mlq-kpi-val">${validTargets} tokens</span></div>
       `;
 
-      note.innerHTML = `Packing shrinks <strong>${clampedLens.length} rows → ${rows.length} rows</strong> while the block-diagonal mask (<span style="color:${C.roseDark};font-weight:700">× cells</span>) guarantees <strong>zero cross-document attention</strong> and resets local position IDs at every boundary. Valid next-token targets = ${totalTokens} − ${clampedLens.length} = <strong>${validTargets}</strong> (no cross-join predictions).`;
+      note.innerHTML = `Packing shrinks <strong>${clampedLens.length} rows → ${rows.length} rows</strong> while the block-diagonal mask (<span style="color:${C.roseDark};font-weight:700">× cells</span>) guarantees <strong>zero cross-document attention</strong> and resets local position IDs at every boundary. Valid next-token targets = ${math(`${totalTokens} - ${clampedLens.length} = ${validTargets}`)} (no cross-join predictions).`;
     }
 
     packedWrap.addEventListener('click', e => {
@@ -2800,219 +2845,8 @@ const renderLab = (function () {
   }
 
   /* =========================================================================
-   * 10. FLASH-ATTN (FlashAttention SRAM Tiling Visualizer)
+   * 10. FLASH-ATTN — delegated cleanly to Astra's flashLab(host) in src/flash.js
    * ========================================================================= */
-  function labFlashAttn(host) {
-    const body = makeShell(
-      host,
-      'Interactive Hardware Lab',
-      'FlashAttention SRAM Tiling & Online Softmax',
-      'Scrub through tiled Q_i, K_j, V_j streaming from slow HBM into fast on-chip SRAM. Watch running (m_i, ℓ_i) online softmax eliminate O(N²) HBM writes.'
-    );
-
-    const TILES = 4;
-    // Deterministic local tile score maxima and exp-sums for realistic online softmax rescaling
-    const tileMax = [
-      [1.2, 2.4, 1.9, 3.1],
-      [2.1, 1.5, 2.8, 2.2],
-      [0.9, 1.7, 2.5, 2.5],
-      [1.8, 3.0, 2.1, 1.4]
-    ];
-    const tileSum = [
-      [2.4, 3.1, 2.8, 2.2],
-      [2.7, 2.0, 3.4, 2.5],
-      [1.9, 2.6, 3.0, 2.9],
-      [2.5, 3.2, 2.3, 2.1]
-    ];
-
-    const st = {
-      step: 0, // 0..15 (outer i = floor(step/4), inner j = step%4)
-      N: 4096,
-      playing: false
-    };
-
-    body.innerHTML = `
-      <div class="mlq-lab-stage" id="fa-svg-wrap"></div>
-      <div class="mlq-lab-kpis" id="fa-kpis"></div>
-      <div class="mlq-lab-controls">
-        <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Tiling Step (i, j)</span><code id="fa-step-val">Step 1 / 16 (Q₀ × K₀)</code></span>
-          <input type="range" id="fa-step" min="0" max="15" step="1" value="0" aria-label="FlashAttention tiling step">
-        </label>
-        <div class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Sequence Length (N)</span><code id="fa-n-val">4,096</code></span>
-          <span class="mlq-seg" id="fa-n-seg" role="group" aria-label="Sequence length N">
-            <button type="button" data-n="2048">2k</button>
-            <button type="button" data-n="4096" class="active">4k</button>
-            <button type="button" data-n="8192">8k</button>
-            <button type="button" data-n="16384">16k</button>
-          </span>
-        </div>
-      </div>
-      <div class="mlq-lab-actions">
-        <button class="mlq-btn" type="button" id="fa-prev">Prev</button>
-        <button class="mlq-btn primary" type="button" id="fa-next">Next tile</button>
-        <button class="mlq-btn mint" type="button" id="fa-play">Play</button>
-        <button class="mlq-btn" type="button" id="fa-reset">Reset</button>
-      </div>
-      <div class="mlq-lab-note" id="fa-note"></div>
-    `;
-
-    const svgWrap = body.querySelector('#fa-svg-wrap');
-    const kpis = body.querySelector('#fa-kpis');
-    const stepSlider = body.querySelector('#fa-step');
-    const stepVal = body.querySelector('#fa-step-val');
-    const nVal = body.querySelector('#fa-n-val');
-    const btnPlay = body.querySelector('#fa-play');
-    const note = body.querySelector('#fa-note');
-
-    let timer = null;
-    function stopPlay() {
-      st.playing = false;
-      if (timer) { clearInterval(timer); timer = null; }
-      btnPlay.textContent = 'Play';
-    }
-    addCleanup(stopPlay);
-
-    function onlineState(i, j) {
-      let mPrev = -Infinity, lPrev = 0;
-      let mNew = -Infinity, lNew = 0, rescale = 0;
-      for (let k = 0; k <= j; k++) {
-        mPrev = mNew;
-        lPrev = lNew;
-        const mij = tileMax[i][k];
-        mNew = Math.max(mPrev, mij);
-        rescale = k === 0 ? 0 : Math.exp(mPrev - mNew);
-        const pScale = Math.exp(mij - mNew);
-        lNew = rescale * lPrev + pScale * tileSum[i][k];
-      }
-      return { mPrev, lPrev, mNew, lNew, rescale, mij: tileMax[i][j] };
-    }
-
-    function render() {
-      const i = Math.floor(st.step / TILES);
-      const j = st.step % TILES;
-      const doneRow = j === TILES - 1;
-      const os = onlineState(i, j);
-      stepVal.textContent = `Step ${st.step + 1}/16 (Q${i} × K${j})`;
-      nVal.textContent = st.N.toLocaleString();
-
-      // HBM Traffic Calculation (FP16 = 2 bytes, d = 128, SRAM M = 100 KB -> B_c = floor(M/(4*d*2)) ~ 96 -> ~100)
-      const d = 128, bytes = 2;
-      const Mbytes = 100 * 1024;
-      const Bc = Math.max(32, Math.floor(Mbytes / (4 * d * bytes))); // ~102
-      const Br = Math.min(Bc, d);
-      const Tr = Math.ceil(st.N / Br);
-      // Standard Attention: read Q,K,V (3Nd) + write S (N^2) + read S (N^2) + write P (N^2) + read P (N^2) + write O (Nd) = 4Nd + 4N^2
-      const stdMB = (4 * st.N * d + 4 * st.N * st.N) * bytes / (1024 * 1024);
-      // FlashAttention: read Q,O + write O (2Nd) + Tr passes reading K,V (2*Tr*Nd) ≈ O(N^2 d / M)
-      const flashMB = (2 * st.N * d + 2 * Tr * st.N * d) * bytes / (1024 * 1024);
-      const ratio = stdMB / flashMB;
-
-      const W = 640, H = 278;
-      // Draw HBM block on left, SRAM block on right, comparison bars at bottom
-      const block = (x, y, w, h, lbl, fill, active, done = false) => `
-        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${active ? fill : done ? C.mintSoft : '#fff'}" stroke="${active ? C.ink : done ? C.mint : '#cfd3e6'}" stroke-width="${active ? 2.4 : 1.3}"/>
-        <text x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${active ? '#fff' : done ? C.mintDark : C.ink}">${lbl}</text>
-      `;
-
-      let hbmBlocks = '';
-      for (let t = 0; t < TILES; t++) {
-        hbmBlocks += block(26, 48 + t * 32, 46, 26, `Q${t}`, C.purple, t === i, t < i);
-        hbmBlocks += block(84, 48 + t * 32, 54, 26, `K${t},V${t}`, C.amber, t === j, false);
-        const oDone = t < i || (t === i && doneRow);
-        hbmBlocks += block(150, 48 + t * 32, 46, 26, `O${t}`, C.mint, t === i && doneRow, oDone);
-      }
-
-      // Comparison bars at bottom (y=198..264)
-      const bL = 136, bW = 478;
-      const flashW = Math.max(12, bW * (flashMB / stdMB));
-
-      svgWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FlashAttention SRAM tiling flow and HBM traffic comparison">
-        <!-- Slow HBM box -->
-        <rect x="14" y="14" width="196" height="168" rx="12" fill="#f1f2fa" stroke="#cfd3e6" stroke-width="1.5"/>
-        <text x="26" y="34" font-size="11" font-weight="800" fill="${C.roseDark}">SLOW HBM (~3 TB/s)</text>
-        ${hbmBlocks}
-
-        <!-- Streaming arrows -->
-        <path d="M 212 72 L 266 72" stroke="${C.purple}" stroke-width="3" stroke-linecap="round"/>
-        <polygon points="274,72 264,66 264,78" fill="${C.purple}"/>
-        <text x="241" y="64" text-anchor="middle" font-size="10" font-weight="800" fill="${C.purpleDark}">Q${i}, K${j}, V${j}</text>
-
-        <path d="M 274 134 L 220 134" stroke="${doneRow ? C.mint : '#c8cde0'}" stroke-width="${doneRow ? 3 : 2}" stroke-dasharray="${doneRow ? '' : '4 3'}" stroke-linecap="round"/>
-        <polygon points="212,134 222,128 222,140" fill="${doneRow ? C.mint : '#c8cde0'}"/>
-        <text x="243" y="150" text-anchor="middle" font-size="9.5" font-weight="800" fill="${doneRow ? C.mintDark : C.muted}">${doneRow ? `Write O${i}` : 'No S/P write!'}</text>
-
-        <!-- Fast SRAM box -->
-        <rect x="278" y="14" width="348" height="168" rx="12" fill="#edfaf7" stroke="${C.mint}" stroke-width="2"/>
-        <text x="292" y="34" font-size="11" font-weight="800" fill="${C.mintDark}">FAST ON-CHIP SRAM (~19 TB/s, 100 KB)</text>
-
-        <!-- Mini tile S_ij -->
-        <rect x="292" y="48" width="108" height="114" rx="9" fill="#fff" stroke="#bfe8df"/>
-        <text x="346" y="66" text-anchor="middle" font-size="11" font-weight="800" fill="${C.ink}">Tile S_${i},${j} = Q${i}K${j}ᵀ</text>
-        <rect x="308" y="76" width="76" height="52" rx="6" fill="${C.purpleSoft}" stroke="${C.purple}"/>
-        <text x="346" y="100" text-anchor="middle" font-size="11" font-weight="800" fill="${C.purpleDark}">max = ${fmt(os.mij, 1)}</text>
-        <text x="346" y="116" text-anchor="middle" font-size="10" fill="${C.muted}">Fused in SRAM</text>
-        <text x="346" y="149" text-anchor="middle" font-size="10" font-weight="700" fill="${C.mintDark}">B_r×B_c tile only</text>
-
-        <!-- Online Softmax Registers -->
-        <rect x="412" y="48" width="200" height="114" rx="9" fill="#fff" stroke="#bfe8df"/>
-        <text x="424" y="66" font-size="11" font-weight="800" fill="${C.ink}">Online Softmax State (Row i=${i})</text>
-        <text x="424" y="88" font-size="11.5" font-weight="700" fill="${C.purpleDark}">m_${i}: ${j === 0 ? '−∞' : fmt(os.mPrev, 2)} → ${fmt(os.mNew, 2)}</text>
-        <text x="424" y="108" font-size="11.5" font-weight="700" fill="${C.mintDark}">ℓ_${i}: ${fmt(os.lPrev, 2)} → ${fmt(os.lNew, 2)}</text>
-        <text x="424" y="128" font-size="11" font-weight="700" fill="${C.amberDark}">Rescale e^(m_old−m_new) = ${j === 0 ? 'init' : fmt(os.rescale, 3)}</text>
-        <text x="424" y="149" font-size="10" fill="${C.muted}">${doneRow ? `O_${i} finalized & flushed to HBM!` : `Accumulating O_${i} on-chip (${j + 1}/4)`}</text>
-
-        <!-- HBM Traffic Comparison Bars -->
-        <text x="16" y="214" font-size="11" font-weight="800" fill="${C.roseDark}">Standard O(N²)</text>
-        <rect x="${bL}" y="201" width="${bW}" height="18" rx="6" fill="${C.rose}"/>
-        <text x="${bL + bW - 8}" y="214" text-anchor="end" font-size="10.5" font-weight="800" fill="#fff">${fmt(stdMB, 1)} MB HBM</text>
-
-        <text x="16" y="246" font-size="11" font-weight="800" fill="${C.mintDark}">Flash O(N²d/M)</text>
-        <rect x="${bL}" y="233" width="${bW}" height="18" rx="6" fill="#eaecf6"/>
-        <rect x="${bL}" y="233" width="${flashW.toFixed(1)}" height="18" rx="6" fill="${C.mint}"/>
-        ${flashW > 220
-          ? `<text x="${(bL + flashW - 8).toFixed(1)}" y="246" text-anchor="end" font-size="10.5" font-weight="800" fill="#fff">${fmt(flashMB, 1)} MB (${fmt(ratio, 1)}× less HBM)</text>`
-          : `<text x="${(bL + flashW + 8).toFixed(1)}" y="246" font-size="10.5" font-weight="800" fill="${C.mintDark}">${fmt(flashMB, 1)} MB (${fmt(ratio, 1)}× less HBM I/O!)</text>`}
-      </svg>`;
-
-      kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Active Tile</span><span class="mlq-kpi-val purple">Q${i} × (K${j}, V${j})</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Running m / ℓ</span><span class="mlq-kpi-val mint">${fmt(os.mNew, 2)} / ${fmt(os.lNew, 2)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Standard HBM</span><span class="mlq-kpi-val rose">${fmt(stdMB, 1)} MB</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Flash HBM</span><span class="mlq-kpi-val mint">${fmt(flashMB, 1)} MB (${fmt(ratio, 1)}×)</span></div>
-      `;
-
-      note.className = 'mlq-lab-note ' + (doneRow ? 'ok' : '');
-      note.innerHTML = doneRow
-        ? `<strong>Row O${i} complete!</strong> All 4 key/value blocks were fused in SRAM; O${i} writes to HBM once without ever materializing the full N×N attention matrix.`
-        : `Tile <strong>S_${i},${j}</strong> stays inside SRAM. Online softmax rescales prior accumulator by <code>e^(m_old − m_new) = ${j === 0 ? 'init' : fmt(os.rescale, 3)}</code> so the final result is mathematically exact.`;
-    }
-
-    stepSlider.addEventListener('input', () => { stopPlay(); st.step = parseInt(stepSlider.value, 10); render(); });
-    body.querySelector('#fa-prev').addEventListener('click', () => { stopPlay(); st.step = (st.step + 15) % 16; stepSlider.value = String(st.step); render(); });
-    body.querySelector('#fa-next').addEventListener('click', () => { stopPlay(); st.step = (st.step + 1) % 16; stepSlider.value = String(st.step); render(); });
-    body.querySelector('#fa-reset').addEventListener('click', () => { stopPlay(); st.step = 0; stepSlider.value = '0'; render(); });
-    btnPlay.addEventListener('click', () => {
-      if (st.playing) { stopPlay(); return; }
-      st.playing = true;
-      btnPlay.textContent = 'Pause';
-      timer = setInterval(() => {
-        st.step = (st.step + 1) % 16;
-        stepSlider.value = String(st.step);
-        render();
-      }, 650);
-    });
-    body.querySelector('#fa-n-seg').addEventListener('click', e => {
-      const btn = e.target.closest('button[data-n]');
-      if (!btn) return;
-      st.N = parseInt(btn.dataset.n, 10);
-      body.querySelectorAll('#fa-n-seg button').forEach(b => b.classList.toggle('active', b === btn));
-      render();
-    });
-
-    render();
-  }
 
   /* =========================================================================
    * 11. SPEC-DECODE (Speculative Decoding Speedup Lab)
@@ -3021,8 +2855,8 @@ const renderLab = (function () {
     const body = makeShell(
       host,
       'Interactive Inference Lab',
-      'Speculative Decoding Speedup & Optimal Draft Length K*',
-      'Balance per-token acceptance α, draft length K, and draft/target cost ratio c to maximize lossless wall-clock speedup.'
+      'Speculative Decoding Speedup & Optimal Draft Length \\(K^*\\)',
+      'Balance per-token acceptance \\(\\alpha\\), draft length \\(K\\), and draft/target cost ratio \\(c\\) to maximize lossless speedup \\(\\frac{1-\\alpha^{K+1}}{(1-\\alpha)(Kc+1)}\\).'
     );
 
     const st = { alpha: 0.80, K: 5, c: 0.08 };
@@ -3032,27 +2866,27 @@ const renderLab = (function () {
       <div class="mlq-legend">
         <span><i class="mlq-dot" style="background:${C.purple}"></i>Net Wall-Clock Speedup</span>
         <span><i class="mlq-dot" style="background:${C.mint}"></i>Expected Tokens / Step</span>
-        <span><i class="mlq-dot" style="background:${C.amber}"></i>Optimal Draft Length K*</span>
+        <span><i class="mlq-dot" style="background:${C.amber}"></i>Optimal Draft Length ${math('K^*')}</span>
       </div>
       <div class="mlq-lab-kpis" id="sd-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Acceptance Rate (α)</span><code id="sd-a-val">0.80</code></span>
+          <span class="mlq-ctrl-top"><span>Acceptance Rate (${math('\\alpha')})</span><code id="sd-a-val">0.80</code></span>
           <input type="range" id="sd-a" min="0.30" max="0.98" step="0.01" value="0.80" aria-label="Per-token acceptance rate alpha">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Draft Length (K)</span><code id="sd-k-val">5</code></span>
+          <span class="mlq-ctrl-top"><span>Draft Length (${math('K')})</span><code id="sd-k-val">5</code></span>
           <input type="range" id="sd-k" min="1" max="10" step="1" value="5" aria-label="Draft length K">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Draft/Target Cost Ratio (c)</span><code id="sd-c-val">0.08</code></span>
+          <span class="mlq-ctrl-top"><span>Draft/Target Cost Ratio (${math('c')})</span><code id="sd-c-val">0.08</code></span>
           <input type="range" id="sd-c" min="0.02" max="0.35" step="0.01" value="0.08" aria-label="Draft to target cost ratio c">
         </label>
       </div>
       <div class="mlq-lab-actions">
-        <button class="mlq-btn primary" type="button" id="sd-opt">Jump to Optimal K*</button>
-        <button class="mlq-btn" type="button" id="sd-good">Well-Matched Draft (α=0.88, c=0.06)</button>
-        <button class="mlq-btn" type="button" id="sd-bad">Slow Mismatched Draft (α=0.45, c=0.22)</button>
+        <button class="mlq-btn primary" type="button" id="sd-opt">Jump to Optimal ${math('K^*')}</button>
+        <button class="mlq-btn" type="button" id="sd-good">Well-Matched Draft (${math('\\alpha=0.88, c=0.06')})</button>
+        <button class="mlq-btn" type="button" id="sd-bad">Slow Mismatched Draft (${math('\\alpha=0.45, c=0.22')})</button>
       </div>
       <div class="mlq-lab-note" id="sd-note"></div>
     `;
@@ -3121,7 +2955,7 @@ const renderLab = (function () {
 
         <!-- Optimal K* marker -->
         <circle cx="${xOf(Kstar).toFixed(1)}" cy="${yOf(maxSpd).toFixed(1)}" r="8" fill="${C.amberSoft}" stroke="${C.amber}" stroke-width="2.2"/>
-        <text x="${xOf(Kstar).toFixed(1)}" y="${Math.max(15, yOf(maxSpd) - 13).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${C.amberDark}">K*=${Kstar} (${fmt(maxSpd, 2)}×)</text>
+        <text x="${xOf(Kstar).toFixed(1)}" y="${Math.max(15, yOf(maxSpd) - 13).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${C.amberDark}">${svgSup('K', '*', `=${Kstar} (${fmt(maxSpd, 2)}×)`)}</text>
 
         <!-- Current K marker -->
         <line x1="${xOf(st.K).toFixed(1)}" y1="${pT}" x2="${xOf(st.K).toFixed(1)}" y2="${yOf(0).toFixed(1)}" stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="3 3"/>
@@ -3131,16 +2965,16 @@ const renderLab = (function () {
 
       const draftShare = (st.K * st.c) / (st.K * st.c + 1) * 100;
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">E[tokens / step]</span><span class="mlq-kpi-val mint">${fmt(curExp, 2)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Net Speedup @ K=${st.K}</span><span class="mlq-kpi-val ${curSpd >= 1 ? 'purple' : 'rose'}">${fmt(curSpd, 2)}×</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Optimal K*</span><span class="mlq-kpi-val amber">K* = ${Kstar} (${fmt(maxSpd, 2)}×)</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${math('\\mathbb{E}[\\text{tokens/step}]')}</span><span class="mlq-kpi-val mint">${fmt(curExp, 2)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Speedup @ ${math(`K=${st.K}`)}</span><span class="mlq-kpi-val ${curSpd >= 1 ? 'purple' : 'rose'}">${fmt(curSpd, 2)}×</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Optimal ${math('K^*')}</span><span class="mlq-kpi-val amber">${math(`K^*=${Kstar}`)} (${fmt(maxSpd, 2)}×)</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Draft Cost Share</span><span class="mlq-kpi-val">${fmt(draftShare, 1)}%</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (curSpd < 1 ? 'danger' : 'ok');
       note.innerHTML = curSpd < 1
-        ? `<strong>Net slowdown (${fmt(curSpd, 2)}× &lt; 1.0×)!</strong> Draft overhead (K·c = ${fmt(st.K * st.c, 2)}) outweighs the ${fmt(curExp, 2)} expected accepted tokens. Reduce K or use a faster/better-aligned draft model.`
-        : `<strong>Lossless ${fmt(curSpd, 2)}× speedup:</strong> Exact rejection sampling preserves the target model’s output distribution identically while emitting <strong>${fmt(curExp, 2)} tokens per target verification step</strong> (peak ${fmt(maxSpd, 2)}× at K* = ${Kstar}).`;
+        ? `<strong>Net slowdown (${fmt(curSpd, 2)}× &lt; 1.0×)!</strong> Draft overhead (${math(`Kc = ${fmt(st.K * st.c, 2)}`)}) outweighs the ${fmt(curExp, 2)} expected accepted tokens. Reduce ${math('K')} or use a faster/better-aligned draft model.`
+        : `<strong>Lossless ${fmt(curSpd, 2)}× speedup:</strong> Exact rejection sampling preserves the target model’s distribution identically while emitting ${math(`\\frac{1-\\alpha^{K+1}}{1-\\alpha} = ${fmt(curExp, 2)}`)} tokens per verification step (peak ${fmt(maxSpd, 2)}× at ${math(`K^* = ${Kstar}`)}).`;
 
       return Kstar;
     }
@@ -3173,7 +3007,7 @@ const renderLab = (function () {
       host,
       'Interactive Architecture Lab',
       'LoRA & QLoRA Rank Decomposition and Memory Visualizer',
-      'Explore W + (α/r)BA across hidden dimension d, rank r, layers L, and BF16 vs NF4 base quantization, plus zero-overhead inference weight merging.'
+      'Explore \\(\\Delta W = (\\alpha/r)BA\\) across hidden dimension \\(d\\), rank \\(r\\), layers \\(L\\), and BF16 vs NF4 base quantization, plus zero-overhead inference weight merging.'
     );
 
     const dSteps = [1024, 2048, 4096, 8192];
@@ -3191,15 +3025,15 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="lr-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Hidden dim (d)</span><code id="lr-d-val">4,096</code></span>
+          <span class="mlq-ctrl-top"><span>Hidden dim (${math('d')})</span><code id="lr-d-val">4,096</code></span>
           <input type="range" id="lr-d" min="0" max="3" step="1" value="2" aria-label="Hidden dimension d">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>LoRA Rank (r)</span><code id="lr-r-val">16</code></span>
+          <span class="mlq-ctrl-top"><span>LoRA Rank (${math('r')})</span><code id="lr-r-val">16</code></span>
           <input type="range" id="lr-r" min="0" max="5" step="1" value="2" aria-label="LoRA rank r">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Transformer Layers (L)</span><code id="lr-l-val">32</code></span>
+          <span class="mlq-ctrl-top"><span>Transformer Layers (${math('L')})</span><code id="lr-l-val">32</code></span>
           <input type="range" id="lr-l" min="12" max="80" step="4" value="32" aria-label="Number of layers L">
         </label>
       </div>
@@ -3208,7 +3042,7 @@ const renderLab = (function () {
           <button type="button" data-q="BF16" class="active">BF16 Base (LoRA)</button>
           <button type="button" data-q="NF4">NF4 Base (QLoRA)</button>
         </span>
-        <button class="mlq-btn primary" type="button" id="lr-merge">Inference: Unmerged → Merge W′</button>
+        <button class="mlq-btn primary" type="button" id="lr-merge">Inference: Unmerged → Merge ${math("W'")}</button>
       </div>
       <div class="mlq-lab-note" id="lr-note"></div>
     `;
@@ -3248,9 +3082,9 @@ const renderLab = (function () {
       const memSavingsPct = (1 - loraTotalGB / fullFtGB) * 100;
       const adamRatio = fullAdamGB / Math.max(1e-9, loraAdamGB);
 
-      btnMerge.textContent = st.merged
-        ? 'Merged: W′ = W + (α/r)BA (0% latency)'
-        : 'Inference: Unmerged → Merge W′';
+      btnMerge.innerHTML = st.merged
+        ? `Merged: ${math("W' = W + (\\alpha/r)BA")} (0% latency)`
+        : `Inference: Unmerged → Merge ${math("W'")}`;
       btnMerge.classList.toggle('mint', st.merged);
       btnMerge.classList.toggle('primary', !st.merged);
 
@@ -3335,15 +3169,15 @@ const renderLab = (function () {
 
       kpis.innerHTML = `
         <div class="mlq-kpi"><span class="mlq-kpi-label">Trainable Params</span><span class="mlq-kpi-val purple">${(loraParams / 1e6).toFixed(1)}M (${fmt(trainPctFull, 2)}%)</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Rank Ratio (2r / d)</span><span class="mlq-kpi-val mint">${fmt(trainPctAdapted, 2)}% of W</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Rank Ratio (${math('2r / d')})</span><span class="mlq-kpi-val mint">${fmt(trainPctAdapted, 2)}% of ${math('W')}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">AdamW State Drop</span><span class="mlq-kpi-val amber">${fmt(adamRatio, 0)}× smaller</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Total Train Memory</span><span class="mlq-kpi-val">${fmt(loraTotalGB, 1)} vs ${fmt(fullFtGB, 1)} GB</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (st.merged ? 'ok' : '');
       note.innerHTML = st.merged
-        ? `<strong>Zero-overhead serving active:</strong> Merging <code>W′ = W + (α/r)BA</code> collapses the low-rank branch into the original ${d}×${d} matmul. Because B starts at 0, training begins at the exact pretrained function.`
-        : `With <strong>r = ${r}</strong> on <strong>d = ${d.toLocaleString()}</strong> across ${L} layers (${(baseParams / 1e9).toFixed(1)}B base params), AdamW optimizer states shrink from <strong>${fmt(fullAdamGB, 1)} GB → ${fmt(loraAdamGB, 2)} GB</strong> (${fmt(adamRatio, 0)}× reduction).`;
+        ? `<strong>Zero-overhead serving active:</strong> Merging ${math("W' = W + (\\alpha/r)BA")} collapses the low-rank branch into the original ${math(`${d}\\times ${d}`)} matmul. Because ${math('B = 0')} at init, training starts at the exact pretrained function.`
+        : `With ${math(`r = ${r}`)} on ${math(`d = ${d.toLocaleString()}`)} across ${math(`L = ${L}`)} layers (${math('4 \\cdot 2Ldr = ' + (loraParams / 1e6).toFixed(1) + '\\text{M}')} params across Q/K/V/O; ${(baseParams / 1e9).toFixed(1)}B base), AdamW optimizer states shrink from <strong>${fmt(fullAdamGB, 1)} GB → ${fmt(loraAdamGB, 2)} GB</strong> (${fmt(adamRatio, 0)}× reduction).`;
     }
 
     sD.addEventListener('input', () => { st.dIdx = parseInt(sD.value, 10); render(); });
@@ -3477,7 +3311,7 @@ const renderLab = (function () {
         <rect x="${gX}" y="214" width="${gW}" height="16" rx="5" fill="#e9ecf7"/>
         <rect x="${gX}" y="214" width="${nvW.toFixed(1)}" height="16" rx="5" fill="${C.rose}"/>
         <text x="${(gX + nvW + 6).toFixed(1)}" y="226" font-size="10" font-weight="800" fill="${C.roseDark}">${fmt(naiveGrad, 3)}</text>
-        <text x="12" y="247" font-size="9.5" font-weight="700" fill="${C.muted}">Fix: scale rank loss by W / ΣN_r before DDP all_reduce</text>
+        <text x="12" y="247" font-size="9.5" font-weight="700" fill="${C.muted}">Fix: scale rank loss by W / Σ${svgSub('N', 'r')} before DDP All-Reduce</text>
       </svg>`;
 
       // Right SVG: Backward Compute vs Ring All-Reduce Overlap Timeline
@@ -3552,14 +3386,14 @@ const renderLab = (function () {
       kpis.innerHTML = `
         <div class="mlq-kpi"><span class="mlq-kpi-label">Weighted Grad</span><span class="mlq-kpi-val mint">${fmt(exactGrad, 3)}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Naive Bias Error</span><span class="mlq-kpi-val ${biasPct > 5 ? 'rose' : 'mint'}">${fmt(biasPct, 1)}%</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Ring Volume Factor</span><span class="mlq-kpi-val purple">${fmt(ringFactor, 2)}× M</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Ring Vol ${math('2\\frac{W-1}{W}M')}</span><span class="mlq-kpi-val purple">${fmt(ringFactor, 2)}× ${math('M')}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Overlap Step Saved</span><span class="mlq-kpi-val amber">−${fmt(savedPct, 1)}%</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (biasPct > 10 ? 'danger' : biasPct > 1 ? 'warn' : 'ok');
       note.innerHTML = biasPct < 0.5
         ? `<strong>Balanced shards (1.0× skew):</strong> Naive rank averaging matches the global token mean. Bucketed DDP (${st.bucketMB} MB buckets) hides <strong>${fmt(totalCommMs - exposedBucketMs, 1)} ms</strong> of Ring All-Reduce behind backward compute.`
-        : `<strong>Naive DDP is biased by ${fmt(biasPct, 1)}%!</strong> Rank 0 holds ${ranks[0].tokens} valid tokens while Rank ${W - 1} holds ${ranks[W - 1].tokens}, yet unweighted averaging gives both 1/${W} weight. All-reduce total valid tokens <code>N_tot = ${totalTokens}</code> first and scale each rank’s loss sum by <code>W / N_tot</code>.`;
+        : `<strong>Naive DDP is biased by ${fmt(biasPct, 1)}%!</strong> Rank 0 holds ${ranks[0].tokens} valid tokens while Rank ${W - 1} holds ${ranks[W - 1].tokens}, yet unweighted averaging gives both ${math(`1/${W}`)} weight. All-reduce total valid tokens ${math(`N_{\\text{tot}} = ${totalTokens}`)} first and scale each rank’s loss sum by ${math('W / N_{\\text{tot}}')}.`;
     }
 
     skSlider.addEventListener('input', () => { st.skew = parseFloat(skSlider.value); render(); });
@@ -3584,10 +3418,10 @@ const renderLab = (function () {
     const body = makeShell(
       host,
       isRms ? 'Numerical Stability & Norm Lab' : 'Distributed Normalization Lab',
-      isRms ? 'RMSNorm BF16 vs FP32 Accumulation & Norm Axes' : 'SyncBatchNorm vs LayerNorm vs RMSNorm ([B, T, C] Slices)',
+      isRms ? 'RMSNorm BF16 vs FP32 Accumulation & Norm Axes' : 'SyncBatchNorm vs LayerNorm vs RMSNorm (\\([B, T, C]\\) Slices)',
       isRms
-        ? 'Inspect which [B, T, C] axes each normalization reduces over, and toggle BF16 vs FP32 variance accumulation to catch silent precision collapse.'
-        : 'Visualize [B, T, C] reduction slices across GPUs, watch local BatchNorm variance noise spike at small B=2, and compare SyncBN, LayerNorm, and RMSNorm.'
+        ? 'Inspect which \\([B, T, C]\\) axes each normalization reduces over, and toggle BF16 vs FP32 variance accumulation to catch silent precision collapse.'
+        : 'Visualize \\([B, T, C]\\) reduction slices across GPUs, watch local BatchNorm variance noise spike at small \\(B=2\\), and compare SyncBN, LayerNorm, and RMSNorm.'
     );
 
     const st = {
@@ -3610,7 +3444,7 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="nm-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Per-GPU Batch Size (B)</span><code id="nm-b-val">${st.B}</code></span>
+          <span class="mlq-ctrl-top"><span>Per-GPU Batch Size (${math('B')})</span><code id="nm-b-val">${st.B}</code></span>
           <input type="range" id="nm-b" min="1" max="32" step="1" value="${st.B}" aria-label="Per-GPU batch size B">
         </label>
         <label class="mlq-ctrl">
@@ -3719,9 +3553,18 @@ const renderLab = (function () {
         cubesSvg += `<text x="170" y="198" text-anchor="middle" font-size="10" font-weight="700" fill="${C.mintDark}">${st.norm === 'rmsnorm' ? 'No mean subtraction: x / sqrt(mean(x²) + ε)' : 'Per-token mean & var over C: independent of B!'}</text>`;
       }
 
-      const axesLabel = st.norm === 'localbn' ? '(B_local, T)' : st.norm === 'syncbn' ? '(W·B_local, T)' : '(C) per token';
+      const axesSvg = st.norm === 'localbn'
+        ? `(${svgSub('B', 'local', ', T)')}`
+        : st.norm === 'syncbn'
+          ? `(W·${svgSub('B', 'local', ', T)')}`
+          : '(C) per token';
+      const axesHtml = st.norm === 'localbn'
+        ? math('(B_{\\text{local}}, T)')
+        : st.norm === 'syncbn'
+          ? math('(W\\cdot B_{\\text{local}}, T)')
+          : `${math('(C)')} / tok`;
       cubeWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="3D tensor slice visualization for ${safeEsc(st.norm)}">
-        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">TENSOR [B, T, C] — REDUCE OVER ${axesLabel}</text>
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">TENSOR [B, T, C] — REDUCE OVER ${axesSvg}</text>
         ${cubesSvg}
         <text x="12" y="236" font-size="9.5" font-weight="700" fill="${C.muted}">${isBn ? 'Channel c=1 highlighted across batch & tokens' : 'Batch size B has zero effect on normalized output'}</text>
       </svg>`;
@@ -3766,21 +3609,21 @@ const renderLab = (function () {
 
       const syncWarn = st.norm === 'localbn' && st.B <= 4;
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Reduced Axes</span><span class="mlq-kpi-val purple">${axesLabel}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Effective Batch</span><span class="mlq-kpi-val ${syncWarn ? 'rose' : 'mint'}">${isBn ? effB + ' samples' : 'B-invariant'}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Reduced Axes</span><span class="mlq-kpi-val purple">${axesHtml}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Effective Batch</span><span class="mlq-kpi-val ${syncWarn ? 'rose' : 'mint'}">${isBn ? effB + ' samples' : `${math('B')}-invariant`}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Var Noise (CV)</span><span class="mlq-kpi-val ${syncWarn ? 'rose' : 'mint'}">${fmt(curNoise * 100, 1)}%</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">${st.dtype.toUpperCase()} Accum Error</span><span class="mlq-kpi-val ${sim.relErr > 1 ? 'rose' : 'mint'}">${fmt(sim.relErr, 2)}%</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (sim.relErr > 1 || syncWarn ? 'danger' : 'ok');
       if (st.dtype === 'bf16' && sim.relErr > 1) {
-        note.innerHTML = `<strong>BF16 Accumulation Drift (${fmt(sim.relErr, 2)}%):</strong> With only 7 mantissa bits (ε ≈ 7.8×10⁻³), summing 2048 squared activations in BF16 drops small terms once the running sum grows large! Upcast <code>x_fp32 = x.float()</code> before <code>.pow(2).mean()</code> and <code>rsqrt(ms + eps)</code>.`;
+        note.innerHTML = `<strong>BF16 Accumulation Drift (${fmt(sim.relErr, 2)}%):</strong> With only 7 mantissa bits (${math('\\varepsilon \\approx 7.8 \\times 10^{-3}')}), summing 2048 squared activations in BF16 drops small terms once the running sum grows large! Upcast <code>x_fp32 = x.float()</code> before <code>.pow(2).mean()</code> and <code>rsqrt(ms + eps)</code>.`;
       } else if (syncWarn) {
-        note.innerHTML = `<strong>Small-Batch Instability at B=${st.B}:</strong> Local BatchNorm variance noise spikes to <strong>${fmt(curNoise * 100, 1)}%</strong>. Switching to <strong>SyncBN</strong> all-reduces <code>(N_k, Σx_k, Σx_k²)</code> — never average local variances directly because that drops the between-shard mean term <code>(μ_k − μ)²</code>!`;
+        note.innerHTML = `<strong>Small-Batch Instability at ${math(`B = ${st.B}`)}:</strong> Local BatchNorm variance noise spikes to <strong>${fmt(curNoise * 100, 1)}%</strong>. Switching to <strong>SyncBN</strong> all-reduces ${math('(N_k, \\sum x_k, \\sum x_k^2)')} — never average local variances directly because that drops the between-shard mean term ${math('(\\mu_k - \\mu)^2')}!`;
       } else if (isSync) {
-        note.innerHTML = `<strong>SyncBatchNorm active:</strong> Exact global variance combines shards via <code>Var = E[X²] − (E[X])²</code> (or Chan’s parallel merge with <code>(μ_k − μ)²</code>), cutting noise from ${fmt(noiseOf(st.B) * 100, 1)}% down to <strong>${fmt(curNoise * 100, 1)}%</strong>.`;
+        note.innerHTML = `<strong>SyncBatchNorm active:</strong> Exact global variance combines shards via ${math('\\operatorname{Var}(X) = \\mathbb{E}[X^2] - (\\mathbb{E}[X])^2')} (or Chan’s parallel merge with ${math('(\\mu_k - \\mu)^2')}), cutting noise from ${fmt(noiseOf(st.B) * 100, 1)}% down to <strong>${fmt(curNoise * 100, 1)}%</strong>.`;
       } else {
-        note.innerHTML = `<strong>${st.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'} + FP32 accumulation:</strong> Normalizing across channels <code>C</code> per token eliminates cross-GPU batch sync entirely, and FP32 variance/RMS accumulation keeps numerical error at <strong>0.00%</strong>.`;
+        note.innerHTML = `<strong>${st.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm'} + FP32 accumulation:</strong> Normalizing across channels ${math('C')} per token eliminates cross-GPU batch sync entirely, and FP32 variance/RMS accumulation keeps numerical error at <strong>0.00%</strong>.`;
       }
     }
 
@@ -3811,7 +3654,7 @@ const renderLab = (function () {
       host,
       'Mixed-Precision Debugger',
       'First-NaN Mixed-Precision & GradScaler Telemetry',
-      'Sweep max logit magnitude, dtype (FP16 vs BF16 vs FP32), and loss scale 2^k to pinpoint the exact operator where Inf/NaN first appears—then fix it.'
+      'Sweep max logit magnitude, dtype (FP16 vs BF16 vs FP32), and loss scale \\(2^k\\) to pinpoint the exact operator where \\(\\text{Inf}/\\text{NaN}\\) first appears—then fix it.'
     );
 
     const st = {
@@ -3828,21 +3671,21 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="nan-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Max Logit Magnitude max|x|</span><code id="nan-x-val">18</code></span>
+          <span class="mlq-ctrl-top"><span>Max Logit Magnitude ${math('\\max|x|')}</span><code id="nan-x-val">18</code></span>
           <input type="range" id="nan-x" min="10" max="100" step="1" value="18" aria-label="Maximum logit magnitude">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>GradScaler Loss Scale (2^k)</span><code id="nan-s-val">2¹² (4,096)</code></span>
+          <span class="mlq-ctrl-top"><span>GradScaler Loss Scale (${math('2^k')})</span><code id="nan-s-val">2¹² (4,096)</code></span>
           <input type="range" id="nan-s" min="0" max="16" step="1" value="12" aria-label="GradScaler loss scale exponent">
         </label>
       </div>
       <div class="mlq-lab-actions">
         <span class="mlq-seg" id="nan-dt-seg" role="group" aria-label="Floating-point dtype">
           <button type="button" data-d="fp16" class="active">FP16 (max 65,504)</button>
-          <button type="button" data-d="bf16">BF16 (max 3.4e38)</button>
-          <button type="button" data-d="fp32">FP32 (max 3.4e38)</button>
+          <button type="button" data-d="bf16">BF16 (max ${math('3.4\\times 10^{38}')})</button>
+          <button type="button" data-d="fp32">FP32 (max ${math('3.4\\times 10^{38}')})</button>
         </span>
-        <button class="mlq-chip" type="button" id="nan-shift"><i class="mlq-chip-dot"></i>Max-Shift Softmax (x − max)</button>
+        <button class="mlq-chip" type="button" id="nan-shift"><i class="mlq-chip-dot"></i>Max-Shift Softmax (${math('x - \\max x')})</button>
         <button class="mlq-chip" type="button" id="nan-dyn"><i class="mlq-chip-dot"></i>Dynamic GradScaler Backoff</button>
       </div>
       <div class="mlq-lab-note" id="nan-note"></div>
@@ -3867,7 +3710,7 @@ const renderLab = (function () {
     function render() {
       const scale = Math.pow(2, st.scaleExp);
       body.querySelector('#nan-x-val').textContent = String(st.maxLogit);
-      body.querySelector('#nan-s-val').textContent = `2^${st.scaleExp} (${scale.toLocaleString()})`;
+      body.querySelector('#nan-s-val').innerHTML = `${math(`2^{${st.scaleExp}}`)} (${scale.toLocaleString()})`;
       btnShift.classList.toggle('ok-on', st.maxShift);
       btnDyn.classList.toggle('ok-on', st.dynScaler);
 
@@ -3960,20 +3803,20 @@ const renderLab = (function () {
 
       kpis.innerHTML = `
         <div class="mlq-kpi"><span class="mlq-kpi-label">First Invalid Op</span><span class="mlq-kpi-val ${firstOp === 'None (Clean)' ? 'mint' : 'rose'}">${safeEsc(firstOp)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Dtype Max Finite</span><span class="mlq-kpi-val purple">${st.dtype === 'fp16' ? '65,504' : '3.4×10³⁸'}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Next Loss Scale</span><span class="mlq-kpi-val amber">2^${st.scaleExp - backoffSteps}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Dtype Max Finite</span><span class="mlq-kpi-val purple">${st.dtype === 'fp16' ? '65,504' : math('3.4\\times 10^{38}')}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Next Loss Scale</span><span class="mlq-kpi-val amber">${math(`2^{${st.scaleExp - backoffSteps}}`)}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Optimizer Step</span><span class="mlq-kpi-val ${stepState.startsWith('CORRUPTED') ? 'rose' : 'mint'}">${safeEsc(stepState)}</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (stepState.startsWith('CORRUPTED') ? 'danger' : backoffSteps > 0 ? 'warn' : 'ok');
       if (expOv) {
-        note.innerHTML = `<strong>Forward Overflow at exp(${st.maxLogit})!</strong> In FP16, <code>exp(x) > 65,504</code> whenever <code>x > 11.09</code>, turning softmax into <code>Inf / Inf = NaN</code> before backward even runs. Enable <strong>Max-Shift Softmax (x − max(x))</strong> or switch to <strong>BF16</strong>!`;
+        note.innerHTML = `<strong>Forward Overflow at ${math(`\\exp(${st.maxLogit})`)}!</strong> In FP16, ${math('\\exp(x) > 65{,}504')} whenever ${math('x > 11.09')}, turning softmax into ${math('\\infty/\\infty = \\text{NaN}')} before backward even runs. Enable <strong>Max-Shift Softmax (${math('x - \\max(x)')})</strong> or switch to <strong>BF16</strong>!`;
       } else if (gradOv && !st.dynScaler) {
-        note.innerHTML = `<strong>Backward GradScaler Overflow!</strong> Forward passed cleanly, but <code>S · ∇L = ${fmtSci(scaledGrad)} > 65,504</code> overflowed FP16. Enable <strong>Dynamic GradScaler Backoff</strong> so <code>scaler.step()</code> detects Inf, skips the corrupted update, and halves the scale.`;
+        note.innerHTML = `<strong>Backward GradScaler Overflow!</strong> Forward passed cleanly, but ${math(`S \\cdot \\nabla L = ${fmtSci(scaledGrad)} > 65{,}504`)} overflowed FP16. Enable <strong>Dynamic GradScaler Backoff</strong> so <code>scaler.step()</code> detects Inf, skips the corrupted update, and halves the scale.`;
       } else if (gradOv && st.dynScaler) {
-        note.innerHTML = `<strong>Dynamic GradScaler Saved the Run:</strong> Detected overflow at scale 2^${st.scaleExp}, skipped <code>optimizer.step()</code> (zero NaN weight corruption), and backed off ${backoffSteps}× to <strong>2^${st.scaleExp - backoffSteps}</strong>.`;
+        note.innerHTML = `<strong>Dynamic GradScaler Saved the Run:</strong> Detected overflow at scale ${math(`2^{${st.scaleExp}}`)}, skipped <code>optimizer.step()</code> (zero NaN weight corruption), and backed off ${backoffSteps}× to ${math(`2^{${st.scaleExp - backoffSteps}}`)}.`;
       } else {
-        note.innerHTML = `<strong>All 5 stages finite in ${st.dtype.toUpperCase()}:</strong> ${st.maxShift ? 'Max-shift keeps exp(x − max) ≤ 1.0 regardless of logit magnitude. ' : ''}No Inf/NaN detected across forward or backward passes.`;
+        note.innerHTML = `<strong>All 5 stages finite in ${st.dtype.toUpperCase()}:</strong> ${st.maxShift ? `Max-shift keeps ${math('\\exp(x - \\max x) \\le 1.0')} regardless of logit magnitude. ` : ''}No Inf/NaN detected across forward or backward passes.`;
       }
     }
 
@@ -3998,8 +3841,8 @@ const renderLab = (function () {
     const body = makeShell(
       host,
       'Multimodal Representation Lab',
-      'CLIP / InfoNCE Similarity Matrix & Temperature τ',
-      'Inspect the N×N cosine similarity and row-softmax matrix. Sweep temperature τ and alignment noise to watch symmetric InfoNCE loss and diagonal sharpness react.'
+      'CLIP / InfoNCE Similarity Matrix & Temperature \\(\\tau\\)',
+      'Inspect the \\(N \\times N\\) cosine similarity and row-softmax matrix. Sweep temperature \\(\\tau\\) and alignment noise to watch symmetric InfoNCE loss and diagonal sharpness react.'
     );
 
     const labels = ['dog', 'cat', 'plane', 'boat', 'bike', 'mug'];
@@ -4028,7 +3871,7 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="cl-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Temperature (τ)</span><code id="cl-t-val">0.07</code></span>
+          <span class="mlq-ctrl-top"><span>Temperature (${math('\\tau')})</span><code id="cl-t-val">0.07</code></span>
           <input type="range" id="cl-t" min="0.02" max="0.50" step="0.01" value="0.07" aria-label="InfoNCE temperature tau">
         </label>
         <label class="mlq-ctrl">
@@ -4038,11 +3881,11 @@ const renderLab = (function () {
       </div>
       <div class="mlq-lab-actions">
         <span class="mlq-seg" id="cl-v-seg" role="group" aria-label="Heatmap value mode">
-          <button type="button" data-v="prob" class="active">Softmax P(t|i)</button>
-          <button type="button" data-v="cos">Cosine Sim S_ij</button>
+          <button type="button" data-v="prob" class="active">Softmax ${math('P(t\\mid i)')}</button>
+          <button type="button" data-v="cos">Cosine Sim ${math('S_{ij}')}</button>
         </span>
         <button class="mlq-chip" type="button" id="cl-fn"><i class="mlq-chip-dot"></i>Inject False Negative (cat ≈ dog dup)</button>
-        <button class="mlq-btn" type="button" id="cl-opt">CLIP τ=0.07</button>
+        <button class="mlq-btn" type="button" id="cl-opt">CLIP ${math('\\tau=0.07')}</button>
       </div>
       <div class="mlq-lab-note" id="cl-note"></div>
     `;
@@ -4128,7 +3971,7 @@ const renderLab = (function () {
       }
 
       matWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="6 by 6 CLIP similarity and softmax probability heatmap">
-        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">N×N ${st.view === 'prob' ? 'ROW SOFTMAX P(text | image)' : 'COSINE SIMILARITY S_ij'}</text>
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">N×N ${st.view === 'prob' ? 'ROW SOFTMAX P(text | image)' : `COSINE SIMILARITY ${svgSub('S', 'ij')}`}</text>
         ${cells}
         <text x="${ox + (N * cell) / 2}" y="${H1 - 8}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.muted}">Rows = Images (I), Cols = Captions (T), Green border = True Pairs</text>
       </svg>`;
@@ -4167,13 +4010,13 @@ const renderLab = (function () {
         <div class="mlq-kpi"><span class="mlq-kpi-label">Image → Text CE</span><span class="mlq-kpi-val purple">${fmt(res.lossI2T, 3)}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Text → Image CE</span><span class="mlq-kpi-val purple">${fmt(res.lossT2I, 3)}</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Symmetric Loss</span><span class="mlq-kpi-val ${res.symLoss > 1.2 ? 'rose' : 'mint'}">${fmt(res.symLoss, 3)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Mean Diag P(i=j)</span><span class="mlq-kpi-val ${res.diagProb > 0.7 ? 'mint' : 'amber'}">${(res.diagProb * 100).toFixed(1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Mean Diag ${math('P(i=j)')}</span><span class="mlq-kpi-val ${res.diagProb > 0.7 ? 'mint' : 'amber'}">${(res.diagProb * 100).toFixed(1)}%</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (st.falseNeg ? 'warn' : res.diagProb > 0.75 ? 'ok' : '');
       note.innerHTML = st.falseNeg
         ? `<strong>False Negative Penalty Active:</strong> Off-diagonal pair <code>(dog, cat)</code> shares high similarity, so single-positive InfoNCE pushes true matches apart (diagonal prob drops to <strong>${(res.diagProb * 100).toFixed(1)}%</strong>). Fix: use multi-positive SigLIP / soft-target BCE loss.`
-        : `Dividing cosine similarity by <strong>τ = ${fmt(st.tau, 2)}</strong> (logit scale <code>1/τ = ${fmt(1 / st.tau, 1)}</code>) controls softmax sharpness. Very large τ flattens probabilities toward uniform <code>1/N = ${(100 / N).toFixed(1)}%</code>; very small τ focuses gradients almost exclusively on the hardest negative.`;
+        : `Dividing cosine similarity by ${math(`\\tau = ${fmt(st.tau, 2)}`)} (logit scale ${math(`1/\\tau = ${fmt(1 / st.tau, 1)}`)}) controls softmax sharpness. Very large ${math('\\tau')} flattens probabilities toward uniform ${math(`1/N = ${(100 / N).toFixed(1)}\\%`)}; very small ${math('\\tau')} focuses gradients almost exclusively on the hardest negative.`;
     }
 
     tSlider.addEventListener('input', () => { st.tau = parseFloat(tSlider.value); render(); });
@@ -4391,11 +4234,11 @@ const renderLab = (function () {
           : leakedPad[si][sj]
             ? `<strong style="color:${C.roseDark}">PADDING LEAK!</strong> Query <code>${safeEsc(tokens[si])}</code> wastes <strong>${(p * 100).toFixed(1)}%</strong> softmax mass on <code>&lt;PAD&gt;</code>.`
             : masked[si][sj]
-              ? `<strong style="color:${C.mintDark}">Properly Masked (−∞ → 0%).</strong>`
+              ? `<strong style="color:${C.mintDark}">Properly Masked (${math('-\\infty \\to 0\\%')}).</strong>`
               : `<strong style="color:${C.purpleDark}">Valid Causal Edge:</strong> Query <code>${safeEsc(tokens[si])}</code> attends <strong>${(p * 100).toFixed(1)}%</strong> to past/self key <code>${safeEsc(tokens[sj])}</code>.`;
         cellInfo.innerHTML = statusTxt;
       } else {
-        cellInfo.innerHTML = `Click any matrix cell to inspect <code>(query i, key j)</code>. Valid tokens are <code>[0..3]</code>; indices <code>4, 5</code> are <code>&lt;PAD&gt;</code>.`;
+        cellInfo.innerHTML = `Click any matrix cell to inspect ${math('(i, j)')}. Valid tokens are <code>[0..3]</code>; indices <code>4, 5</code> are <code>&lt;PAD&gt;</code>.`;
       }
 
       const pass = leakedCount === 0;
@@ -4408,8 +4251,8 @@ const renderLab = (function () {
 
       note.className = 'mlq-lab-note ' + (pass ? 'ok' : 'danger');
       note.innerHTML = pass
-        ? `<strong>Regression test PASSED:</strong> Zero future or padding leakage! Perturbing tokens <code>j &gt; i</code> (with dropout=0, cache off) leaves prefix logits <code>logits[:, :i+1]</code> bit-for-bit invariant.`
-        : `<strong>Leakage detected (${leakedCount} illegal cells):</strong> ${st.noTriu ? 'Missing upper-triangular mask leaks future tokens. ' : ''}${st.kvOffByOne ? 'KV-cache off-by-one lets query i peek at key i+1. ' : ''}${st.padLeak ? 'Unmasked &lt;PAD&gt; keys steal softmax mass from real context.' : ''}`;
+        ? `<strong>Regression test PASSED:</strong> Zero future or padding leakage! Perturbing tokens ${math('j > i')} (with dropout=0, cache off) leaves prefix logits <code>logits[:, :i+1]</code> bit-for-bit invariant.`
+        : `<strong>Leakage detected (${leakedCount} illegal cells):</strong> ${st.noTriu ? 'Missing upper-triangular mask leaks future tokens. ' : ''}${st.kvOffByOne ? `KV-cache off-by-one lets query ${math('i')} peek at key ${math('i+1')}. ` : ''}${st.padLeak ? 'Unmasked &lt;PAD&gt; keys steal softmax mass from real context.' : ''}`;
     }
 
     b1.addEventListener('click', () => { st.noTriu = !st.noTriu; render(); });
@@ -4432,7 +4275,7 @@ const renderLab = (function () {
       host,
       'Async Concurrency Simulator',
       'Concurrent Reward Workers & 429/Timeout Backoff',
-      'Tune semaphore concurrency C, upstream rate limit, and per-call timeout to inspect 429 retry storms, exponential backoff + jitter recovery, and p99 latency.'
+      'Tune semaphore concurrency \\(C\\), upstream rate limit, and per-call timeout to inspect 429 retry storms, exponential backoff + jitter recovery, and \\(p_{99}\\) latency.'
     );
 
     const st = {
@@ -4464,7 +4307,7 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="wk-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Semaphore Concurrency (C)</span><code id="wk-c-val">8</code></span>
+          <span class="mlq-ctrl-top"><span>Semaphore Concurrency (${math('C')})</span><code id="wk-c-val">8</code></span>
           <input type="range" id="wk-c" min="1" max="32" step="1" value="8" aria-label="Worker concurrency semaphore C">
         </label>
         <label class="mlq-ctrl">
@@ -4633,16 +4476,16 @@ const renderLab = (function () {
       kpis.innerHTML = `
         <div class="mlq-kpi"><span class="mlq-kpi-label">Goodput</span><span class="mlq-kpi-val mint">${fmt(sim.goodput, 1)} req/s</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">429 Throttle Rate</span><span class="mlq-kpi-val ${sim.rate429 > 25 ? 'rose' : sim.rate429 > 8 ? 'amber' : 'mint'}">${fmt(sim.rate429, 1)}%</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">p99 Latency</span><span class="mlq-kpi-val purple">${Math.round(sim.p99)} ms</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">${math('p_{99}')} Latency</span><span class="mlq-kpi-val purple">${Math.round(sim.p99)} ms</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Timeout Rate</span><span class="mlq-kpi-val ${sim.toPct > 15 ? 'rose' : 'mint'}">${fmt(sim.toPct, 1)}%</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (sim.rate429 > 35 || sim.toPct > 25 ? 'danger' : sim.rate429 > 12 ? 'warn' : 'ok');
       note.innerHTML = !st.backoff && sim.rate429 > 20
-        ? `<strong>Retry Storm!</strong> Without backoff + jitter, ${st.C} workers hammer the ${st.rate} req/s judge immediately on 429 (${fmt(sim.rate429, 1)}% throttled, ${fmt(sim.toPct, 1)}% timed out). Enable <strong>Exp Backoff + Full Jitter</strong> and bound semaphore <code>C</code>!`
+        ? `<strong>Retry Storm!</strong> Without backoff + jitter, ${st.C} workers hammer the ${st.rate} req/s judge immediately on 429 (${fmt(sim.rate429, 1)}% throttled, ${fmt(sim.toPct, 1)}% timed out). Enable <strong>Exp Backoff + Full Jitter</strong> and bound semaphore ${math('C')}!`
         : sim.toPct > 20
           ? `<strong>Tight Timeout (${fmt(st.timeout, 1)}s):</strong> ${fmt(sim.toPct, 1)}% of reward calls hit timeout and fall back to partial-failure policy. Remember: start the timeout when work begins (not while queued behind the semaphore) and never silently impute 0 for an essential judge!`
-          : `<strong>Healthy Concurrency:</strong> Semaphore <code>C=${st.C}</code> against ${st.rate} req/s achieves <strong>${fmt(sim.goodput, 1)} req/s</strong> goodput (${sim.okCount}/${sim.N} scored) with p99 = <strong>${Math.round(sim.p99)} ms</strong>.`;
+          : `<strong>Healthy Concurrency:</strong> Semaphore ${math(`C = ${st.C}`)} against ${st.rate} req/s achieves <strong>${fmt(sim.goodput, 1)} req/s</strong> goodput (${sim.okCount}/${sim.N} scored) with ${math('p_{99}')} = <strong>${Math.round(sim.p99)} ms</strong>.`;
     }
 
     cSlider.addEventListener('input', () => { st.C = parseInt(cSlider.value, 10); st.cursorT = 10; render(); });
@@ -4690,7 +4533,7 @@ const renderLab = (function () {
       host,
       'Retrieval & Ranking Lab',
       'Hybrid RAG: BM25 + Dense RRF & Cross-Encoder Reranking',
-      'Switch between exact-code, semantic, and mixed queries. Tune RRF constant k, dense/sparse blend, and cross-encoder reranking to measure Recall@3 and MRR lift.'
+      'Switch between exact-code, semantic, and mixed queries. Tune RRF constant \\(k\\), dense/sparse blend \\(\\alpha\\), and cross-encoder reranking to measure Recall@3 and MRR lift.'
     );
 
     const presets = {
@@ -4756,11 +4599,11 @@ const renderLab = (function () {
       <div class="mlq-lab-kpis" id="rag-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>RRF Smoothing Constant (k)</span><code id="rag-k-val">60</code></span>
+          <span class="mlq-ctrl-top"><span>RRF Smoothing Constant (${math('k')})</span><code id="rag-k-val">60</code></span>
           <input type="range" id="rag-k" min="10" max="100" step="5" value="60" aria-label="RRF constant k">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Dense vs Sparse Blend (α)</span><code id="rag-w-val">50% Dense / 50% BM25</code></span>
+          <span class="mlq-ctrl-top"><span>Dense vs Sparse Blend (${math('\\alpha')})</span><code id="rag-w-val">50% Dense / 50% BM25</code></span>
           <input type="range" id="rag-w" min="0.00" max="1.00" step="0.05" value="0.50" aria-label="Dense versus sparse weight">
         </label>
       </div>
@@ -4876,7 +4719,7 @@ const renderLab = (function () {
       `;
 
       note.className = 'mlq-lab-note ' + (mFu.recall3 >= 0.99 ? 'ok' : '');
-      note.innerHTML = `<strong>Why Hybrid RRF works:</strong> Reciprocal Rank Fusion <code>Σ w_m / (k + rank_m)</code> merges uncalibrated BM25 and cosine scales cleanly without score normalization. Smaller <strong>k=${st.k}</strong> weights #1 hits aggressively, while <strong>Cross-Encoder reranking</strong> applies full query–chunk cross-attention over top candidates to eliminate lexical traps.`;
+      note.innerHTML = `<strong>Why Hybrid RRF works:</strong> Reciprocal Rank Fusion ${math('\\sum_m \\frac{w_m}{k + \\operatorname{rank}_m(d)}')} merges uncalibrated BM25 and cosine scales cleanly without score normalization. Smaller ${math(`k = ${st.k}`)} weights #1 hits aggressively, while <strong>Cross-Encoder reranking</strong> applies full query–chunk cross-attention over top candidates to eliminate lexical traps.`;
     }
 
     body.querySelector('#rag-q-seg').addEventListener('click', e => {
@@ -4900,7 +4743,7 @@ const renderLab = (function () {
       host,
       'Probabilistic Forecasting Lab',
       'Asymmetric Pinball Loss & Quantile ETA Optimization',
-      'Sweep target quantile τ and late-vs-early customer pain ratio r to watch the optimal ETA shift along a right-skewed delivery distribution.'
+      'Sweep target quantile \\(\\tau\\) and late-vs-early customer pain ratio \\(r\\) to watch the optimal ETA \\(\\hat{y}_{\\tau^*}\\) shift along a right-skewed delivery distribution.'
     );
 
     const st = {
@@ -4955,24 +4798,24 @@ const renderLab = (function () {
         <div class="mlq-lab-stage" id="eta-pin-svg"></div>
       </div>
       <div class="mlq-legend">
-        <span><i class="mlq-dot" style="background:${C.purple}"></i>Promised ETA (Quantile τ)</span>
-        <span><i class="mlq-dot" style="background:${C.amber}"></i>Bayes-Optimal τ* = r/(1+r)</span>
-        <span><i class="mlq-dot" style="background:${C.rose}"></i>Late Delivery Tail (y &gt; ETA)</span>
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Promised ETA (Quantile ${math('\\tau')})</span>
+        <span><i class="mlq-dot" style="background:${C.amber}"></i>Bayes-Optimal ${math('\\tau^* = \\frac{r}{1+r}')}</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Late Delivery Tail (${math('y > \\text{ETA}')})</span>
         <span><i class="mlq-dot" style="background:#8d92ad"></i>MSE Mean (${fmt(meanEta, 1)}m)</span>
       </div>
       <div class="mlq-lab-kpis" id="eta-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Target Quantile (τ)</span><code id="eta-t-val">0.80</code></span>
+          <span class="mlq-ctrl-top"><span>Target Quantile (${math('\\tau')})</span><code id="eta-t-val">0.80</code></span>
           <input type="range" id="eta-t" min="0.10" max="0.95" step="0.01" value="0.80" aria-label="Target quantile tau">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Late / Early Customer Pain Ratio (r)</span><code id="eta-r-val">4.0 : 1</code></span>
+          <span class="mlq-ctrl-top"><span>Late / Early Customer Pain Ratio (${math('r')})</span><code id="eta-r-val">4.0 : 1</code></span>
           <input type="range" id="eta-r" min="0.5" max="10.0" step="0.5" value="4.0" aria-label="Late versus early customer pain ratio">
         </label>
       </div>
       <div class="mlq-lab-actions">
-        <button class="mlq-btn primary" type="button" id="eta-match">Snap to Bayes-Optimal τ* = r/(1+r)</button>
+        <button class="mlq-btn primary" type="button" id="eta-match">Snap to Bayes-Optimal ${math('\\tau^* = r/(1+r)')}</button>
         <button class="mlq-btn" type="button" id="eta-p50">P50 Median</button>
         <button class="mlq-btn mint" type="button" id="eta-p90">P90 SLA (9:1)</button>
       </div>
@@ -5060,7 +4903,7 @@ const renderLab = (function () {
       }
 
       pinWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Asymmetric pinball loss V-curve versus residual error">
-        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">PINBALL LOSS ρ_τ(y − ŷ) V-CURVE</text>
+        <text x="12" y="18" font-size="11" font-weight="800" fill="${C.muted}">PINBALL LOSS ${svgSub('ρ', 'τ', '(y − ŷ)')} V-CURVE</text>
         <line x1="${xe(0).toFixed(1)}" y1="${qT}" x2="${xe(0).toFixed(1)}" y2="${yl(0).toFixed(1)}" stroke="#cfd3e6" stroke-dasharray="3 3"/>
         <line x1="${qL}" y1="${yl(0).toFixed(1)}" x2="${W2 - qR}" y2="${yl(0).toFixed(1)}" stroke="#d5d8ec"/>
         <polyline points="${msePts.join(' ')}" fill="none" stroke="#b5bad1" stroke-width="1.8" stroke-dasharray="4 3"/>
@@ -5075,16 +4918,16 @@ const renderLab = (function () {
 
       const gap = Math.abs(st.tau - tauStar);
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Promised ETA (<span style="text-transform:none">ŷ_τ</span>)</span><span class="mlq-kpi-val purple">${fmt(etaTau, 1)} min</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Late Rate (<span style="text-transform:none">1 − τ</span>)</span><span class="mlq-kpi-val ${lateRate > 25 ? 'rose' : 'mint'}">${fmt(lateRate, 1)}%</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Optimal <span style="text-transform:none">τ* = r/(1+r)</span></span><span class="mlq-kpi-val amber">${fmt(tauStar, 2)} (${fmt(etaStar, 1)}m)</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Promised ETA (${math('\\hat{y}_\\tau')})</span><span class="mlq-kpi-val purple">${fmt(etaTau, 1)} min</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Late Rate (${math('1 - \\tau')})</span><span class="mlq-kpi-val ${lateRate > 25 ? 'rose' : 'mint'}">${fmt(lateRate, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Optimal ${math('\\tau^* = \\frac{r}{1+r}')}</span><span class="mlq-kpi-val amber">${fmt(tauStar, 2)} (${fmt(etaStar, 1)}m)</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Customer Pain vs MSE</span><span class="mlq-kpi-val ${painSavedPct >= 0 ? 'mint' : 'rose'}">${fmt(painTau, 1)} (${painSavedPct >= 0 ? '−' : '+'}${fmt(Math.abs(painSavedPct), 1)}%)</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (gap < 0.03 ? 'ok' : 'warn');
       note.innerHTML = gap < 0.03
-        ? `<strong>Bayes-optimal SLA achieved!</strong> When late minutes hurt <strong>${fmt(st.ratio, 1)}×</strong> more than early minutes, training with Pinball Loss at <strong>τ* = r/(1+r) = ${fmt(tauStar, 2)}</strong> cuts expected customer pain from ${fmt(painMean, 1)} (MSE mean ${fmt(meanEta, 1)}m) down to <strong>${fmt(painStar, 1)}</strong>.`
-        : `<strong>Suboptimal quantile (τ=${fmt(st.tau, 2)} vs τ*=${fmt(tauStar, 2)}):</strong> Current expected pain is <strong>${fmt(painTau, 1)}</strong> vs minimum achievable <strong>${fmt(painStar, 1)}</strong> at <code>${fmt(etaStar, 1)} min</code>. Click <em>Snap to Bayes-Optimal τ*</em> to align the loss slope with business pain.`;
+        ? `<strong>Bayes-optimal SLA achieved!</strong> When late minutes hurt <strong>${fmt(st.ratio, 1)}×</strong> more than early minutes, training with Pinball Loss at ${math(`\\tau^* = \\frac{r}{1+r} = ${fmt(tauStar, 2)}`)} cuts expected customer pain from ${fmt(painMean, 1)} (MSE mean ${fmt(meanEta, 1)}m) down to <strong>${fmt(painStar, 1)}</strong>.`
+        : `<strong>Suboptimal quantile (${math(`\\tau = ${fmt(st.tau, 2)}`)} vs ${math(`\\tau^* = ${fmt(tauStar, 2)}`)}):</strong> Current expected pain is <strong>${fmt(painTau, 1)}</strong> vs minimum achievable <strong>${fmt(painStar, 1)}</strong> at <code>${fmt(etaStar, 1)} min</code>. Click <em>Snap to Bayes-Optimal ${math('\\tau^*')}</em> to align the loss slope with business pain.`;
     }
 
     tSlider.addEventListener('input', () => { st.tau = parseFloat(tSlider.value); render(); });
@@ -5142,7 +4985,7 @@ const renderLab = (function () {
         code: '        att = q @ k.transpose(-2, -1)',
         bugId: 1,
         bugTitle: 'Bug #1: Missing 1 / math.sqrt(D) attention scaling!',
-        root: 'Without dividing by math.sqrt(D), dot-product variance scales as O(D), saturating softmax into near one-hot peaks and causing vanishing gradients.',
+        root: `Without dividing by ${math('\\sqrt{D}')}, dot-product variance scales as ${math('\\mathcal{O}(D)')}, saturating softmax into near one-hot peaks and causing vanishing gradients.`,
         fix: 'att = (q @ k.transpose(-2, -1)) / math.sqrt(D)'
       },
       {
@@ -5230,7 +5073,7 @@ const renderLab = (function () {
             if (st.hintedLine === lnNum) st.hintedLine = null;
             st.lastFeedback = {
               kind: 'ok',
-              html: `<strong>Bug found on Line ${item.n}! ${safeEsc(item.bugTitle)}</strong><br>${safeEsc(item.root)}<br><strong>Fix:</strong> <code>${safeEsc(item.fix)}</code>`
+              html: `<strong>Bug found on Line ${item.n}! ${safeEsc(item.bugTitle)}</strong><br>${item.bugId === 1 ? item.root : safeEsc(item.root)}<br><strong>Fix:</strong> <code>${safeEsc(item.fix)}</code>`
             };
           } else {
             st.lastMiss = lnNum;
@@ -5297,7 +5140,7 @@ const renderLab = (function () {
       host,
       'Inference Systems Simulator',
       'Continuous Batching & Prefill/Decode Disaggregation',
-      'Switch between Static Batching, Continuous Batching, and Prefill/Decode Disaggregation across skewed prompt/output lengths to compare GPU bubbles, TTFT p95, and Decode ITL p95.'
+      'Switch between Static Batching, Continuous Batching, and Prefill/Decode Disaggregation across skewed prompt/output lengths to compare GPU bubbles, TTFT \\(p_{95}\\), and Decode ITL \\(p_{95}\\).'
     );
 
     const st = {
@@ -5373,13 +5216,13 @@ const renderLab = (function () {
           const wave = reqs.slice(w * 4, w * 4 + 4);
           const waveArr = Math.max(waveStart, wave[wave.length - 1].arr);
           const maxP = Math.max(...wave.map(r => r.prefill));
-          const maxTot = Math.max(...wave.map(r => r.prefill + r.decode));
+          const maxD = Math.max(...wave.map(r => r.decode));
           wave.forEach((r, s) => {
             const p0 = waveArr;
             const p1 = p0 + r.prefill;
             const d0 = p0 + maxP; // padded prefill sync
             const d1 = d0 + r.decode;
-            const wEnd = p0 + maxP + (maxTot - r.prefill < r.decode ? r.decode : Math.max(...wave.map(x => x.decode)));
+            const wEnd = p0 + maxP + maxD;
             lanes[s].segs.push({ t0: p0, t1: p1, type: 'prefill', label: `${r.id} P` });
             if (d0 > p1) {
               lanes[s].segs.push({ t0: p1, t1: d0, type: 'bubble', label: '' });
@@ -5506,18 +5349,18 @@ const renderLab = (function () {
 
       kpis.innerHTML = `
         <div class="mlq-kpi"><span class="mlq-kpi-label">GPU Utilization</span><span class="mlq-kpi-val ${sim.utilPct > 72 ? 'mint' : sim.utilPct > 52 ? 'amber' : 'rose'}">${fmt(sim.utilPct, 1)}%</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">TTFT p95</span><span class="mlq-kpi-val purple">${Math.round(sim.ttftP95)} ms</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Decode ITL p95</span><span class="mlq-kpi-val ${sim.itlP95 < 28 ? 'mint' : sim.itlP95 < 50 ? 'amber' : 'rose'}">${Math.round(sim.itlP95)} ms</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">TTFT ${math('p_{95}')}</span><span class="mlq-kpi-val purple">${Math.round(sim.ttftP95)} ms</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Decode ITL ${math('p_{95}')}</span><span class="mlq-kpi-val ${sim.itlP95 < 28 ? 'mint' : sim.itlP95 < 50 ? 'amber' : 'rose'}">${Math.round(sim.itlP95)} ms</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">Idle Bubble Waste</span><span class="mlq-kpi-val ${sim.bubblePct > 20 ? 'rose' : 'mint'}">${fmt(sim.bubblePct, 1)}%</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (st.mode === 'disagg' ? 'ok' : st.mode === 'static' ? 'danger' : 'warn');
       if (st.mode === 'static') {
-        note.innerHTML = `<strong>Static Batching Bottleneck:</strong> At ${fmt(st.skew, 1)}× length skew, short requests idle in <strong>${fmt(sim.bubblePct, 1)}% padding bubbles</strong> waiting for the longest output in the wave, inflating TTFT p95 to <strong>${Math.round(sim.ttftP95)} ms</strong>.`;
+        note.innerHTML = `<strong>Static Batching Bottleneck:</strong> At ${fmt(st.skew, 1)}× length skew, short requests idle in <strong>${fmt(sim.bubblePct, 1)}% padding bubbles</strong> waiting for the longest output in the wave, inflating TTFT ${math('p_{95}')} to <strong>${Math.round(sim.ttftP95)} ms</strong>.`;
       } else if (st.mode === 'continuous') {
         note.innerHTML = `<strong>Continuous Batching eliminates wave bubbles</strong> (utilization jumps to <strong>${fmt(sim.utilPct, 1)}%</strong>), but mixing long prefills on the same GPU still causes amber <strong>prefill-induced decode ITL spikes (${Math.round(sim.itlP95)} ms)</strong>!`;
       } else {
-        note.innerHTML = `<strong>Prefill/Decode Disaggregation wins both SLAs:</strong> Compute-bound prefills run on dedicated Prefill GPUs, transfer KV blocks over NVLink/RDMA, and leave Decode GPUs completely free of prefill stalls—slashing Decode ITL p95 to <strong>${Math.round(sim.itlP95)} ms</strong>!`;
+        note.innerHTML = `<strong>Prefill/Decode Disaggregation wins both SLAs:</strong> Compute-bound prefills run on dedicated Prefill GPUs, transfer KV blocks over NVLink/RDMA, and leave Decode GPUs completely free of prefill stalls—slashing Decode ITL ${math('p_{95}')} to <strong>${Math.round(sim.itlP95)} ms</strong>!`;
       }
     }
 
@@ -5539,8 +5382,8 @@ const renderLab = (function () {
     const body = makeShell(
       host,
       'Post-Training Alignment Lab',
-      'DPO vs RLHF Preference Margin & β KL-Penalty',
-      'Sweep KL weight β and policy log-ratio margin Δ = log(π_θ/π_ref)(y_w) − log(π_θ/π_ref)(y_l) to see DPO sigmoid loss, implicit gradient weighting, and KL-drift regimes.'
+      'DPO vs RLHF Preference Margin & \\(\\beta\\) KL-Penalty',
+      'Sweep KL weight \\(\\beta\\) and policy log-ratio margin \\(\\Delta = \\log\\frac{\\pi_\\theta(y_w)}{\\pi_{\\text{ref}}(y_w)} - \\log\\frac{\\pi_\\theta(y_l)}{\\pi_{\\text{ref}}(y_l)}\\) to inspect DPO sigmoid loss, implicit gradient weight, and KL-drift regimes.'
     );
 
     const st = {
@@ -5554,26 +5397,26 @@ const renderLab = (function () {
         <div class="mlq-lab-stage" id="al-grad-svg"></div>
       </div>
       <div class="mlq-legend">
-        <span><i class="mlq-dot" style="background:${C.purple}"></i>Current β Curve</span>
-        <span><i class="mlq-dot" style="background:${C.mint}"></i>Active Margin Δ Point</span>
-        <span><i class="mlq-dot" style="background:#b5bad1"></i>Reference β=0.05 / β=0.50</span>
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Current ${math('\\beta')} Curve</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Active Margin ${math('\\Delta')} Point</span>
+        <span><i class="mlq-dot" style="background:#b5bad1"></i>Reference ${math('\\beta=0.05')} / ${math('\\beta=0.50')}</span>
       </div>
       <div class="mlq-lab-kpis" id="al-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>KL Penalty Weight (β)</span><code id="al-b-val">0.12</code></span>
+          <span class="mlq-ctrl-top"><span>KL Penalty Weight (${math('\\beta')})</span><code id="al-b-val">0.12</code></span>
           <input type="range" id="al-b" min="0.02" max="0.80" step="0.02" value="0.12" aria-label="DPO KL penalty weight beta">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Log-Ratio Margin (Δ = r_w − r_l)</span><code id="al-d-val">+1.2</code></span>
+          <span class="mlq-ctrl-top"><span>Log-Ratio Margin (${math('\\Delta')})</span><code id="al-d-val">+1.2</code></span>
           <input type="range" id="al-d" min="-4.0" max="6.0" step="0.1" value="1.2" aria-label="Policy log-ratio margin delta">
         </label>
       </div>
       <div class="mlq-lab-actions">
-        <button class="mlq-btn" type="button" id="al-hack">Tiny β=0.02 (Reward Hack Risk)</button>
-        <button class="mlq-btn primary" type="button" id="al-bal">Balanced β=0.10</button>
-        <button class="mlq-btn" type="button" id="al-freeze">Huge β=0.70 (Near π_ref)</button>
-        <button class="mlq-btn mint" type="button" id="al-hard">Hard Misranked (Δ=−2.0)</button>
+        <button class="mlq-btn" type="button" id="al-hack">Tiny ${math('\\beta=0.02')} (Reward Hack Risk)</button>
+        <button class="mlq-btn primary" type="button" id="al-bal">Balanced ${math('\\beta=0.10')}</button>
+        <button class="mlq-btn" type="button" id="al-freeze">Huge ${math('\\beta=0.70')} (Near ${math('\\pi_{\\text{ref}}')})</button>
+        <button class="mlq-btn mint" type="button" id="al-hard">Hard Misranked (${math('\\Delta=-2.0')})</button>
       </div>
       <div class="mlq-lab-note" id="al-note"></div>
     `;
@@ -5664,26 +5507,26 @@ const renderLab = (function () {
         <text x="${qL}" y="${y2(0) + 14}" font-size="9.5" fill="${C.muted}">Hard (−4)</text>
         <text x="${W2 - qR}" y="${y2(0) + 14}" text-anchor="end" font-size="9.5" fill="${C.muted}">Confident (+6)</text>
 
-        <text x="14" y="210" font-size="10" font-weight="800" fill="${C.ink}">Implied KL Drift D_KL(π_θ ∥ π_ref) ~ 1/β: ${fmt(klDrift, 1)} nats</text>
+        <text x="14" y="210" font-size="10" font-weight="800" fill="${C.ink}">Implied KL Drift ${svgSub('D', 'KL', '(')}${svgSub('π', 'θ', ' ∥ ')}${svgSub('π', 'ref', ') ~ 1/β:')} ${fmt(klDrift, 1)} nats</text>
         <rect x="14" y="218" width="${W2 - 28}" height="14" rx="5" fill="#e9ecf7"/>
         <rect x="14" y="218" width="${((W2 - 28) * klFrac).toFixed(1)}" height="14" rx="5" fill="${klColor}"/>
       </svg>`;
 
-      const regime = st.beta < 0.06 ? 'Reward-Hack Risk' : st.beta > 0.45 ? 'Frozen Near π_ref' : 'Balanced Alignment';
+      const regime = st.beta < 0.06 ? 'Reward-Hack Risk' : st.beta > 0.45 ? `Frozen Near ${math('\\pi_{\\text{ref}}')}` : 'Balanced Alignment';
       kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">DPO Loss</span><span class="mlq-kpi-val purple">${fmt(curLoss, 3)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Grad Weight <span style="text-transform:none">βσ(−βΔ)</span></span><span class="mlq-kpi-val rose">${fmt(curGrad, 3)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Implicit <span style="text-transform:none">P(y_w ≻ y_l)</span></span><span class="mlq-kpi-val mint">${(winProb * 100).toFixed(1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">DPO Loss ${math('-\\log\\sigma(\\beta\\Delta)')}</span><span class="mlq-kpi-val purple">${fmt(curLoss, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Grad Weight ${math('\\beta\\sigma(-\\beta\\Delta)')}</span><span class="mlq-kpi-val rose">${fmt(curGrad, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Implicit ${math('P(y_w \\succ y_l)')}</span><span class="mlq-kpi-val mint">${(winProb * 100).toFixed(1)}%</span></div>
         <div class="mlq-kpi"><span class="mlq-kpi-label">KL Regime</span><span class="mlq-kpi-val ${st.beta < 0.06 ? 'rose' : st.beta > 0.45 ? 'amber' : 'mint'}">${regime}</span></div>
       `;
 
       note.className = 'mlq-lab-note ' + (st.beta < 0.06 ? 'danger' : st.beta > 0.45 ? 'warn' : 'ok');
       if (st.beta < 0.06) {
-        note.innerHTML = `<strong>Tiny β = ${fmt(st.beta, 2)} (Reward-Hacking Risk):</strong> Weak KL regularization lets <code>π_θ</code> drift far from <code>π_ref</code> (~${fmt(klDrift, 1)} nats), overfitting preference noise and causing verbosity/coherence collapse.`;
+        note.innerHTML = `<strong>Tiny ${math(`\\beta = ${fmt(st.beta, 2)}`)} (Reward-Hacking Risk):</strong> Weak KL regularization lets ${math('\\pi_\\theta')} drift far from ${math('\\pi_{\\text{ref}}')} (~${fmt(klDrift, 1)} nats), overfitting preference noise and causing verbosity/coherence collapse.`;
       } else if (st.beta > 0.45) {
-        note.innerHTML = `<strong>Huge β = ${fmt(st.beta, 2)} (Policy Frozen Near π_ref):</strong> Strong KL anchoring keeps drift tiny (~${fmt(klDrift, 1)} nats), and for positive margins (Δ &gt; 0) the gradient <code>βσ(−βΔ) = ${fmt(curGrad, 3)}</code> collapses quickly—underfitting human preferences.`;
+        note.innerHTML = `<strong>Huge ${math(`\\beta = ${fmt(st.beta, 2)}`)} (Policy Frozen Near ${math('\\pi_{\\text{ref}}')}):</strong> Strong KL anchoring keeps drift tiny (~${fmt(klDrift, 1)} nats), and for positive margins (${math('\\Delta > 0')}) the gradient ${math(`\\beta\\sigma(-\\beta\\Delta) = ${fmt(curGrad, 3)}`)} collapses quickly—underfitting human preferences.`;
       } else {
-        note.innerHTML = `<strong>Balanced DPO (β = ${fmt(st.beta, 2)}, Δ = ${fmt(st.delta, 1)}):</strong> DPO’s closed-form implicit reward <code>r̂(x,y) = β log(π_θ/π_ref)</code> replaces RLHF’s separate reward model + PPO loop, automatically upweighting misranked pairs (<code>Δ &lt; 0</code>) where <code>σ(−βΔ)</code> approaches 1.`;
+        note.innerHTML = `<strong>Balanced DPO (${math(`\\beta = ${fmt(st.beta, 2)},\\,\\Delta = ${fmt(st.delta, 1)}`)}):</strong> DPO’s closed-form implicit reward ${math('\\hat{r}(x,y) = \\beta\\log(\\pi_\\theta/\\pi_{\\text{ref}})')} replaces RLHF’s separate reward model + PPO loop, automatically upweighting misranked pairs (${math('\\Delta < 0')}) where ${math('\\sigma(-\\beta\\Delta) \\to 1')}.`;
       }
     }
 
@@ -5697,327 +5540,8 @@ const renderLab = (function () {
   }
 
   /* =========================================================================
-   * 24. GRPO-VARIANTS (Vanilla GRPO vs Dr. GRPO vs DAPO vs GSPO vs CISPO)
+   * 24. GRPO-VARIANTS — delegated cleanly to grpoVariantsLab(host) in src/grpo-lab.js
    * ========================================================================= */
-  function labGrpoVariants(host) {
-    const body = makeShell(
-      host,
-      '2025–2026 RL Post-Training Lab',
-      'GRPO Variants Comparator: Vanilla vs Dr. GRPO vs DAPO vs GSPO vs CISPO',
-      'Compare how 2025–2026 GRPO variants eliminate length bias, preserve rare "Wait / Aha" reflection gradients under clipping, and survive MoE routing noise.'
-    );
-
-    const ALGOS = {
-      vanilla: {
-        name: 'Vanilla GRPO',
-        tag: 'Per-sample 1/|y| · Sym clip · Token r_t',
-        symClip: true,
-        lenUnbiased: false,
-        seqRatio: false,
-        cispoSg: false,
-        color: C.rose
-      },
-      dr_grpo: {
-        name: 'Dr. GRPO',
-        tag: 'Const 1/L_max · No 1/std(r) · Sym clip',
-        symClip: true,
-        lenUnbiased: true,
-        seqRatio: false,
-        cispoSg: false,
-        color: C.amber
-      },
-      dapo: {
-        name: 'DAPO',
-        tag: 'Clip-Higher (ε_high) · Dynamic Sample · Token loss',
-        symClip: false,
-        lenUnbiased: true,
-        seqRatio: false,
-        cispoSg: false,
-        color: C.blue
-      },
-      gspo: {
-        name: 'GSPO',
-        tag: 'Sequence geo-mean s_i(θ) · MoE-stable clip',
-        symClip: true,
-        lenUnbiased: true,
-        seqRatio: true,
-        cispoSg: false,
-        color: C.purple
-      },
-      cispo: {
-        name: 'CISPO',
-        tag: 'sg(clip(r_t))·Â·log π_θ · Never zeros grad',
-        symClip: false,
-        lenUnbiased: true,
-        seqRatio: false,
-        cispoSg: true,
-        color: C.mint
-      }
-    };
-
-    const st = {
-      algo: 'cispo',
-      lenRatio: 3.0,
-      rt: 1.34,
-      epsLow: 0.20,
-      epsHigh: 0.28,
-      moeNoise: false
-    };
-
-    body.innerHTML = `
-      <div class="mlq-lab-actions" style="margin-top:0;margin-bottom:12px">
-        <span class="mlq-seg" id="gv-a-seg" role="group" aria-label="GRPO variant selector">
-          <button type="button" data-a="vanilla">Vanilla GRPO</button>
-          <button type="button" data-a="dr_grpo">Dr. GRPO</button>
-          <button type="button" data-a="dapo">DAPO</button>
-          <button type="button" data-a="gspo">GSPO</button>
-          <button type="button" data-a="cispo" class="active">CISPO</button>
-        </span>
-        <button class="mlq-chip" type="button" id="gv-moe"><i class="mlq-chip-dot"></i>MoE Routing Noise: OFF</button>
-      </div>
-      <div class="mlq-lab-grid2">
-        <div class="mlq-lab-stage" id="gv-grad-svg"></div>
-        <div class="mlq-lab-stage" id="gv-var-svg"></div>
-      </div>
-      <div class="mlq-legend">
-        <span><i class="mlq-dot" style="background:${C.purple}"></i>Active Variant Grad</span>
-        <span><i class="mlq-dot" style="background:${C.rose}"></i>Vanilla Hard-Clip (Drops to 0)</span>
-        <span><i class="mlq-dot" style="background:${C.mint}"></i>Unbiased / GSPO s_i(θ) Stable</span>
-        <span><i class="mlq-dot" style="background:${C.amber}"></i>Clipped / MoE Noise Spike</span>
-      </div>
-      <div class="mlq-lab-kpis" id="gv-kpis"></div>
-      <div class="mlq-lab-controls">
-        <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Wrong / Right Length Ratio (L⁻ / L⁺)</span><code id="gv-lr-val">3.0×</code></span>
-          <input type="range" id="gv-lr" min="1.0" max="5.0" step="0.2" value="3.0" aria-label="Wrong answer to right answer completion length ratio">
-        </label>
-        <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Reflection Token Ratio r_t ("Wait/Aha")</span><code id="gv-rt-val">1.34</code></span>
-          <input type="range" id="gv-rt" min="0.50" max="1.80" step="0.02" value="1.34" aria-label="Importance ratio r_t for rare reflection token">
-        </label>
-        <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Lower Clip Bound (ε_low)</span><code id="gv-el-val">0.20</code></span>
-          <input type="range" id="gv-el" min="0.10" max="0.30" step="0.02" value="0.20" aria-label="Lower clip epsilon">
-        </label>
-        <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Upper Clip-Higher (ε_high)</span><code id="gv-eh-val">0.28</code></span>
-          <input type="range" id="gv-eh" min="0.15" max="0.45" step="0.01" value="0.28" aria-label="Upper asymmetric clip epsilon">
-        </label>
-      </div>
-      <div class="mlq-lab-note" id="gv-note"></div>
-    `;
-
-    const gradWrap = body.querySelector('#gv-grad-svg');
-    const varWrap = body.querySelector('#gv-var-svg');
-    const kpis = body.querySelector('#gv-kpis');
-    const note = body.querySelector('#gv-note');
-    const lrSlider = body.querySelector('#gv-lr');
-    const rtSlider = body.querySelector('#gv-rt');
-    const elSlider = body.querySelector('#gv-el');
-    const ehSlider = body.querySelector('#gv-eh');
-    const moeBtn = body.querySelector('#gv-moe');
-
-    function gradWeight(algoKey, r, epsLow, epsHigh) {
-      // Positive advantage A = +1.0 on a rare "Wait / Aha" reflection token
-      const a = ALGOS[algoKey];
-      const hi = 1 + (a.symClip ? epsLow : epsHigh);
-      const lo = 1 - epsLow;
-      if (a.cispoSg) {
-        // CISPO: sg(clip(r, 1-e_lo, 1+e_hi)) * A * log pi => grad wrt log pi is clip(r), never 0!
-        return clamp(r, lo, hi);
-      }
-      if (a.seqRatio) {
-        // GSPO: sequence geometric mean s_i = exp((1/L) sum log r_t) damps single-token spike
-        const sSeq = Math.exp(0.24 * Math.log(Math.max(0.05, r)));
-        const seqHi = 1 + epsLow * 0.65;
-        return sSeq <= seqHi ? sSeq : 0;
-      }
-      // Standard PPO/GRPO/Dr.GRPO/DAPO hard clip: min(r*A, clip(r)*A) has 0 grad when r > 1 + eps_hi (for A > 0)
-      return r <= hi ? r : 0;
-    }
-
-    function computeTokenRatios(moeOn, rtFocus) {
-      // 12 tokens in a completion; token #6 is the pivotal "Wait/Aha" reflection token
-      const base = [0.96, 1.03, 0.92, 1.05, 0.98, rtFocus, 1.04, 0.95, 1.02, 0.97, 1.06, 0.94];
-      const moeShift = [0.44, 1.86, 0.52, 1.72, 0.61, Math.min(2.35, rtFocus * 1.42), 1.94, 0.48, 1.65, 0.56, 2.12, 0.49];
-      const vals = moeOn ? moeShift : base;
-      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-      const tokVar = vals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / vals.length;
-      const logMean = vals.reduce((a, b) => a + Math.log(Math.max(0.05, b)), 0) / vals.length;
-      const seqGeo = Math.exp(logMean);
-      // Sequence-level variance across a group of rollouts shrinks as ~ 1 / L
-      const seqVar = moeOn ? tokVar / 38 : tokVar / 12;
-      return { vals, tokVar, seqGeo, seqVar };
-    }
-
-    function render() {
-      const cfg = ALGOS[st.algo];
-      body.querySelector('#gv-lr-val').textContent = fmt(st.lenRatio, 1) + '×';
-      body.querySelector('#gv-rt-val').textContent = fmt(st.rt, 2);
-      body.querySelector('#gv-el-val').textContent = fmt(st.epsLow, 2);
-      body.querySelector('#gv-eh-val').textContent = cfg.symClip
-        ? `${fmt(st.epsHigh, 2)} (sym=${fmt(st.epsLow, 2)})`
-        : fmt(st.epsHigh, 2);
-      moeBtn.classList.toggle('on', st.moeNoise);
-      moeBtn.innerHTML = `<i class="mlq-chip-dot"></i>MoE Routing Noise: ${st.moeNoise ? 'ON (Exploding r_t)' : 'OFF'}`;
-
-      const hiEff = 1 + (cfg.symClip ? st.epsLow : st.epsHigh);
-      const loEff = 1 - st.epsLow;
-      const curGrad = gradWeight(st.algo, st.rt, st.epsLow, st.epsHigh);
-      const vanGrad = gradWeight('vanilla', st.rt, st.epsLow, st.epsHigh);
-      const sim = computeTokenRatios(st.moeNoise, st.rt);
-      const activeVar = cfg.seqRatio ? sim.seqVar : sim.tokVar;
-
-      // Left SVG: Reflection-Token Gradient Magnitude vs r_t (0.50..1.80)
-      const W1 = 336, H1 = 252, pL = 40, pR = 16, pT = 34, pB = 38;
-      const rMin = 0.50, rMax = 1.80, gMax = 1.85;
-      const x1 = r => pL + ((r - rMin) / (rMax - rMin)) * (W1 - pL - pR);
-      const y1 = g => pT + (1 - clamp(g / gMax, 0, 1)) * (H1 - pT - pB);
-
-      const bandX0 = x1(clamp(loEff, rMin, rMax));
-      const bandX1 = x1(clamp(hiEff, rMin, rMax));
-
-      // Build Vanilla reference path + Active algorithm path
-      const buildPath = key => {
-        const pts = [];
-        for (let i = 0; i <= 130; i++) {
-          const r = rMin + (i / 130) * (rMax - rMin);
-          const g = gradWeight(key, r, st.epsLow, st.epsHigh);
-          pts.push(`${x1(r).toFixed(1)},${y1(g).toFixed(1)}`);
-        }
-        return pts.join(' ');
-      };
-
-      const isZeroed = curGrad < 0.001;
-      gradWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="Reflection token gradient magnitude versus importance ratio r_t">
-        <text x="12" y="18" font-size="10.8" font-weight="800" fill="${C.muted}">REFLECTION TOKEN ("Wait/Aha") GRADIENT vs r_t</text>
-        <rect x="${bandX0.toFixed(1)}" y="${pT}" width="${Math.max(2, bandX1 - bandX0).toFixed(1)}" height="${(H1 - pT - pB).toFixed(1)}" fill="${C.purpleSoft}" opacity="0.7"/>
-        <line x1="${x1(1.0).toFixed(1)}" y1="${pT}" x2="${x1(1.0).toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="#c7cbe0" stroke-dasharray="3 3"/>
-        <line x1="${bandX1.toFixed(1)}" y1="${pT}" x2="${bandX1.toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="${C.amber}" stroke-width="1.4" stroke-dasharray="4 3"/>
-        <text x="${Math.min(W1 - 58, bandX1 + 3).toFixed(1)}" y="${pT + 11}" font-size="9" font-weight="800" fill="${C.amberDark}">1+${fmt(hiEff - 1, 2)}</text>
-
-        <line x1="${pL}" y1="${y1(0).toFixed(1)}" x2="${W1 - pR}" y2="${y1(0).toFixed(1)}" stroke="#d5d8ec"/>
-        <text x="${pL - 5}" y="${(y1(1.5) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">1.5</text>
-        <text x="${pL - 5}" y="${(y1(1.0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">1.0</text>
-        <text x="${pL - 5}" y="${(y1(0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0.0</text>
-
-        ${st.algo !== 'vanilla' ? `<polyline points="${buildPath('vanilla')}" fill="none" stroke="${C.rose}" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.65"/>` : ''}
-        <polyline points="${buildPath(st.algo)}" fill="none" stroke="${cfg.color}" stroke-width="2.9"/>
-
-        <line x1="${x1(st.rt).toFixed(1)}" y1="${pT}" x2="${x1(st.rt).toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="${C.ink}" stroke-width="1.2" stroke-dasharray="2 2"/>
-        <circle cx="${x1(st.rt).toFixed(1)}" cy="${y1(curGrad).toFixed(1)}" r="6" fill="${isZeroed ? C.rose : cfg.color}" stroke="#fff" stroke-width="2"/>
-        <rect x="${clamp(x1(st.rt) - 44, pL + 2, W1 - 102).toFixed(1)}" y="${clamp(y1(curGrad) - 26, pT + 2, y1(0) - 24).toFixed(1)}" width="94" height="19" rx="6" fill="${isZeroed ? C.roseSoft : C.mintSoft}" stroke="${isZeroed ? C.rose : C.mint}"/>
-        <text x="${clamp(x1(st.rt) + 3, pL + 49, W1 - 55).toFixed(1)}" y="${clamp(y1(curGrad) - 13, pT + 15, y1(0) - 11).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${isZeroed ? C.roseDark : C.mintDark}">${isZeroed ? 'GRAD = 0!' : 'grad = +' + fmt(curGrad, 2)}</text>
-
-        <text x="${pL}" y="${H1 - 18}" font-size="9.5" fill="${C.muted}">r_t=0.5</text>
-        <text x="${x1(1.0).toFixed(1)}" y="${H1 - 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.ink}">1.0</text>
-        <text x="${W1 - pR}" y="${H1 - 18}" text-anchor="end" font-size="9.5" fill="${C.muted}">1.8</text>
-        <text x="12" y="${H1 - 4}" font-size="9.2" font-weight="700" fill="${C.muted}">${safeEsc(cfg.name)}: ${safeEsc(cfg.tag)}</text>
-      </svg>`;
-
-      // Right SVG: Top = Length-Bias Per-Token Push (Right vs Wrong); Bottom = MoE Token r_t vs GSPO s_i(theta)
-      const W2 = 336, H2 = 252;
-      const rightWeight = 1.0;
-      const wrongWeight = cfg.lenUnbiased ? 1.0 : (1.0 / st.lenRatio);
-      const bX = 104, bMaxW = 172;
-      const rwPx = bMaxW * rightWeight;
-      const wwPx = Math.max(10, bMaxW * wrongWeight);
-
-      // MoE token bars (bottom half y=132..226)
-      const mL = 16, mR = 14, mTop = 146, mH = 74;
-      const mStep = (W2 - mL - mR) / sim.vals.length;
-      const rCap = 2.4;
-      const yTok = v => mTop + mH - clamp(v / rCap, 0.04, 1.0) * mH;
-      let tokBars = '';
-      sim.vals.forEach((v, idx) => {
-        const x = mL + idx * mStep + 2;
-        const bw = Math.max(8, mStep - 4);
-        const y = yTok(v);
-        const h = mTop + mH - y;
-        const clipped = !cfg.seqRatio && (v > hiEff || v < loEff);
-        const fill = idx === 5 ? C.purple : clipped ? C.rose : C.blue;
-        tokBars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}" opacity="${cfg.seqRatio ? 0.35 : 0.92}"/>`;
-      });
-      const ySeq = yTok(sim.seqGeo);
-
-      varWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Completion length bias balance and MoE token versus sequence importance ratios">
-        <text x="12" y="18" font-size="10.2" font-weight="800" fill="${C.muted}">LENGTH BIAS: RIGHT (L⁺) vs WRONG (${fmt(st.lenRatio, 1)}×L⁺)</text>
-        <text x="12" y="45" font-size="9.8" font-weight="800" fill="${C.mintDark}">Right (L⁺=100)</text>
-        <rect x="${bX}" y="33" width="${bMaxW}" height="15" rx="5" fill="#e9ecf7"/>
-        <rect x="${bX}" y="33" width="${rwPx.toFixed(1)}" height="15" rx="5" fill="${C.mint}"/>
-        <text x="${bX + bMaxW + 6}" y="44" font-size="9.5" font-weight="800" fill="${C.mintDark}">1.00×</text>
-
-        <text x="12" y="70" font-size="9.8" font-weight="800" fill="${cfg.lenUnbiased ? C.mintDark : C.roseDark}">Wrong (L⁻=${Math.round(100 * st.lenRatio)})</text>
-        <rect x="${bX}" y="58" width="${bMaxW}" height="15" rx="5" fill="#e9ecf7"/>
-        <rect x="${bX}" y="58" width="${wwPx.toFixed(1)}" height="15" rx="5" fill="${cfg.lenUnbiased ? C.mint : C.rose}"/>
-        <text x="${bX + bMaxW + 6}" y="69" font-size="9.5" font-weight="800" fill="${cfg.lenUnbiased ? C.mintDark : C.roseDark}">${fmt(wrongWeight, 2)}×</text>
-        <text x="12" y="92" font-size="9.2" font-weight="700" fill="${cfg.lenUnbiased ? C.mintDark : C.roseDark}">${cfg.lenUnbiased ? '✓ Constant / token norm: zero wrong-answer bloat bias.' : '⚠ 1/|y_i| shrinks wrong grad ' + fmt(st.lenRatio, 1) + '× → rewards long wrong CoT!'}</text>
-
-        <line x1="12" y1="106" x2="${W2 - 12}" y2="106" stroke="#dfe2f1"/>
-        <text x="12" y="124" font-size="10.5" font-weight="800" fill="${C.muted}">${st.moeNoise ? 'MoE ROUTING SHIFT: TOKEN r_t vs GSPO s_i(θ)' : 'TOKEN RATIOS r_t (t₁..t₁₂) vs GSPO s_i(θ)'}</text>
-        <text x="12" y="138" font-size="9.2" font-weight="700" fill="${cfg.seqRatio ? C.purpleDark : (st.moeNoise ? C.roseDark : C.muted)}">${cfg.seqRatio ? 'GSPO sequence geo-mean s_i = ' + fmt(sim.seqGeo, 2) + ' (Var=' + fmt(sim.seqVar, 3) + ')' : 'Token Var(r_t) = ' + fmt(sim.tokVar, 3) + (st.moeNoise ? ' — MoE top-k shift spikes!' : ' — Dense model steady')}</text>
-        <line x1="${mL}" y1="${mTop + mH}" x2="${W2 - mR}" y2="${mTop + mH}" stroke="#d5d8ec"/>
-        ${tokBars}
-        <line x1="${mL}" y1="${ySeq.toFixed(1)}" x2="${W2 - mR}" y2="${ySeq.toFixed(1)}" stroke="${C.mint}" stroke-width="${cfg.seqRatio ? 2.8 : 1.5}" stroke-dasharray="${cfg.seqRatio ? '' : '4 3'}"/>
-        <text x="${W2 - mR}" y="${(ySeq - 4).toFixed(1)}" text-anchor="end" font-size="9.2" font-weight="800" fill="${C.mintDark}">s_i(θ)=${fmt(sim.seqGeo, 2)}</text>
-        <text x="${mL}" y="${H2 - 8}" font-size="9.2" fill="${C.muted}">t₁</text>
-        <text x="${(mL + 5.5 * mStep).toFixed(1)}" y="${H2 - 8}" text-anchor="middle" font-size="9.2" font-weight="800" fill="${C.purpleDark}">"Wait"</text>
-        <text x="${W2 - mR}" y="${H2 - 8}" text-anchor="end" font-size="9.2" fill="${C.muted}">t₁₂</text>
-      </svg>`;
-
-      // 4 KPI pills: Length Bias, Reflection Grad, Ratio Variance, Entropy Risk
-      const lenBiasStr = cfg.lenUnbiased
-        ? (st.algo === 'gspo' ? 'Seq-Norm (Low)' : '0% (Unbiased)')
-        : `${fmt(st.lenRatio, 1)}× Wrong Bloat`;
-      const lenBiasCls = cfg.lenUnbiased ? 'mint' : (st.lenRatio > 1.2 ? 'rose' : 'mint');
-
-      const reflStr = isZeroed ? '0.00 (Clipped!)' : `+${fmt(curGrad, 2)}`;
-      const reflCls = isZeroed ? 'rose' : (st.algo === 'cispo' && st.rt > hiEff ? 'mint' : 'purple');
-
-      const varCls = activeVar > 0.12 ? 'rose' : activeVar > 0.03 ? 'amber' : 'mint';
-
-      let entRisk = 'Moderate', entCls = 'amber';
-      if (st.algo === 'vanilla') { entRisk = isZeroed ? 'High (Collapse)' : 'Elevated'; entCls = 'rose'; }
-      else if (st.algo === 'dr_grpo') { entRisk = isZeroed ? 'High (Sym Clip)' : 'Moderate'; entCls = isZeroed ? 'rose' : 'amber'; }
-      else if (st.algo === 'dapo') { entRisk = isZeroed ? 'Moderate' : 'Low (Clip-Higher)'; entCls = isZeroed ? 'amber' : 'mint'; }
-      else if (st.algo === 'gspo') { entRisk = st.moeNoise ? 'MoE-Protected' : 'Low (Seq-Clip)'; entCls = 'mint'; }
-      else if (st.algo === 'cispo') { entRisk = 'Protected (IS-sg)'; entCls = 'mint'; }
-
-      kpis.innerHTML = `
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Length Bias</span><span class="mlq-kpi-val ${lenBiasCls}">${lenBiasStr}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Reflection Grad</span><span class="mlq-kpi-val ${reflCls}">${reflStr}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Ratio Variance</span><span class="mlq-kpi-val ${varCls}">${fmt(activeVar, 3)}</span></div>
-        <div class="mlq-kpi"><span class="mlq-kpi-label">Entropy Risk</span><span class="mlq-kpi-val ${entCls}">${entRisk}</span></div>
-      `;
-
-      note.className = 'mlq-lab-note ' + (isZeroed || (!cfg.lenUnbiased && st.lenRatio > 1.6) || (st.moeNoise && !cfg.seqRatio) ? 'danger' : 'ok');
-      if (st.algo === 'vanilla') {
-        note.innerHTML = `<strong>Vanilla GRPO pitfalls:</strong> Per-response <code>1/|y_i|</code> cuts wrong-token penalty by <strong>${fmt(st.lenRatio, 1)}×</strong> (causing verbose wrong CoTs), <code>1/std(r)</code> over-weights easy/hard groups, and symmetric clip <code>1+${fmt(st.epsLow, 2)}</code> zeros out rare "Wait/Aha" tokens once <code>r_t &gt; ${fmt(hiEff, 2)}</code>.`;
-      } else if (st.algo === 'dr_grpo') {
-        note.innerHTML = `<strong>Dr. GRPO (Liu et al., 2025):</strong> Replaces <code>1/|y_i|</code> with constant <code>1/L_max</code> and drops <code>1/std(r)</code>, completely removing length &amp; difficulty bias! However, symmetric hard clipping still zeros reflection-token gradients when <code>r_t = ${fmt(st.rt, 2)} &gt; ${fmt(hiEff, 2)}</code>.`;
-      } else if (st.algo === 'dapo') {
-        note.innerHTML = `<strong>DAPO (ByteDance Seed):</strong> Raises the upper clip bound to <code>1+ε_high = ${fmt(hiEff, 2)}</code> (Clip-Higher) to keep low-probability exploration tokens alive, drops zero-variance all-0/all-1 groups via Dynamic Sampling, and uses unbiased token-level loss. ${isZeroed ? 'Even with Clip-Higher, extreme r_t still hits 0 — compare CISPO!' : 'Current reflection token stays inside the widened Clip-Higher window!'}`;
-      } else if (st.algo === 'gspo') {
-        note.innerHTML = `<strong>GSPO (Qwen Team):</strong> Computes the sequence-level geometric-mean ratio <code>s_i(θ) = exp((1/|y_i|) Σ log r_t) = ${fmt(sim.seqGeo, 2)}</code> and clips at the sequence level. ${st.moeNoise ? 'With MoE routing noise ON, token-level variance explodes to <strong>' + fmt(sim.tokVar, 3) + '</strong> while GSPO stays rock-steady at <strong>' + fmt(sim.seqVar, 3) + '</strong>!' : 'Toggle MoE Routing Noise ON above to see why GSPO is the gold standard for MoE RL!'}`;
-      } else {
-        note.innerHTML = `<strong>CISPO (MiniMax-M1):</strong> Clips the importance weight <em>inside stop-gradient</em>: <code>sg(clip(r_t, 1−ε_lo, 1+ε_hi)) · Â · log π_θ</code>. Even at <code>r_t = ${fmt(st.rt, 2)}</code> (where Vanilla GRPO drops to <code>${fmt(vanGrad, 2)}</code>), CISPO preserves a smooth <strong>+${fmt(curGrad, 2)}</strong> gradient on pivotal reflection tokens!`;
-      }
-    }
-
-    body.querySelector('#gv-a-seg').addEventListener('click', e => {
-      const btn = e.target.closest('button[data-a]');
-      if (!btn) return;
-      st.algo = btn.dataset.a;
-      body.querySelectorAll('#gv-a-seg button').forEach(b => b.classList.toggle('active', b === btn));
-      render();
-    });
-    moeBtn.addEventListener('click', () => { st.moeNoise = !st.moeNoise; render(); });
-    lrSlider.addEventListener('input', () => { st.lenRatio = parseFloat(lrSlider.value); render(); });
-    rtSlider.addEventListener('input', () => { st.rt = parseFloat(rtSlider.value); render(); });
-    elSlider.addEventListener('input', () => { st.epsLow = parseFloat(elSlider.value); render(); });
-    ehSlider.addEventListener('input', () => { st.epsHigh = parseFloat(ehSlider.value); render(); });
-    render();
-  }
 
   /* =========================================================================
    * 25. AGENTIC-RL (Multi-Turn Agentic RL Credit Assignment: GRPO vs GiGPO vs SAO)
@@ -6049,10 +5573,10 @@ const renderLab = (function () {
       <div class="mlq-lab-stage" id="ag-tree-svg"></div>
       <div class="mlq-lab-stage" id="ag-time-svg" style="margin-top:12px"></div>
       <div class="mlq-legend">
-        <span><i class="mlq-dot" style="background:${C.mint}"></i>Positive Step Credit (+Â)</span>
-        <span><i class="mlq-dot" style="background:${C.rose}"></i>Negative Step Credit (−Â)</span>
-        <span><i class="mlq-dot" style="background:${C.purple}"></i>GiGPO Shared Anchor State s₂*</span>
-        <span><i class="mlq-dot" style="background:#9fa5c0"></i>Skip-Obs Masked (mask=0) / Bubble</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Positive Step Credit (${math('+\\hat{A}')})</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Negative Step Credit (${math('-\\hat{A}')})</span>
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>GiGPO Shared Anchor State ${math('s_2^*')}</span>
+        <span><i class="mlq-dot" style="background:#9fa5c0"></i>Skip-Obs Masked (${math('\\text{mask}=0')}) / Bubble</span>
       </div>
       <div class="mlq-lab-kpis" id="ag-kpis"></div>
       <div class="mlq-lab-controls">
@@ -6061,7 +5585,7 @@ const renderLab = (function () {
           <input type="range" id="ag-st" min="1.0" max="4.0" step="0.25" value="2.75" aria-label="Slow sandbox straggler multiplier">
         </label>
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>GiGPO Micro-Group Weight (ω)</span><code id="ag-om-val">1.0</code></span>
+          <span class="mlq-ctrl-top"><span>GiGPO Micro-Group Weight (${math('\\omega')})</span><code id="ag-om-val">1.0</code></span>
           <input type="range" id="ag-om" min="0.0" max="1.5" step="0.1" value="1.0" aria-label="GiGPO micro advantage weight omega">
         </label>
       </div>
@@ -6204,7 +5728,7 @@ const renderLab = (function () {
       const treeTitle = isGrpo
         ? 'GRPO CREDIT TREE — UNIFORM EPISODE ADVANTAGE (COARSE TURN CREDIT)'
         : isGigpo
-          ? 'GiGPO CREDIT TREE — ANCHOR STATE s₂* MICRO-GROUP (Â_macro + ω·Â_micro)'
+          ? `GiGPO CREDIT TREE — ANCHOR STATE s₂* MICRO-GROUP (${svgSub('Â', 'macro', ' + ω·')}${svgSub('Â', 'micro', ')')}`
           : 'SAO CREDIT TREE — SKIP-OBS GAE (mask=0) + VALUE CRITIC TD ADVANTAGE';
 
       treeWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="5-turn agentic RL credit assignment tree for ${safeEsc(st.algo)}">
@@ -6322,7 +5846,7 @@ const renderLab = (function () {
         <text x="${W2 - pR}" y="${H2 - 9}" text-anchor="end" font-size="9.2" fill="${C.muted}">${horizon}s</text>
       </svg>`;
 
-      const credLabel = isGrpo ? 'Episode-Only' : isGigpo ? `Anchor (ω=${fmt(st.omega, 1)})` : 'Skip-Obs GAE';
+      const credLabel = isGrpo ? 'Episode-Only' : isGigpo ? `Anchor (${math(`\\omega=${fmt(st.omega, 1)}`)})` : 'Skip-Obs GAE';
       const credCls = isGrpo ? 'rose' : isGigpo ? 'purple' : 'mint';
       const obsLabel = isSao ? 'Skip-Obs (0)' : isGigpo ? 'Masked (0)' : (st.grpoMaskObs ? 'Masked (0)' : 'Polluted!');
       const obsCls = obsPolluted ? 'rose' : 'mint';
@@ -6336,11 +5860,11 @@ const renderLab = (function () {
 
       note.className = 'mlq-lab-note ' + (isSao ? 'ok' : isGigpo ? (wastePct > 25 ? 'warn' : 'ok') : 'danger');
       if (isGrpo) {
-        note.innerHTML = `<strong>Vanilla Multi-Turn GRPO breaks in 3 ways:</strong> (1) Every turn in Traj B gets uniform <code>−1.00</code>, punishing good prefix steps <code>T1/T2</code>; ${obsPolluted ? '(2) <strong>unmasked tool observations leak noisy gradients</strong> into policy loss; ' : '(2) masking obs helps, but turn credit is still coarse; '}(3) a ${fmt(st.straggler, 2)}× slow sandbox stalls all other group workers for <strong>${fmt(wastePct, 1)}%</strong> straggler waste!`;
+        note.innerHTML = `<strong>Vanilla Multi-Turn GRPO breaks in 3 ways:</strong> (1) Every turn in Traj B gets uniform ${math('-1.00')}, punishing good prefix steps <code>T1/T2</code>; ${obsPolluted ? '(2) <strong>unmasked tool observations leak noisy gradients</strong> into policy loss; ' : '(2) masking obs helps, but turn credit is still coarse; '}(3) a ${fmt(st.straggler, 2)}× slow sandbox stalls all other group workers for <strong>${fmt(wastePct, 1)}%</strong> straggler waste!`;
       } else if (isGigpo) {
-        note.innerHTML = `<strong>GiGPO (Feng et al., 2025):</strong> Zero critic &amp; zero extra rollouts! By matching the shared <strong>Anchor State s₂*</strong> across Traj A and B, GiGPO forms a local micro-group giving sharp step advantages <code>Â = Â_macro + ω·Â_micro = ±${fmt(1 + st.omega, 2)}</code> at the pivotal T3 split—though group-of-G sampling still incurs <strong>${fmt(wastePct, 1)}%</strong> straggler wait at ${fmt(st.straggler, 2)}× skew.`;
+        note.innerHTML = `<strong>GiGPO (Feng et al., 2025):</strong> Zero critic &amp; zero extra rollouts! By matching the shared <strong>Anchor State ${math('s_2^*')}</strong> across Traj A and B, GiGPO forms a local micro-group giving sharp step advantages ${math(`\\hat{A} = \\hat{A}_{\\text{macro}} + \\omega\\hat{A}_{\\text{micro}} = \\pm${fmt(1 + st.omega, 2)}`)} at the pivotal T3 split—though group-of-${math('G')} sampling still incurs <strong>${fmt(wastePct, 1)}%</strong> straggler wait at ${fmt(st.straggler, 2)}× skew.`;
       } else {
-        note.innerHTML = `<strong>SAO (Single-Rollout Async Optimization):</strong> Dropping group-of-G to <strong>1 rollout/prompt</strong> eliminates the group barrier completely (GPU utilization jumps to <strong>${fmt(gpuUtil, 1)}%</strong> even with a ${fmt(st.straggler, 2)}× slow sandbox!), while <strong>Skip-Obs GAE</strong> (<code>mask=0</code> on tool outputs) + a value critic + double-sided clipping delivers clean per-turn TD credit!`;
+        note.innerHTML = `<strong>SAO (Single-Rollout Async Optimization):</strong> Dropping group-of-${math('G')} to <strong>1 rollout/prompt</strong> eliminates the group barrier completely (GPU utilization jumps to <strong>${fmt(gpuUtil, 1)}%</strong> even with a ${fmt(st.straggler, 2)}× slow sandbox!), while <strong>Skip-Obs GAE</strong> (${math('\\text{mask}=0')} on tool outputs) + a value critic + double-sided clipping delivers clean per-turn TD credit!`;
       }
     }
 
@@ -6370,7 +5894,7 @@ const renderLab = (function () {
       host,
       'Frontier Consolidation Lab',
       'On-Policy Distillation & 3-Stage MOPD (Kimi K3)',
-      'Compare Off-Policy SFT Distillation, Joint Multi-Domain RL, and 3-Stage MOPD across rollout horizon T and teacher specialization strength.'
+      'Compare Off-Policy SFT Distillation, Joint Multi-Domain RL, and 3-Stage MOPD across rollout horizon \\(T\\) and teacher specialization strength.'
     );
 
     const st = {
@@ -6394,13 +5918,13 @@ const renderLab = (function () {
       <div class="mlq-legend">
         <span><i class="mlq-dot" style="background:#c5c9e0"></i>Isolated Stage-2 Expert Teacher</span>
         <span><i class="mlq-dot" style="background:${C.purple}"></i>Active Student Score</span>
-        <span><i class="mlq-dot" style="background:${C.mint}"></i>Reverse-KL Reinforce (+Â_t)</span>
-        <span><i class="mlq-dot" style="background:${C.rose}"></i>Reverse-KL Penalize (−Â_t) / Drop</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Reverse-KL Reinforce (${math('+\\hat{A}_t')})</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Reverse-KL Penalize (${math('-\\hat{A}_t')}) / Drop</span>
       </div>
       <div class="mlq-lab-kpis" id="mp-kpis"></div>
       <div class="mlq-lab-controls">
         <label class="mlq-ctrl">
-          <span class="mlq-ctrl-top"><span>Rollout Horizon (T tokens / steps)</span><code id="mp-t-val">128</code></span>
+          <span class="mlq-ctrl-top"><span>Rollout Horizon (${math('T')} tokens / steps)</span><code id="mp-t-val">128</code></span>
           <input type="range" id="mp-t" min="16" max="256" step="16" value="128" aria-label="Rollout horizon T">
         </label>
         <label class="mlq-ctrl">
@@ -6534,8 +6058,8 @@ const renderLab = (function () {
           tokSvg += `<text x="${cx.toFixed(1)}" y="199" text-anchor="middle" font-size="8.4" font-weight="800" fill="${C.ink}">${tk}</text>`;
         });
         tokSvg += `<line x1="${qL}" y1="${midY}" x2="${W2 - qR}" y2="${midY}" stroke="#9ea4bf" stroke-width="1.3"/>`;
-        tokSvg += `<text x="12" y="226" font-size="9.1" font-weight="700" fill="${C.mintDark}">On-policy y ~ π_student; frozen teacher scores EVERY token!</text>`;
-        tokSvg += `<text x="12" y="241" font-size="9.0" font-weight="700" fill="${C.muted}">Â_t = sg[log π_teacher(y_t|y_&lt;t) − log π_student(y_t|y_&lt;t)]</text>`;
+        tokSvg += `<text x="12" y="226" font-size="9.1" font-weight="700" fill="${C.mintDark}">On-policy y ~ ${svgSub('π', 'student', '; frozen teacher scores EVERY token!')}</text>`;
+        tokSvg += `<text x="12" y="241" font-size="9.0" font-weight="700" fill="${C.muted}">${svgSub('Â', 't', ' = sg[log ')}${svgSub('π', 'teacher', '(')}${svgSub('y', 't', '|')}${svgSub('y', '&lt;t', ') − log ')}${svgSub('π', 'student', '(')}${svgSub('y', 't', '|')}${svgSub('y', '&lt;t', ')]')}</text>`;
       } else if (st.mode === 'joint_rl') {
         toks.forEach((tk, i) => {
           const cx = qL + stepW * (i + 0.5);
@@ -6582,12 +6106,17 @@ const renderLab = (function () {
       }
 
       const rightTitle = st.mode === 'mopd'
-        ? 'ON-POLICY REVERSE-KL ADVANTAGE STRIP (Â_t)'
+        ? `ON-POLICY REVERSE-KL ADVANTAGE STRIP (${svgSub('Â', 't', ')')}`
         : st.mode === 'joint_rl'
           ? 'SPARSE OUTCOME REWARD (1 BIT / EPISODE)'
           : 'OFF-POLICY SFT EXPOSURE-BIAS DRIFT vs T';
+      const rightAria = st.mode === 'mopd'
+        ? 'On-policy reverse-KL advantage strip'
+        : st.mode === 'joint_rl'
+          ? 'Sparse outcome reward (1 bit per episode)'
+          : 'Off-policy SFT exposure-bias drift versus horizon T';
 
-      tokWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="${rightTitle}">
+      tokWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="${rightAria}">
         <text x="12" y="18" font-size="10.5" font-weight="800" fill="${C.muted}">${rightTitle}</text>
         ${tokSvg}
       </svg>`;
@@ -6604,11 +6133,11 @@ const renderLab = (function () {
 
       note.className = 'mlq-lab-note ' + (st.mode === 'mopd' ? 'ok' : st.mode === 'joint_rl' ? 'warn' : 'danger');
       if (st.mode === 'offpolicy') {
-        note.innerHTML = `<strong>Off-Policy SFT Distillation (Exposure Bias):</strong> Training only on teacher-generated prefixes leaves the student blind to its own mistakes. As rollout horizon grows to <strong>T = ${st.horizon}</strong>, compounding drift cuts mean 3-domain score down to <strong>${fmt(meanScore, 1)}%</strong> (−${fmt(driftPct, 1)} pts).`;
+        note.innerHTML = `<strong>Off-Policy SFT Distillation (Exposure Bias):</strong> Training only on teacher-generated prefixes leaves the student blind to its own mistakes. As rollout horizon grows to ${math(`T = ${st.horizon}`)}, compounding drift cuts mean 3-domain score down to <strong>${fmt(meanScore, 1)}%</strong> (−${fmt(driftPct, 1)} pts).`;
       } else if (st.mode === 'joint_rl') {
         note.innerHTML = `<strong>Joint Multi-Domain RL (Cross-Domain See-Saw):</strong> On-policy RL eliminates exposure bias, but optimizing Math, Coding Agent, and General Agent in one run creates conflicting rollout lengths and gradient interference — causing a <strong>−${fmt(seesawDrop, 1)} pt see-saw drop</strong> on Coding/Agent with only 1-bit episode feedback.`;
       } else {
-        note.innerHTML = `<strong>3-Stage MOPD (Kimi K3 Paradigm):</strong> Stage 1 SFT → Stage 2 isolated domain RL teachers (3 domains × 3 effort tiers = 9 experts) → Stage 3 <strong>On-Policy Reverse-KL Distillation</strong>! The student generates its own rollouts and receives <strong>${st.horizon} dense token-level advantages</strong> <code>Â_t = log π_teacher − log π_student</code>, consolidating all 3 domains to <strong>${fmt(meanScore, 1)}%</strong> with zero see-saw and zero exposure bias!`;
+        note.innerHTML = `<strong>3-Stage MOPD (Kimi K3 Paradigm):</strong> Stage 1 SFT → Stage 2 isolated domain RL teachers (3 domains × 3 effort tiers = 9 experts) → Stage 3 <strong>On-Policy Reverse-KL Distillation</strong>! The student generates its own rollouts (${math('y \\sim \\pi_{\\text{student}}')}) and receives <strong>${st.horizon} dense token-level advantages</strong> ${math('\\hat{A}_t = \\operatorname{sg}[\\log\\pi_{\\text{teacher}}(y_t\\mid y_{<t}) - \\log\\pi_{\\text{student}}(y_t\\mid y_{<t})]')}—consolidating all 3 domains to <strong>${fmt(meanScore, 1)}%</strong> with zero see-saw and zero exposure bias!`;
       }
     }
 
@@ -6638,7 +6167,6 @@ const renderLab = (function () {
     'kl': labKl,
     'threshold': labThreshold,
     'packing': labPacking,
-    'flash-attn': labFlashAttn,
     'spec-decode': labSpecDecode,
     'lora': labLora,
     'ddp': labDdp,
@@ -6653,13 +6181,24 @@ const renderLab = (function () {
     'debug-transformer': labDebugTransformer,
     'llm-serving': labLlmServing,
     'alignment': labAlignment,
-    'grpo-variants': labGrpoVariants,
     'agentic-rl': labAgenticRl,
     'mopd-pipeline': labMopdPipeline
   };
 
   function renderLabImpl(q, host) {
     if (!q || !host || !q.id) return false;
+    if (q.id === 'flash-attn') {
+      if (typeof flashLab === 'function') { flashLab(host); return true; }
+      host.hidden = true;
+      host.innerHTML = '';
+      return false;
+    }
+    if (q.id === 'grpo-variants') {
+      if (typeof grpoVariantsLab === 'function') { grpoVariantsLab(host); return true; }
+      host.hidden = true;
+      host.innerHTML = '';
+      return false;
+    }
     const fn = REGISTRY[q.id];
     if (!fn) {
       host.hidden = true;

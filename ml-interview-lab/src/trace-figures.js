@@ -2,7 +2,7 @@
 // Insets encode spatial relationships that individual rows cannot show.
 function traceFigure(id,ex,alt,i){
   const ids='ABCD', rows=ex.rows;
-  const head=(left,right)=>`<div class="tx-legend"><span>${esc(left)}</span><b>${esc(right)}</b></div>`;
+  const head=(left,right)=>`<div class="tx-legend"><span>${richText(left)}</span><b>${richText(right)}</b></div>`;
   const band=(values,active,labels,mark=-1)=>`<div class="tx-band">
     ${values.map((v,k)=>v>0?`<span style="--v:${v}%;--t:${k*65}ms" data-tint="${k}" class="${(Array.isArray(active)?active.includes(k):active===k)?'hit':''}">${esc(labels[k])}</span>`:'').join('')}
     ${mark>=0?`<i style="left:${mark}%" title="Cutoff ${mark}%"></i>`:''}
@@ -16,8 +16,8 @@ function traceFigure(id,ex,alt,i){
     return `<svg class="tx-sketch" viewBox="0 0 316 130" role="img" aria-label="Rotation of query and key on the unit circle">
       <circle cx="70" cy="65" r="52"/><path d="M10 65H130M70 5V125" stroke-dasharray="3 3"/>
       ${ray(q,'#ffcf81')}${ray(k,'#81ddff')}
-      <text x="147" y="31" fill="#ffcf81">Q[${q}] ↺ ${q*step}°</text>
-      <text x="147" y="55" fill="#81ddff">K[${k}] ↺ ${k*step}°</text>
+      <text x="147" y="31" fill="#ffcf81">Q<tspan dy="3" font-size="9">${q}</tspan><tspan dy="-3"> ↺ ${q*step}°</tspan></text>
+      <text x="147" y="55" fill="#81ddff">K<tspan dy="3" font-size="9">${k}</tspan><tspan dy="-3"> ↺ ${k*step}°</tspan></text>
       <text x="147" y="84" fill="#e0dcfb">Δ = ${rows[i].cells[2]}</text>
       <text x="147" y="107" fill="#85ebc8">cos Δ = ${rows[i].cells[3]}</text>
     </svg>`;
@@ -47,13 +47,13 @@ function traceFigure(id,ex,alt,i){
   }
   if(id==='lora'){
     const [x,y]=rows[i].cells[1].split(' × ').map(Number),r=alt?8:2;
-    return head('Trainable factors','Grid area ∝ weights')+`<svg class="tx-sketch" viewBox="0 0 320 124" role="img" aria-label="Shapes of frozen matrix and bottleneck adapter">
+    return head('Trainable factors','Grid area \\(\\propto\\) weights')+`<svg class="tx-sketch" viewBox="0 0 320 124" role="img" aria-label="Shapes of frozen matrix and bottleneck adapter">
       <rect x="5" y="24" width="${x*.64}" height="${y*.64}" fill="#313450"/>
       <rect x="171" y="24" width="${x*.64}" height="${r*.64}" fill="#ffc67c" stroke="#ffc67c"/>
       <rect x="151" y="24" width="${r*.64}" height="${y*.64}" fill="#85e9c7" stroke="#85e9c7"/>
-      <text x="5" y="15">W  ${y}×${x}</text><text x="145" y="15" fill="#85e9c7">B</text>
+      <text x="5" y="15">W<tspan dy="3" font-size="9">0</tspan><tspan dy="-3">  ${y}×${x}</tspan></text><text x="145" y="15" fill="#85e9c7">B</text>
       <text x="171" y="15" fill="#ffc67c">A  ${r}×${x}</text><text x="169" y="60" fill="#85e9c7">B  ${y}×${r}</text>
-      <text x="169" y="87">ΔW = B × A</text><text x="5" y="121">Frozen</text><text x="146" y="121">Train ${r*(x+y)} weights</text></svg>`;
+      <text x="169" y="87">ΔW = B · A</text><text x="5" y="121">Frozen</text><text x="146" y="121">Train ${r*(x+y)} weights</text></svg>`;
   }
 
   switch(id){
@@ -61,8 +61,8 @@ function traceFigure(id,ex,alt,i){
       const mass=rows.map(r=>parseFloat(r.cells[2])-parseFloat(r.cells[1]));
       const kept=mass.map((n,j)=>rows[j].cells[3]==='Dropped'?0:n);
       const z=kept.reduce((a,b)=>a+b);
-      return head('Ranked token mass',`Cut at ${alt?90:60}%`)+band(mass,i,ids,alt?90:60)
-        +head(`Renormalize ${z}% to 100%`,`${kept.filter(Boolean).length} survive`)+band(kept.map(n=>100*n/z),i,ids);
+      return head('Ranked token mass',`Cut at \\(p = ${alt?'0.90':'0.60'}\\)`)+band(mass,i,ids,alt?90:60)
+        +head(`Renormalize \\(${z}\\%\\) to \\(100\\%\\)`,`${kept.filter(Boolean).length} survive`)+band(kept.map(n=>100*n/z),i,ids);
     }
     case 'contrastive':{
       const weights=rows.map(r=>parseFloat(r.cells[3]));
@@ -89,14 +89,14 @@ function traceFigure(id,ex,alt,i){
         const last=offset?(alt?j+offset:j):(alt?j:keys-1);
         return k<=last?(offset?(k+1)*10:k+1):'×';
       }));
-      return head('Values seen by each query','× masked')+mask.map((vs,j)=>`<div class="tx-grid ${j===i?'tx-current':''}"><strong>Q${j+offset}</strong>${vs.map((v,k)=>`<span style="--t:${k*70}ms" data-tint="${v==='×'?-1:k>j+offset?0:3}">${v}</span>`).join('')}</div>`).join('');
+      return head('Values seen by each query','\\(\\times\\) masked')+mask.map((vs,j)=>`<div class="tx-grid ${j===i?'tx-current':''}"><strong>Q<sub>${j+offset}</sub></strong>${vs.map((v,k)=>`<span style="--t:${k*70}ms" data-tint="${v==='×'?-1:k>j+offset?0:3}">${v}</span>`).join('')}</div>`).join('');
     }
     case 'ddp':
       return head('Weight per token','A = 1 token · B = 4')+band(alt?[20,20,20,20,20]:[50,12.5,12.5,12.5,12.5],i===0?0:i===1?[1,2,3,4]:[0,1,2,3,4],['A','B','B','B','B']);
     case 'grpo':{
       const n=rows.filter(r=>r.cells[2]==='R = 1').length;
-      return head('Pool all four rewards',`μ = ${n/4} · σ = ${Math.sqrt(n/4*(1-n/4))}`)+
-      `<div class="tx-pool">${rows.map((r,k)=>`<span class="${i===k?'tx-focus':''}">${r.cells[0].split(' / ')[1]} · ${r.cells[2].slice(-1)}</span>`).join('')}<b>→</b><strong>${n}/4</strong></div>`;
+      return head('Pool all four rewards',`\\(\\mu = ${n/4},\\ \\sigma = ${Math.sqrt(n/4*(1-n/4))}\\)`)+
+      `<div class="tx-pool">${rows.map((r,k)=>`<span class="${i===k?'tx-focus':''}">s<sub>${k+1}</sub> · ${esc(r.cells[2].slice(-1))}</span>`).join('')}<b>→</b><strong>${n}/4</strong></div>`;
     }
     case 'alignment':
     case 'ppo':

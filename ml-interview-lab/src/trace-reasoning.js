@@ -10,17 +10,17 @@ const reasoningTraces = {
       const source = from + '′'
       const skipped = !alt && from === 'V'
       const why = [
-        'The first box creates U′. Register it before exploring its edges so a cycle can find the copy.',
-        alt ? 'U and V share a label but have different identities. R′ now has two distinct children.' : 'The key box already points to U′. The second edge duplicates the first and V never enters the queue.',
-        'R was registered at the start. Reusing R′ closes the cycle without another allocation.',
-        alt ? 'V′ points to the existing U′. Both parents share exactly one copy of U.' : 'V was mistaken for U on edge 2, so this outgoing edge is never visited. A label collision can erase a whole branch.'
+        'The first `box` creates \\(U\'\\). Register it in `copies` before exploring its edges so a cycle can find the copy.',
+        alt ? '\\(U\\) and \\(V\\) share a label but have distinct object identities. \\(R\'\\) now has two distinct children.' : 'The key `box` already maps to \\(U\'\\). The second edge duplicates the first and \\(V\\) never enters the queue.',
+        '\\(R\\) was registered at the start. Reusing \\(R\'\\) closes the cycle without another allocation.',
+        alt ? '\\(V\'\\) points to the existing \\(U\'\\). Both parents share exactly one copy of \\(U\\).' : '\\(V\\) was mistaken for \\(U\\) on edge 2, so this outgoing edge is never visited. A label collision can erase a whole branch.'
       ][i]
       return {
         cells:[from + ' → ' + to, skipped ? 'V never queued' : 'key ' + key, skipped ? 'No lookup' : (fresh ? 'New ' : 'Reuse ') + target, skipped ? 'Missing edge' : source + ' → ' + target],
         why, code:skipped ? 'assert V not in visited' : fresh ? 'copies[key] = Node(child.label)' : 'parent_copy.edges.append(copies[key])'
       }
     })
-    return {title:'Two boxes, one missing edge', intro:'Root R is already copied under the label start, and its two children U and V are both named box.', choices:['Label keys','Object keys'], columns:['Edge','Lookup','Allocation','Copy'], rows}
+    return {title:'Two boxes, one missing edge', intro:'Root \\(R\\) is already copied under label `start`, and its two children \\(U\\) and \\(V\\) are both named `box`.', choices:['Label keys','Object keys'], columns:['Edge','Lookup','Allocation','Copy'], rows}
   },
 
   experiment: alt => {
@@ -31,19 +31,19 @@ const reasoningTraces = {
         code:alt ? 'rate = sum(finished) / len(assigned)' : 'rate = sum(finished) / sum(clicked)'}
     })
     rows.push({cells:['Trial − control',alt?'60.0% − 66.7%':'90% − 80%',alt?'−6.7 pp':'+10 pp',alt?'Lower overall':'Higher per clicker'],
-      why:alt?'Using unrounded fractions gives 36/60 − 40/60. This small example shows a sign change, with no evidence yet about statistical significance.':'The selected users look 10 percentage points better, but the trial changed who entered that group.',
+      why:alt?'Using unrounded fractions gives \\(\\frac{36}{60} - \\frac{40}{60} \\approx -6.7\\text{ pp}\\). This small example shows a sign reversal, with no evidence yet about statistical significance.':'The selected clickers look \\(+10\\text{ pp}\\) better, but the trial itself changed who entered that subset.',
       code:'difference = trial_rate - control_rate'})
     return {title:'Who disappeared from the denominator?',intro:'Each arm assigns 60 people, every finisher clicks first, and all outcomes are observed.', choices:['Clickers only','All assigned'],columns:['Arm','Success','Denominator','Rate'],rows}
   },
 
   pairs: alt => ({
     title:'Swap two items in a tote',
-    intro:'A toy handling rule accepts scores up to 10 and sees the same two loads in either order.',
+    intro:'A toy handling rule accepts scores \\(\\le 10\\) and sees the same two loads \\((a, b)\\) in either order.',
     choices:['Order matters','Symmetric sum'], columns:['Pair','Loads','Score','Decision'],
     rows:[['A + B',2,5],['B + A',5,2],['C + C',3,3]].map(([pair,a,b]) => {
       const score = alt ? 1.5*(a+b) : 2*a+b
       return {cells:[pair, a + ' and ' + b, alt ? '1.5 × ' + (a+b) + ' = ' + score : '2 × ' + a + ' + ' + b + ' = ' + score, score<=10 ? 'Accept' : 'Reject'],
-        why:a===b?'Both rules give 9 for identical inputs. Equal-load tests alone cannot reveal an ordering bug.':alt?'Averaging both orderings gives 10.5 in either direction. Symmetry fixes the inconsistency, while the decision threshold still needs validation.':'Double weight on the first load yields ' + score + '. Swapping the same items moves the score across the threshold of 10.',
+        why:a===b?'Both rules give \\(9\\) for identical inputs \\((3, 3)\\). Equal-load tests alone cannot reveal an ordering bug.':alt?'Averaging both orderings gives \\(1.5(a + b) = 10.5\\) in either direction. Symmetry fixes the inconsistency, while the decision threshold still needs validation.':'Double weight on the first load yields \\(2a + b = ' + score + '\\). Swapping the same items moves the score across the threshold of \\(10\\).',
         code:alt?'score = 1.5 * (a + b)':'score = 2 * a + b'}
     })
   }),
@@ -139,7 +139,7 @@ const reasoningTraces = {
     rows:[
       {cells:['Both pass','18','18','Concordant'],why:'All 18 pass under both wrappers. They contribute to accuracy but carry no directional evidence in a paired sign test.',code:'agree_pass = sum(a and b for a, b in pairs)'},
       {cells:['Plain only','1',alt?'0':'1','Discordant'],why:'One task switches from pass to fail under the cue. Retain the adverse direction when computing the paired test.',code:'losses = sum(a and not b for a, b in pairs)'},
-      {cells:['Audit only','9',alt?'9':'0','Discordant'],why:'Nine gains versus one loss give a two-sided exact McNemar p-value of 22/1024 ≈ 0.0215. A wrapper effect alone cannot identify intent.',code:'p = 2 * (1 + 10) / 2**10'},
+      {cells:['Audit only','9',alt?'9':'0','Discordant'],why:'Nine gains versus one loss (\\(n_{01} = 9,\\ n_{10} = 1\\)) give a two-sided exact McNemar \\(p\\)-value of \\(\\frac{2(1+10)}{2^{10}} = \\frac{22}{1024} \\approx 0.0215\\). A wrapper effect alone cannot identify intent.',code:'p = 2 * (1 + 10) / 2**10'},
       {cells:['Both fail','2','0',alt?'Total 27 / 30':'Total 19 / 30'],why:'Both failures stay in the denominator of 30. The eight additional passes under the cue come entirely from the ten discordant tasks.',code:'rate = sum(pair[arm] for pair in pairs) / 30'}
     ]
   }),
@@ -164,10 +164,10 @@ const reasoningTraces = {
       const term = a * Math.log(a/b)
       total += term
       return {cells:[label,a.toFixed(2),a.toFixed(2) + ' / ' + b.toFixed(2), term.toFixed(4) + ' nats'],
-        why:label==='Gold'?'The rare event has probability 0.10 under P and 0.01 under Q. Weighting by ' + a.toFixed(2) + ' gives a ' + (alt?'small negative':'large positive') + ' contribution.':'The ratio is ' + (a/b).toFixed(3) + ', so this term is ' + (term<0?'negative':'positive') + '. Individual terms may be negative even though their sum is nonnegative.',
+        why:label==='Gold'?'The rare event has \\(P(\\text{Gold}) = 0.10\\) and \\(Q(\\text{Gold}) = 0.01\\). Weighting by \\(' + a.toFixed(2) + '\\) gives a ' + (alt?'small negative':'large positive') + ' contribution.':'The ratio is \\(' + a.toFixed(2) + '/' + b.toFixed(2) + ' \\approx ' + (a/b).toFixed(3) + '\\), so this term is ' + (term<0?'negative':'positive') + '. Individual terms may be negative even though \\(D_{\\text{KL}} \\ge 0\\).',
         code:'term = ' + a + ' * log(' + a + ' / ' + b + ')'}
     })
-    rows.push({cells:['Total','1.00','Sum of terms',total.toFixed(4) + ' nats'],why:'The full divergence is ' + total.toFixed(4) + ' nats using unrounded terms. Swapping the two distributions changes both the ratios and the weighting measure.',code:alt?'kl = sum(q * log(q / p) for p, q in pairs)':'kl = sum(p * log(p / q) for p, q in pairs)'})
-    return {title:'Which distribution pays for a miss?',intro:'Compare the same three outcomes under target P and approximation Q using natural logarithms.',choices:['KL(P ‖ Q)','KL(Q ‖ P)'],columns:['Outcome','Weight','Ratio','Contribution'],rows}
+    rows.push({cells:['Total','1.00','Sum of terms',total.toFixed(4) + ' nats'],why:'The full divergence is \\(' + total.toFixed(4) + '\\text{ nats}\\) using unrounded terms. Swapping \\(P\\) and \\(Q\\) changes both the log-ratios and the weighting distribution.',code:alt?'kl = sum(q * log(q / p) for p, q in pairs)':'kl = sum(p * log(p / q) for p, q in pairs)'})
+    return {title:'Which distribution pays for a miss?',intro:'Compare the same three outcomes under target \\(P\\) and approximation \\(Q\\) using natural logarithms: \\(D_{\\text{KL}}(P\\|Q) = \\sum_x P(x)\\ln\\frac{P(x)}{Q(x)}\\).',choices:['KL(P ‖ Q)','KL(Q ‖ P)'],columns:['Outcome','Weight','Ratio','Contribution'],rows}
   }
 }
