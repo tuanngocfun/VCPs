@@ -1,0 +1,327 @@
+[
+  {
+    "id": "experiment-setback",
+    "title": "Withdraw a promising result",
+    "category": "Behavioral",
+    "difficulty": "Medium",
+    "minutes": 8,
+    "scenario": "A lab wants to announce a breakthrough in document recognition. A new check casts doubt on your headline number the night before the talk.",
+    "prompt": "Tell me about a time you had to take back an experimental claim. What did you do before you knew the full extent of the problem?",
+    "stages": [
+      {
+        "name": "Set the stakes",
+        "ask": "Would an example involving a flawed evaluation count as a failed experiment?",
+        "context": "Yes. Explain what the original claim would have changed and which part you owned.",
+        "task": "Describe your promise, the decision it influenced and the first piece of conflicting evidence.",
+        "hints": [
+          "What was your team about to say or do?",
+          "Identify the assumption you personally made when building the benchmark.",
+          "Name the unit that must be new at deployment. Is your test set independent at that level?"
+        ]
+      },
+      {
+        "name": "Respond",
+        "ask": "Should I focus on the technical investigation or on handling the announcement?",
+        "context": "Cover both. A collaborator wants to leave the slide in until you have a replacement.",
+        "task": "Explain what you tell the speaker now, then propose a comparison that could disprove your explanation.",
+        "hints": [
+          "Which statement can you still defend tonight?",
+          "Separate the immediate communication from the slower experiment.",
+          "Consider rechecking both systems on the same untouched material. Decide how to handle uncertainty before seeing the result."
+        ]
+      },
+      {
+        "name": "Reflect",
+        "ask": "Should I include what happened if our new model still looked slightly better?",
+        "context": "Yes. Tell me what counted as convincing evidence and what changed in your process.",
+        "task": "Give the measured outcome, its limits and one change that would prevent a repeat.",
+        "hints": [
+          "Distinguish a point estimate from a reliable improvement.",
+          "Which comparisons moved when you replaced the evaluation set?",
+          "Name a check a colleague could run before the next experiment and the failure it would catch."
+        ]
+      }
+    ],
+    "solution": "Hypothetical example for rehearsal. Use your own experience in an interview.\n\nI owned the split for a handwriting benchmark. Our model appeared to cut character error from 10% to 6% on random pages. The talk promised that gain for new writers. When I found the same writer IDs on both sides of the split, I told the speaker exactly which claim we could no longer defend. I took responsibility and replaced the slide with a description of the evaluation problem.\n\nI froze both models and their decoding settings. A colleague audited the writer IDs on a fresh collection, and I scored both systems on those same unseen writers. Error was 12.0% for the baseline and 11.8% for the candidate. The paired interval from resampling writers included zero, so I reported the difference as inconclusive. Changing the collection also changed the mix of documents. I could not attribute the entire drop to overlap.\n\nWe postponed the adoption decision. I added a writer-overlap check to the data build and made the target population a required field in benchmark reports. I should have asked who the model had to generalize to before splitting a single page.",
+    "follow": "Your collaborator says the old result is valid for returning writers. Can you bring back the original chart?",
+    "reply": "First check whether the original split actually represents that use case. A random page split might put future pages into training or include near duplicates. I would define a separate returning-writer evaluation, split chronologically within writer, deduplicate pages and label that result explicitly. A different question deserves its own chart.",
+    "rubric": [
+      "I identified my contribution and the decision at risk.",
+      "I described an immediate correction and a fair rerun of both models.",
+      "I stated the uncertainty and one specific prevention check."
+    ],
+    "ref": "Amazon · Applied Scientist Interview Prep",
+    "url": "https://atoz.amazon/en-us/jobs/hiring-process/interview-prep/applied-scientist",
+    "quiz": {
+      "q": "A lab tuned its model repeatedly on one held-out set. Which result best supports a new generalization claim?",
+      "options": [
+        "The best score across all tuning rounds",
+        "A bootstrap interval on the same reused set",
+        "A frozen candidate scored once on a fresh representative test set",
+        "The median of the last five tuning scores"
+      ],
+      "correct": 2,
+      "why": "Tuning decisions can adapt to the held-out set. Resampling it does not remove that selection effect. A fresh, representative test set lets you evaluate the fixed choice independently."
+    }
+  },
+  {
+    "id": "coach-debug",
+    "title": "Coach a struggling teammate",
+    "category": "Behavioral",
+    "difficulty": "Easy",
+    "minutes": 6,
+    "scenario": "A new teammate keeps asking you to rescue failed training runs. You can patch each bug in minutes, but the same kind of issue keeps coming back.",
+    "prompt": "Tell me about a time you helped someone build a skill they could later use without you.",
+    "stages": [
+      {
+        "name": "Diagnose",
+        "ask": "Is peer mentoring a useful example even if I was never their manager?",
+        "context": "Yes. Keep the other person anonymous and explain how you identified the gap.",
+        "task": "Show one observable difficulty and how you checked your interpretation with the teammate.",
+        "hints": [
+          "Describe the last request for help without judging the person.",
+          "What did you learn by asking them to walk through a failed run?",
+          "Separate missing knowledge from missing access, poor documentation or a confusing interface."
+        ]
+      },
+      {
+        "name": "Coach",
+        "ask": "How much detail about the debugging session would you like?",
+        "context": "Give me one exchange that shows who made the decisions.",
+        "task": "Reconstruct the first coaching session and how you made room for independent work.",
+        "hints": [
+          "Start with a question the teammate could answer from a trace.",
+          "Pick a small, safe example where the expected tensor shape is obvious.",
+          "Describe who predicted the result, who ran the test and when you stopped giving prompts."
+        ]
+      },
+      {
+        "name": "Verify",
+        "ask": "Is an example of them applying the technique to a different issue useful?",
+        "context": "Yes. I want to know what improved and how their feedback changed your approach.",
+        "task": "Provide evidence of skill transfer and describe one adjustment you made as a mentor.",
+        "hints": [
+          "Fewer messages alone could mean they stopped asking.",
+          "Find a later decision or artifact that you observed directly.",
+          "Show a new failure mode they handled, then name a part of your coaching that they changed."
+        ]
+      }
+    ],
+    "solution": "Hypothetical example for rehearsal. Replace the details with a genuine mentoring experience.\n\nA colleague had twice asked me to fix a loss that made little progress. I asked them to walk me through a run. They could explain the objective, but our helper silently expanded a target vector against a column of predictions. The helper lacked an input contract. I had written it.\n\nWith their agreement, I set up a two-example batch. They predicted the squared errors by hand and printed the shape before reduction. The two expected errors had become four through broadcasting. They chose to align the shapes explicitly and wrote a test that checked the individual errors. I added examples to the helper documentation.\n\nThe next week they independently found a mask broadcasting across the wrong axis in a different model. Their review included a minimal failing case. They told me that my first explanation was too abstract, so I now ask for a tiny example at the start. I credited their test and diagnosis in the team demo.",
+    "follow": "The next failure is blocking a launch in an hour. Do you still ask them to drive?",
+    "reply": "I first agree on an incident owner and a time limit. If the safest action is to roll back, I take that step within our incident process and explain the decision. I invite the teammate to capture a reproducer if they have capacity. After recovery, we revisit the example together and let them own the regression test.",
+    "rubric": [
+      "I gave an observation and checked it with the teammate.",
+      "I named a debugging decision the learner made independently.",
+      "I described a later example of transfer and one change to my coaching."
+    ],
+    "ref": "Amazon · Leadership Principles",
+    "url": "https://www.aboutamazon.com/about-us/leadership-principles",
+    "quiz": {
+      "q": "Which evidence most strongly supports a claim that a teammate learned to debug gradients?",
+      "options": [
+        "They attended every walkthrough",
+        "They independently isolated a new detached tensor and wrote a failing test",
+        "The team completed more experiments this month",
+        "They followed the original fix on the same batch"
+      ],
+      "correct": 1,
+      "why": "An independent diagnosis in a different case shows transfer. Attendance and repetition show exposure. Team throughput has many possible causes."
+    }
+  },
+  {
+    "id": "unclear-brief",
+    "title": "Define a late delivery",
+    "category": "Behavioral",
+    "difficulty": "Medium",
+    "minutes": 8,
+    "scenario": "Operations wants a smarter late-delivery model. Dispatchers complain about alarms, while customer support wants earlier warnings.",
+    "prompt": "How would you turn that request into a decision the team can test this week?",
+    "stages": [
+      {
+        "name": "Clarify",
+        "ask": "Who acts on the prediction, and when can that person still change a delivery?",
+        "context": "Dispatch can reroute up to 20 parcels per depot each morning. Support can warn customers later but cannot change routes.",
+        "task": "Choose an initial user and define what a correct prediction means for that user.",
+        "hints": [
+          "List the two actions and the times at which they occur.",
+          "Ask what timestamp defines the promise and whether it can change.",
+          "Write the prediction unit, decision cutoff and observed outcome for one parcel."
+        ]
+      },
+      {
+        "name": "Align",
+        "ask": "What information and constraints do we have for a first pass?",
+        "context": "We have scan histories and original promised windows. Dispatch can review 20 flags. Reroutes are logged inconsistently.",
+        "task": "Propose an evaluation that both teams can understand. Identify one question the logs cannot settle.",
+        "hints": [
+          "What happens if a perfect ranking generates 100 alerts?",
+          "Choose a metric at the actual review capacity and a simple policy to beat.",
+          "Separate the observed chance of a late parcel from the benefit of acting on it."
+        ]
+      },
+      {
+        "name": "Decide",
+        "ask": "What commitment is needed by Friday?",
+        "context": "The depot lead can authorize a week of silent scoring. A change to live dispatch needs a separate review.",
+        "task": "Recommend a reversible first step and state who decides whether to proceed.",
+        "hints": [
+          "What can a silent run tell you before labels arrive?",
+          "Plan for delayed delivery outcomes and missing scans.",
+          "Describe a later comparison that could show whether the alerts actually help people."
+        ]
+      }
+    ],
+    "solution": "Hypothetical response. I would ask both teams to describe yesterday’s last useful intervention. Dispatch can still affect routes at the morning cutoff, so I would start with one depot and get support’s agreement to treat notification timing as a separate question.\n\nFor every eligible parcel at the cutoff, predict delivery after the original promised window. Freeze the promise and use only scans available at decision time. Agree on a rule for cancellations and unresolved outcomes. Rank parcels and compare the share of late deliveries in the top 20 against a simple rule based on time since the last scan. Replay this by day on later weeks. The historical label reflects whatever dispatch already did, and a high risk score does not prove a parcel can be rescued.\n\nBy Friday I would give the depot lead a one-page definition, historical results and a plan for silent scoring. Check daily coverage and wait for outcomes to mature. If the list improves precision and contains actionable cases, ask operations to approve a controlled pilot comparing policies on randomized depot-days. Measure late deliveries across all eligible parcels and extra miles, with checks for spillovers across days.",
+    "follow": "Support objects that the worst delays involve parcels dispatch cannot save. Do you change the objective?",
+    "reply": "I would keep separate decision rules. Support can use a later score calibrated for warning customers, evaluated on warning lead time and unnecessary alerts. For dispatch I would record why a proposed intervention was infeasible and measure policy impact in the pilot. Shared features can serve both teams even when their thresholds and costs differ.",
+    "rubric": [
+      "I defined the actor, decision time and original promise.",
+      "I chose a baseline and a metric tied to the 20-parcel limit.",
+      "I distinguished risk prediction from intervention impact and named a decision owner."
+    ],
+    "ref": "Microsoft · Interview tips",
+    "url": "https://careers.microsoft.com/v2/global/en/hiring-tips/interview-tips",
+    "quiz": {
+      "q": "A reviewer inspects exactly 40 orders per shift. Which offline metric directly estimates the fraction of reviewed orders with a confirmed issue?",
+      "options": [
+        "Recall at 40",
+        "ROC AUC",
+        "Precision at 40",
+        "Overall classification accuracy"
+      ],
+      "correct": 2,
+      "why": "Precision at 40 divides confirmed issues among the top 40 by 40, assuming complete labels. Recall divides by the total number of issues across eligible orders."
+    }
+  },
+  {
+    "id": "release-guard",
+    "title": "Hold a risky rollout",
+    "category": "Behavioral",
+    "difficulty": "Hard",
+    "minutes": 10,
+    "scenario": "A speech recognizer makes fewer mistakes overall. Captions have become much harder to follow for one language variety, and a launch announcement is scheduled.",
+    "prompt": "How would you handle a launch when the headline metric and the experience of one user group point in opposite directions?",
+    "stages": [
+      {
+        "name": "Assess",
+        "ask": "Which metric improved and how much evidence do we have for the subgroup?",
+        "context": "Overall word error fell from 12% to 10%. For one variety it rose from 14% to 22% on clips from 12 speakers. Both models saw the same clips.",
+        "task": "Explain the concern in everyday language and identify the limits of the comparison.",
+        "hints": [
+          "Who bears the cost of the errors?",
+          "Check the direction of improvement and express the subgroup change in percentage points.",
+          "Consider whether many clips from the same speaker provide the same evidence as many independent speakers."
+        ]
+      },
+      {
+        "name": "Investigate",
+        "ask": "Can we keep the current recognizer available and inspect examples with reviewers?",
+        "context": "Yes. An existing review panel can check approved clips. There is no reliable language-variety label at serving time.",
+        "task": "Propose a practical investigation and explain which rollout options remain feasible.",
+        "hints": [
+          "Could the reference transcript or recording conditions explain part of the difference?",
+          "Which people can tell you if an error changes the meaning of a caption?",
+          "Consider the difference between an offline slice label and the information available to a live router."
+        ]
+      },
+      {
+        "name": "Escalate",
+        "ask": "Who owns the release, and is there an existing acceptance rule?",
+        "context": "The product lead owns the decision. The team has no agreed rule for this slice. You may ask for a delay.",
+        "task": "Make a recommendation with a named owner, a way to revisit it and a recovery plan.",
+        "hints": [
+          "Start with the action you want today.",
+          "Set a tolerance with stakeholders before collecting a new evaluation sample.",
+          "Explain how you would notice and reverse harm when ground truth is delayed."
+        ]
+      }
+    ],
+    "solution": "Hypothetical response. I would ask the product lead to keep the current recognizer in service and delay the announcement. Overall error fell two percentage points, but the measured error for this language variety rose eight points. Twelve speakers limit how broadly we can generalize. The observed regression still warrants investigation, especially if captions change the meaning of a sentence.\n\nI would ask reviewers familiar with the variety to compare blinded outputs against the same approved audio, check reference quality and tag meaning-changing errors. I would stratify by recording conditions and estimate uncertainty by resampling speakers in pairs across the models. The system cannot reliably identify this group online, so a targeted fallback would be unreliable.\n\nBefore a fresh evaluation, the product lead, accessibility reviewers and I would agree on an acceptable error increase and a separate rule for serious meaning changes. We would collect broader speaker coverage and keep the release on hold if the uncertainty interval still allowed material harm. After passing those checks, I would start a small monitored rollout with a tested switch to the previous version. An on-call owner would pause expansion on credible incident reports while reviewed labels catch up.",
+    "follow": "The apparent regression disappears when you remove two speakers. Is the launch safe?",
+    "reply": "I would inspect why those recordings differ. If an annotation error is confirmed, correct it consistently for both models and document the change. If those are legitimate users, report the sensitivity analysis and preserve those cases. Recruit additional speakers with similar conditions before applying the previously agreed release rule.",
+    "rubric": [
+      "I quantified both changes and named who could be affected.",
+      "I accounted for repeated speakers and the missing online group label.",
+      "I gave a release owner, an acceptance rule and a rollback action."
+    ],
+    "ref": "Google · Production ML systems and monitoring",
+    "url": "https://developers.google.com/machine-learning/crash-course/production-ml-systems/monitoring",
+    "quiz": {
+      "q": "A captioning evaluation includes 100 clips per person. The goal is to generalize to new speakers. Which bootstrap best preserves the paired comparison?",
+      "options": [
+        "Resample speakers and retain both models’ outputs on their clips",
+        "Resample words independently for the two models",
+        "Resample each model’s clips in separate draws",
+        "Pool both models’ errors and resample individual words"
+      ],
+      "correct": 0,
+      "why": "Resampling speakers preserves dependence within a person. Keeping both outputs on each selected clip retains the pairing that supports a direct comparison."
+    }
+  },
+  {
+    "id": "exec-brief",
+    "title": "Brief the leadership team",
+    "category": "Behavioral",
+    "difficulty": "Medium",
+    "minutes": 7,
+    "scenario": "The search team wants a larger reranker. The finance lead asks for a decision in one minute before the quarterly planning meeting ends.",
+    "prompt": "Give a concise recommendation for an expensive model upgrade. Then explain how you would handle questions about the evidence.",
+    "stages": [
+      {
+        "name": "Frame",
+        "ask": "Are we deciding on a full rollout or permission to run a trial?",
+        "context": "Leadership can approve a limited trial today. The annual budget decision is next month.",
+        "task": "Open with the decision you need and the user outcome it could improve.",
+        "hints": [
+          "Which commitment can the audience actually make?",
+          "What would a user notice if search improved?",
+          "Separate the reversible choice today from the longer financial commitment."
+        ]
+      },
+      {
+        "name": "Quantify",
+        "ask": "What do we know about quality, latency and cost?",
+        "context": "Offline NDCG at 10 rose from 0.70 to 0.73. Serving adds $2 per thousand searches. Traffic is 30 million searches per month. User outcomes are unknown.",
+        "task": "Translate those figures into a budget comparison without assuming an increase in sales.",
+        "hints": [
+          "Which metric came from relevance judgments rather than live customers?",
+          "Convert monthly searches into groups of a thousand.",
+          "Estimate the incremental cost for full traffic and for a small trial over the same period."
+        ]
+      },
+      {
+        "name": "Recommend",
+        "ask": "What would justify expansion, and how much can we spend on the trial?",
+        "context": "The cap is $4,000 in extra serving cost. The team tracks successful searches and slow requests.",
+        "task": "Give a budgeted proposal, a stopping rule and a date for the next decision.",
+        "hints": [
+          "Name the audience, the amount and the duration in one sentence.",
+          "Reserve headroom for traffic variation. Check whether the trial can detect a useful change.",
+          "Explain what you would do if the user metric is inconclusive or response time degrades."
+        ]
+      }
+    ],
+    "solution": "Hypothetical one-minute brief. Please approve a one-month trial with a $4,000 cap. The larger model moved relevant results closer to the top in our offline review. We still need to learn whether people complete more searches successfully. A full launch would cost about $60,000 extra per month. Sending about 5% of searches to the model would cost roughly $3,000 at current volume. I will bring the results to next month’s budget review.\n\nIf asked for the calculation, I would divide 30 million searches by 1,000 and multiply by $2. The ranking score gained 0.03 on a scale from zero to one. It does not predict a matching revenue gain.\n\nBefore starting, I would agree on the smallest useful increase in search success and a latency limit. Randomize by user, check power using user-level data and monitor actual billed requests. Stop before the cap or if the latency guardrail fails. If the interval still spans meaningful benefit and harm, keep the current model and explain what more evidence would cost.",
+    "follow": "Finance asks how many additional successful searches would cover a full rollout if each were worth $0.50 in incremental margin.",
+    "reply": "At $60,000 per month, break-even requires 120,000 additional successful searches. Across 30 million searches that is 0.4 percentage points. I would verify that each additional success really contributes that margin and account for fixed costs and repeat searches before using this as the launch threshold.",
+    "rubric": [
+      "I opened with an actionable request and a deadline.",
+      "I translated unit costs into full and trial budgets.",
+      "I separated offline ranking quality from business impact and specified a stop condition."
+    ],
+    "ref": "Google DeepMind · Interview guide",
+    "url": "https://storage.googleapis.com/deepmind-media/DeepMind.com/Assets/Docs/interviewing-at-google-deepmind.pdf#page=2",
+    "quiz": {
+      "q": "A trial sends 10% of 8 million monthly requests to a model costing an extra $3 per thousand. What is the monthly increase if volume stays fixed?",
+      "options": [
+        "$240",
+        "$24,000",
+        "$800",
+        "$2,400"
+      ],
+      "correct": 3,
+      "why": "The trial receives 800,000 requests. That makes 800 groups of a thousand at $3 per group, or $2,400 in total extra serving costs."
+    }
+  }
+]

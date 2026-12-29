@@ -1,0 +1,1074 @@
+[
+  {
+    "id": "rlvr",
+    "title": "From tokens to rewards",
+    "category": "Foundations",
+    "difficulty": "Medium",
+    "minutes": 12,
+    "scenario": "A tutoring model writes a final numeric answer. An exact checker returns a single bit after generation.",
+    "prompt": "Frame reinforcement learning with verifiable rewards (RLVR) as a Markov decision process. Explain how one bit can train millions of parameters.",
+    "stages": [
+      {
+        "name": "Define the episode",
+        "ask": "Can the tutor call tools, and how does generation end?",
+        "context": "No tools. It emits an end token or hits 256 generated tokens. The checker scores either outcome.",
+        "task": "Specify the state, action and transition. Defend the Markov property.",
+        "hints": [
+          "What could change which answer is correct?",
+          "Compare two answers ending in the same digit but starting from different prompts.",
+          "Condition on enough history that appending a chosen token has just one possible result."
+        ]
+      },
+      {
+        "name": "Trace the return",
+        "ask": "Does speed matter to the objective?",
+        "context": "Only final correctness counts. A checker result of one means success.",
+        "task": "Trace a short successful episode. Choose a discount factor and justify its effect on length.",
+        "hints": [
+          "Put a reward beside each transition.",
+          "Compare a correct answer at steps 2 and 200.",
+          "What happens when a positive payoff is multiplied by a number below one repeatedly?"
+        ]
+      },
+      {
+        "name": "Derive the update",
+        "ask": "Are we optimizing samples from the current policy?",
+        "context": "Yes. Assume a fixed prompt distribution and no extra regularization.",
+        "task": "Start with expected reward, derive a policy gradient and explain a weakness of this signal.",
+        "hints": [
+          "Factor the probability of a complete answer.",
+          "Use the identity that a probability gradient equals probability times its log gradient.",
+          "Which terms disappear after taking the log? Consider a baseline that cannot see the next action."
+        ]
+      }
+    ],
+    "solution": "The initial state contains the question. At each step the state holds the question and every generated token so far. The policy samples one vocabulary item and the environment appends it. The prefix gives the step count. Given that state and action, the next state and whether to stop are determined. Assume the scoring rule depends only on the question and completion.\n\nIntermediate rewards are zero. The last transition gets the checker result. A three-token success earns 0, 0, 1. With discount one, every action has return one. This is a bounded episode. A smaller discount would favor earlier successes when evaluating return from the start.\n\nDifferentiate the expectation over complete trajectories. Only the policy factors depend on the parameters. Taking their log turns a product into a sum. A state-only baseline, held fixed in this gradient, has zero expected contribution because action probabilities sum to one. A lucky completion still reinforces every sampled token, so credit assignment is noisy. Track variance and check whether a learned baseline helps on held-out prompts.",
+    "math": "\\nabla_\\theta J=\\mathbb E\\!\\left[\\sum_t (R-b(s_t))\\,\\nabla_\\theta\\log\\pi_\\theta(a_t\\mid s_t)\\right]",
+    "code": "",
+    "follow": "The tutor now runs a calculator with a persistent register. Is the old state sufficient?",
+    "reply": "Two equal token prefixes might hide different register values. Include the tool state and remaining call budget in the environment state. If the policy only observes replies, model that information gap explicitly and condition its decisions on the observation history.",
+    "rubric": [
+      "Justified why the chosen state is Markov",
+      "Traced terminal reward and explained discounting",
+      "Derived the log gradient and named a credit assignment issue"
+    ],
+    "ref": "OpenAI Spinning Up · Policy optimization",
+    "url": "https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html",
+    "quiz": {
+      "q": "Which baseline can be subtracted directly in an on-policy score-function gradient without changing its expectation?",
+      "options": [
+        "The sampled token’s probability",
+        "The reward of that same completion",
+        "A fixed prediction from the prefix before sampling",
+        "An indicator that the token ended generation"
+      ],
+      "correct": 2,
+      "why": "Given the prefix, a fixed baseline multiplies a score whose conditional expectation is zero. A term that depends on the chosen action generally needs a correction."
+    }
+  },
+  {
+    "id": "ppo",
+    "title": "PPO or GRPO?",
+    "category": "Research",
+    "difficulty": "Hard",
+    "minutes": 18,
+    "scenario": "Your team fine-tunes a math tutor with an exact checker. Training a separate value network strains memory, but generating long answers is expensive.",
+    "prompt": "Compare clipped PPO with outcome-based GRPO. Work through one group and recommend a fair experiment.",
+    "stages": [
+      {
+        "name": "Locate the cost",
+        "ask": "Which PPO variant and what reward granularity are we using?",
+        "context": "The baseline uses a learned value function and generalized advantage estimation. Rewards arrive at completion.",
+        "task": "Describe how each method estimates advantage and what resources move when the critic disappears.",
+        "hints": [
+          "List which model sees each prefix.",
+          "Think about using other samples from the same question.",
+          "Compare memory for optimizer state with the cost of more decoded tokens."
+        ]
+      },
+      {
+        "name": "Compute a group",
+        "ask": "Which standard deviation convention should I use?",
+        "context": "Use population standard deviation. Four rewards for one prompt are 1, 0, 0, 0. Ignore tiny numerical stabilizers unless variance is zero.",
+        "task": "Compute all four normalized advantages and explain how they reach individual tokens.",
+        "hints": [
+          "Start with the group mean.",
+          "Check that centered deviations add to zero.",
+          "Average the four squared deviations before taking the square root."
+        ]
+      },
+      {
+        "name": "Stress the update",
+        "ask": "How does the learner reuse rollout data?",
+        "context": "Several update steps use the same sampled tokens. The clip width is 0.2. A separate reference penalty is enabled.",
+        "task": "Reason through a token ratio of 1.4 for positive and negative advantage. Then design a comparison under a fixed budget.",
+        "hints": [
+          "Distinguish the rollout policy from the reference model.",
+          "Take the smaller of two signed products.",
+          "Count prompts, tokens and zero-variance groups. What can change even if all rewards match?"
+        ]
+      }
+    ],
+    "solution": "In this PPO baseline, a critic estimates value by prefix and generalized advantage estimation combines temporal-difference residuals. Outcome-based GRPO generates several completions per question and centers their rewards within that question. It avoids critic parameters, activations and optimizer state, while paying for additional rollouts and scoring.\n\nHere the mean is 1/4 and the population standard deviation is √3/4. The successful completion gets √3 and each failure gets −1/√3. Each generated token inherits its completion’s advantage. For a constant group, set advantages to zero or use a small denominator offset. A separate reference penalty can still contribute a gradient.\n\nThe token ratio compares the current policy to the rollout policy. At ratio 1.4, a positive advantage contributes 1.2 times that advantage to the clipped surrogate. A negative advantage contributes 1.4 times its value because that product is smaller. Clipping limits some incentives and gives no hard guarantee on policy distance.\n\nI would pilot GRPO when the critic prevents fitting the batch. Match total accelerator-hours, prompt distribution, checkpoint and verifier. Report held-out single-sample accuracy across seeds, peak memory, generated tokens and the share of groups with no reward variation. If most groups tie, a critic may justify its cost.",
+    "math": "A_i=\\frac{r_i-\\bar r}{\\sigma+\\epsilon},\\qquad L_t=\\min\\!\\left(\\rho_t A_i,\\operatorname{clip}(\\rho_t,0.8,1.2)A_i\\right)",
+    "code": "",
+    "follow": "Every group on the hardest prompts gets zero. Would increasing the group size fix it?",
+    "reply": "Only if successes have non-negligible probability. For independent draws with success probability p, the chance of seeing any success is 1 − (1 − p)ᴳ. Check the verifier on known-good examples, measure pass rates, then try intermediate-difficulty prompts or better initial demonstrations before paying for more samples.",
+    "rubric": [
+      "Separated critic cost from rollout cost",
+      "Computed both signs of advantage and the clipping cases",
+      "Specified a fixed-budget comparison and a tie diagnostic"
+    ],
+    "ref": "DeepSeekMath · Group Relative Policy Optimization",
+    "url": "https://arxiv.org/abs/2402.03300",
+    "quiz": {
+      "q": "For an advantage of −2 and a policy ratio of 0.5, what is the clipped surrogate contribution before negating the objective? Use a clip width of 0.2.",
+      "options": [
+        "−1.6",
+        "−1.0",
+        "−2.4",
+        "1.6"
+      ],
+      "correct": 0,
+      "why": "The raw product is −1. The clipped ratio is 0.8, giving −1.6. The minimum of the signed products is −1.6."
+    }
+  },
+  {
+    "id": "rope",
+    "title": "How attention sees order",
+    "category": "Deep learning",
+    "difficulty": "Medium",
+    "minutes": 14,
+    "scenario": "A document assistant trained on 4,096 tokens must now find a clause near the end of a much longer contract.",
+    "prompt": "Compare positional encodings, derive the relative-position property of RoPE and tell the team what to test before expanding context.",
+    "stages": [
+      {
+        "name": "Place the signal",
+        "ask": "Which attention setup should I start with?",
+        "context": "Start with unmasked self-attention without any positional signal. Then discuss a causal decoder.",
+        "task": "Explain what happens when tokens are permuted. Locate three possible ways to add order.",
+        "hints": [
+          "Track how query rows and key columns move together.",
+          "Distinguish a permutation of outputs from identical outputs.",
+          "Consider modifying the input, the attention score or the query and key vectors."
+        ]
+      },
+      {
+        "name": "Rotate a pair",
+        "ask": "Can I work in a single two-dimensional plane?",
+        "context": "Yes. At position m rotate a query by mθ. At position n rotate a key by nθ.",
+        "task": "Derive the resulting inner product and say what stays fixed if both positions move by seven.",
+        "hints": [
+          "Write the dot product as a transpose times a column.",
+          "Transpose of a rotation reverses its angle.",
+          "Rotations in the same plane compose by adding angles."
+        ]
+      },
+      {
+        "name": "Extend context",
+        "ask": "Can we adapt the model, and what should count as success?",
+        "context": "A small adaptation run is possible. The target is 16,384 tokens while preserving short-answer quality.",
+        "task": "Propose an extension plan and two evaluation slices that could falsify it.",
+        "hints": [
+          "A formula can be evaluated at positions beyond training. What distribution changed?",
+          "A relevant passage could occur at the start, middle or end.",
+          "Check both new distances and old capabilities. Include serving cost."
+        ]
+      }
+    ],
+    "solution": "With no position-dependent mask or features, unmasked self-attention is permutation equivariant. Reordering tokens permutes query rows and key columns consistently, then the corresponding value permutation cancels the column permutation. Outputs follow the input reorder. A causal mask already breaks arbitrary permutation symmetry by restricting the visible prefix.\n\nAbsolute embeddings add learned or sinusoidal vectors to token inputs. A learned table needs an extension policy for unseen indices. A relative bias changes attention logits using displacement. Rotary position embeddings rotate pairs of query and key coordinates at different frequencies. In a single plane, transposing the query rotation negates its angle. Rotation composition leaves the displacement n − m. A common offset cancels for fixed input vectors.\n\nI would benchmark the unchanged model first, then compare a scaled position schedule with limited long-context adaptation. Test clause retrieval by distance and location, distractor density, multi-clause reasoning and the original short set. A rotation formula alone cannot guarantee generalization to new phase patterns. Measure latency and key-value cache memory at each length.",
+    "math": "(R_{m\\theta}q)^\\top (R_{n\\theta}k)=q^\\top R_{(n-m)\\theta} k",
+    "code": "",
+    "follow": "Full-sequence inference works but cached decoding diverges immediately after the first generated token. What do you inspect?",
+    "reply": "Compare logits one step at a time in deterministic evaluation. Check that new tokens use the true next position, cached keys are rotated exactly once and the mask includes every permitted prior key. Verify padding offsets separately for each sequence.",
+    "rubric": [
+      "Distinguished equivariance from invariance",
+      "Derived the sign of the relative angle",
+      "Specified long-context and short-context checks"
+    ],
+    "ref": "RoFormer · Rotary position embedding",
+    "url": "https://arxiv.org/abs/2104.09864",
+    "quiz": {
+      "q": "Hold content vectors fixed in standard RoPE. Which change preserves their query–key dot product for every choice of vectors?",
+      "options": [
+        "Double both position indices",
+        "Shift the query forward by one",
+        "Swap the two indices",
+        "Add the same offset to both indices"
+      ],
+      "correct": 3,
+      "why": "The query and key rotations combine through the difference between indices. A common shift leaves every such difference unchanged."
+    }
+  },
+  {
+    "id": "batchnorm",
+    "title": "Synchronize batch statistics",
+    "category": "Deep learning",
+    "difficulty": "Hard",
+    "minutes": 16,
+    "scenario": "A factory camera model trains on several devices. One camera sees much brighter images, and small local batches make the running estimates unstable.",
+    "prompt": "Derive synchronized BatchNorm from local data and explain why averaging device variances gives the wrong answer.",
+    "stages": [
+      {
+        "name": "Choose axes",
+        "ask": "What is the tensor layout, and which mode are we in?",
+        "context": "Training uses N × C × H × W images. Inference later uses stored running statistics.",
+        "task": "Specify reduction axes, learnable parameters and the role of epsilon.",
+        "hints": [
+          "Which dimension identifies a feature channel?",
+          "Count all measurements of one channel across the batch.",
+          "Separate normalization from the affine transformation that follows."
+        ]
+      },
+      {
+        "name": "Merge shards",
+        "ask": "Are the numbers of observations equal across devices?",
+        "context": "They may differ. For a simple channel, device A has 0, 0 and device B has 6.",
+        "task": "Calculate the global mean and population variance. Show why a local average fails.",
+        "hints": [
+          "Imagine concatenating all three measurements.",
+          "Each device has zero variance. What happens to distances from a common mean?",
+          "Track a count, a sum and a sum of squares or use a stable centered merge."
+        ]
+      },
+      {
+        "name": "Deploy",
+        "ask": "Can the extra collective affect throughput?",
+        "context": "Yes. The network has many small layers, and production sees one image at a time.",
+        "task": "Describe a stable implementation, the backward pass and a fallback when communication dominates.",
+        "hints": [
+          "Who needs to agree on the mean before normalizing?",
+          "Consider cancellation between large, nearly equal squared terms.",
+          "Compare a normalization method that stays within a sample."
+        ]
+      }
+    ],
+    "solution": "For each channel, reduce over batch and spatial dimensions. Subtract the channel mean, divide by the square root of population variance plus epsilon, then apply learned per-channel scale and shift. At inference with running statistics enabled, the current image uses stored estimates.\n\nFor 0, 0, 6 the global mean is 2 and the population variance is (4 + 4 + 16) / 3 = 8. Both local variances are zero. The missing term is the spread of the device means around the global mean. Even the means need count weighting.\n\nOne stable implementation reduces counts and sums in higher precision, broadcasts the global mean through the collective result and reduces squared deviations about that mean. A parallel merge of centered moments can reduce synchronization. Training gradients depend on other samples through the global statistics, so use a tested synchronized layer with the necessary backward communication. Compare its outputs and gradients against a concatenated batch. If communication dominates, evaluate GroupNorm and retrain or adapt before deployment.",
+    "math": "\\mu=\\frac{\\sum_j n_j\\mu_j}{N},\\qquad v=\\frac{1}{N}\\sum_j n_j\\left(v_j+(\\mu_j-\\mu)^2\\right)",
+    "code": "",
+    "follow": "Does gradient accumulation across eight microbatches produce the same normalization as one large batch?",
+    "reply": "Ordinary accumulation combines gradients after separate forward passes. Each forward pass already used its own statistics. Synchronization across devices only expands the samples available for that particular pass.",
+    "rubric": [
+      "Named the per-channel reduction axes",
+      "Computed the global mean of 2 and variance of 8",
+      "Addressed backward communication and inference behavior"
+    ],
+    "ref": "PyTorch · SyncBatchNorm",
+    "url": "https://docs.pytorch.org/docs/2.9/generated/torch.nn.SyncBatchNorm.html",
+    "quiz": {
+      "q": "Device A sees one value of 10. Device B sees three zeros. What synchronized mean should both use?",
+      "options": [
+        "5",
+        "2.5",
+        "10",
+        "3.33"
+      ],
+      "correct": 1,
+      "why": "The global sum is 10 across four observations. Giving each device equal weight would incorrectly yield 5."
+    }
+  },
+  {
+    "id": "regularization",
+    "title": "Close a generalization gap",
+    "category": "Foundations",
+    "difficulty": "Easy",
+    "minutes": 10,
+    "scenario": "A retailer’s digit recognizer achieves nearly perfect training accuracy. Error on newly opened stores keeps rising after epoch six.",
+    "prompt": "Build a short list of regularizers, choose an intervention and explain what would change your diagnosis.",
+    "stages": [
+      {
+        "name": "Check the split",
+        "ask": "How were stores and images allocated to splits?",
+        "context": "Each store belongs to one split. Camera angles differ across locations. An untouched test set is available.",
+        "task": "Separate overfitting from a shift in what the cameras see.",
+        "hints": [
+          "Compare matched cameras with unfamiliar cameras.",
+          "How might duplicate crops or different preprocessing distort the gap?",
+          "Track losses by both epoch and camera type."
+        ]
+      },
+      {
+        "name": "Choose a bias",
+        "ask": "Which image transformations keep labels valid?",
+        "context": "Small perspective changes occur naturally. A half-turn can swap 6 and 9.",
+        "task": "Explain one intervention each on the data, parameters and training procedure. Pick a first test.",
+        "hints": [
+          "What invariance do you want the model to learn?",
+          "Contrast penalizing large weights with randomly suppressing hidden activations.",
+          "The validation trajectory already contains a low-cost candidate checkpoint."
+        ]
+      },
+      {
+        "name": "Compare fairly",
+        "ask": "Which optimizer and selection metric are fixed?",
+        "context": "AdamW and equal weight per store. We can afford three seeds per configuration.",
+        "task": "Explain why adding L2 to Adam differs from decoupled weight decay. Outline the ablation.",
+        "hints": [
+          "Where does the regularization gradient enter the optimizer?",
+          "Adam uses coordinate-dependent scaling and running moments.",
+          "Hold data splits, seeds and the selection rule fixed while changing one factor."
+        ]
+      }
+    ],
+    "solution": "First verify label consistency, preprocessing and duplicate handling. Plot training and validation losses by camera type. A rising validation loss alongside falling training loss suggests overfitting. Poor performance on one unseen camera from the beginning also suggests domain shift.\n\nUse early stopping on mean per-store validation error as a cheap baseline. Add small perspective and lighting perturbations consistent with real cameras. A half-turn may change the label. Weight decay shrinks parameters, while dropout makes hidden activations intermittently unavailable during training. Either can worsen underfitting.\n\nFor plain SGD, an L2 penalty of λ times half the squared norm yields a multiplicative shrinkage term. In Adam the penalty gradient also enters the first and second moments. AdamW applies shrinkage separately from the adaptive gradient update. Keep the optimizer fixed, pair seeds across configurations, compare the baseline with each single change, then test the best combination. Report variation across seeds and stores and evaluate the locked choice once on held-out stores.",
+    "math": "w_{t+1}=(1-\\eta\\lambda)w_t-\\eta\\,u_t\\quad\\text{with AdamW adaptive step direction }u_t",
+    "code": "",
+    "follow": "Training and validation accuracy both fall after the change. Should we add dropout?",
+    "reply": "I would first reduce the intervention and inspect transformed samples for invalid labels. Check optimization progress and a tiny-batch overfit test with augmentation disabled. More regularization could compound underfitting.",
+    "rubric": [
+      "Separated camera shift from an epoch-dependent gap",
+      "Chose a label-preserving transformation",
+      "Explained where AdamW applies weight decay"
+    ],
+    "ref": "Decoupled Weight Decay Regularization",
+    "url": "https://arxiv.org/abs/1711.05101",
+    "quiz": {
+      "q": "Which set should select the early-stopping checkpoint during development?",
+      "options": [
+        "The training set",
+        "The final held-out test set",
+        "The validation set",
+        "All stores pooled together"
+      ],
+      "correct": 2,
+      "why": "Repeated selection uses validation feedback. Preserve an untouched test set to estimate performance after those decisions."
+    }
+  },
+  {
+    "id": "nan",
+    "title": "Find the first NaN",
+    "category": "Deep learning",
+    "difficulty": "Medium",
+    "minutes": 15,
+    "scenario": "A translation model trains normally for thousands of updates. On a rare batch, the loss becomes NaN. A teammate proposes halving the learning rate.",
+    "prompt": "Design a reproducible investigation that localizes the first invalid operation before changing training settings.",
+    "stages": [
+      {
+        "name": "Capture evidence",
+        "ask": "What can we recover from the last successful step?",
+        "context": "A checkpoint, data indices, sampler state, per-rank logs and the mixed-precision scaler state are available.",
+        "task": "Explain how to replay the failure and separate a bad input from a bad update.",
+        "hints": [
+          "Distinguish when the error was observed from when it began.",
+          "The optimizer has memory even if the weights look healthy.",
+          "Log the first non-finite value by rank, step, operation and phase."
+        ]
+      },
+      {
+        "name": "Narrow the search",
+        "ask": "Where do the first invalid values appear?",
+        "context": "Input tensors and logits are finite. The loss divides a sum over valid target tokens by a count. On the failing batch every target is padding.",
+        "task": "Trace the reduction and propose a policy for an empty batch.",
+        "hints": [
+          "Evaluate numerator and denominator separately.",
+          "A small epsilon could hide a malformed batch.",
+          "Decide what to do with optimizer state and any learning-rate schedule."
+        ]
+      },
+      {
+        "name": "Protect the job",
+        "ask": "What happens when only one rank receives padding?",
+        "context": "Other ranks can have meaningful targets. We use standard distributed gradient averaging.",
+        "task": "Design the distributed case and a precision-specific diagnostic for future incidents.",
+        "hints": [
+          "Do all ranks enter the same collectives?",
+          "A zero local contribution can remain connected to the graph.",
+          "Replay in higher precision to separate range failures from invalid arithmetic."
+        ]
+      }
+    ],
+    "solution": "Save the last finite weights, optimizer, scheduler, random states, scaler and exact batch for each rank. Reproduce with the same training mode and record finite checks on inputs, activations, loss operands, unscaled gradients and parameters after the update. Find the earliest failing operation.\n\nHere the masked sum is zero and the valid count is zero. Division produces NaN even in full precision. Alert on the malformed sample and fix the data pipeline. If the global valid count is zero, all workers skip backward and the optimizer and schedule update together. Even a zero-gradient optimizer step can move weights through momentum or decay.\n\nIf another worker has valid targets, use a differentiable local sum and divide by the global valid count with the appropriate gradient averaging factor. Every rank participates in backward. For other incidents compare the failing operation in FP32, inspect overflow in activations and unscale gradients before clipping. Loss scaling can help tiny gradients but cannot resolve division by zero.",
+    "math": "",
+    "code": "# PyTorch, default DDP gradient averaging, equal participation\nimport torch.distributed as dist\nimport torch.nn.functional as F\n\ndef token_loss(logits, targets):\n    n = (targets != -100).sum()\n    dist.all_reduce(n)\n    if n.item() == 0:\n        return None  # all ranks skip this update\n    total = F.cross_entropy(\n        logits.float().flatten(0, 1), targets.flatten(),\n        reduction=\"sum\", ignore_index=-100\n    )\n    return total * dist.get_world_size() / n",
+    "follow": "Why can a finite forward loss still produce a non-finite derivative?",
+    "reply": "A square root at zero has a finite value and an unbounded derivative. Trace backward on the failing batch with anomaly detection. Prevent invalid operations before they enter the graph and verify a small example with known gradients.",
+    "rubric": [
+      "Specified what a deterministic replay needs",
+      "Isolated zero divided by zero from precision overflow",
+      "Handled a locally empty worker and a globally empty step"
+    ],
+    "ref": "PyTorch · Automatic mixed precision",
+    "url": "https://docs.pytorch.org/docs/2.9/amp.html",
+    "quiz": {
+      "q": "With scaled mixed-precision gradients, when should you clip their norm?",
+      "options": [
+        "Before computing the loss",
+        "After unscaling and before the optimizer step",
+        "Only after the optimizer step",
+        "Before every partial backward pass"
+      ],
+      "correct": 1,
+      "why": "The intended threshold is in ordinary gradient units. Unscale after accumulating the complete update and before clipping."
+    }
+  },
+  {
+    "id": "leakage",
+    "title": "Catch a cheating decoder",
+    "category": "Coding",
+    "difficulty": "Medium",
+    "minutes": 17,
+    "scenario": "A character model trained on help-desk tickets reaches near-zero validation loss. Its generated text immediately falls apart.",
+    "prompt": "Audit this training sketch. It uses identical input and target slices and applies a full softmax over every attention row. Explain two independent failure modes and write a regression test.",
+    "stages": [
+      {
+        "name": "Trace the labels",
+        "ask": "Does the model shift labels internally?",
+        "context": "No. It returns raw logits shaped B × T × V. There is no padding in this example.",
+        "task": "Construct one training window from the four characters A B C D. State exactly what the output at index one predicts.",
+        "hints": [
+          "Map each output row to a conditional distribution.",
+          "How many characters does a window with three targets require?",
+          "A model allowed to see B can trivially emit B. What should its target be?"
+        ]
+      },
+      {
+        "name": "Block the leak",
+        "ask": "Do we have to build an attention mask by hand?",
+        "context": "Yes. Scores have shape B × H × T × T. Rows are query positions.",
+        "task": "Specify scaling, permitted key columns and the axis of normalization. Explain where to apply the mask.",
+        "hints": [
+          "For query zero, enumerate legal key positions.",
+          "What score exponentiates to zero?",
+          "Changing probabilities after normalization can leave the denominator dependent on future keys."
+        ]
+      },
+      {
+        "name": "Prove the fix",
+        "ask": "Can the test turn off dropout and caching?",
+        "context": "Yes. Inputs have at least two positions and vocabulary size at least two.",
+        "task": "Write a test insensitive to model quality. Then name one issue it cannot detect.",
+        "hints": [
+          "Keep a prefix identical in two examples.",
+          "Change only future characters and compare output logits before the cut.",
+          "A model that copies its current token may still pass a causality test."
+        ]
+      }
+    ],
+    "solution": "With a three-token input A, B, C the targets are B, C, D. Output row one sees A and B and predicts C. Identical slices teach copying. Shift exactly once. Preserve alignment by flattening the batch and time dimensions of logits and targets consistently.\n\nA shifted label alone leaves the second shortcut. The target for many positions is already present one column to the right. Scale query–key dot products by the square root of the head dimension, set entries above the diagonal to negative infinity before softmax, and normalize over keys. Apply the constraint at every layer and check for other paths across positions.\n\nWith dropout and caching disabled, mutate the suffix at several cut points. Earlier logits must remain unchanged within numerical tolerance. Separately assert label alignment using a known window. Compare cached generation with full-prefix predictions and verify the training sampling path uses only the last visible position.",
+    "math": "p(x_{1:T}\\mid x_0)=\\prod_{t=0}^{T-1}p(x_{t+1}\\mid x_{0:t})",
+    "code": "import torch\nimport torch.nn.functional as F\n\ndef loss(model, window):  # integer IDs [B, T + 1]\n    x, y = window[:, :-1], window[:, 1:]\n    z = model(x)\n    return F.cross_entropy(z.flatten(0, 1), y.flatten())\n\ndef attention(q, k, v):\n    score = q @ k.transpose(-2, -1) / q.size(-1)**0.5\n    keep = torch.ones_like(score, dtype=torch.bool).tril()\n    return score.masked_fill(~keep, -torch.inf).softmax(-1) @ v\n\n@torch.no_grad()\ndef check_causal(model, x, vocab):\n    model.eval()\n    original = model(x)\n    for cut in range(1, x.size(1)):\n        changed = x.clone()\n        changed[:, cut:] = (changed[:, cut:] + 1) % vocab\n        torch.testing.assert_close(\n            original[:, :cut], model(changed)[:, :cut],\n            atol=1e-5, rtol=1e-5\n        )",
+    "follow": "Why might a tiny-batch overfit test pass before either bug is fixed?",
+    "reply": "Both copying and attending to the target make the batch easy to fit. Overfitting a tiny batch checks trainability. Causality, label shifts and train–test contamination need independent tests.",
+    "rubric": [
+      "Traced a shifted example by index",
+      "Explained masking before softmax over keys",
+      "Wrote a suffix perturbation test and described its limits"
+    ],
+    "ref": "PyTorch · Scaled dot product attention",
+    "url": "https://docs.pytorch.org/docs/2.9/generated/torch.nn.functional.scaled_dot_product_attention.html",
+    "quiz": {
+      "q": "In zero-based causal self-attention, which key indices are visible to query 2 in a five-token sequence with no padding?",
+      "options": [
+        "0 and 1",
+        "2, 3 and 4",
+        "Only 2",
+        "0, 1 and 2"
+      ],
+      "correct": 3,
+      "why": "The current input token is visible when predicting the following one. Keys strictly to its right are future information."
+    }
+  },
+  {
+    "id": "contrastive",
+    "title": "Match images to captions",
+    "category": "Coding",
+    "difficulty": "Medium",
+    "minutes": 16,
+    "scenario": "A museum wants text search over its image archive. Each training row contains an image and its short catalog description.",
+    "prompt": "Implement a symmetric contrastive loss using negatives from the minibatch. Explain what changes when a description applies to several images.",
+    "stages": [
+      {
+        "name": "Define a match",
+        "ask": "Are rows aligned, and do embeddings have a common dimension?",
+        "context": "Yes. Each encoder emits B × D vectors. Begin with a unique positive pair per row.",
+        "task": "Construct the score matrix. Explain how the embedding norm could distort retrieval.",
+        "hints": [
+          "Choose one scalar score per image and text pair.",
+          "The required shape is B × B.",
+          "Separate directional similarity from vector length."
+        ]
+      },
+      {
+        "name": "Write the loss",
+        "ask": "Should users be able to search in both directions?",
+        "context": "Yes. Use temperature 0.1 and weight both directions equally.",
+        "task": "Map both directions to ordinary classification. Predict the loss if all scores tie.",
+        "hints": [
+          "In each row, which column holds the correct match?",
+          "Swap rows and columns for the reverse task.",
+          "A uniform classifier assigns probability 1/B to every match."
+        ]
+      },
+      {
+        "name": "Break a false negative",
+        "ask": "What if several rows refer to the same exhibit?",
+        "context": "The archive provides an exhibit ID and accepts any matching item.",
+        "task": "Propose a multi-positive loss. Explain how to test whether duplicates affected the model.",
+        "hints": [
+          "Build a boolean matrix using IDs.",
+          "Separate positive mass from the normalizer over all candidates.",
+          "Compare recall by query on exhibits with one versus many valid matches."
+        ]
+      }
+    ],
+    "solution": "Normalize each encoder output along its feature axis. Multiply the image matrix by the transposed text matrix and divide by a positive temperature. Lower temperatures make a given similarity gap more decisive. For aligned pairs the diagonal is correct in both directions. Average cross-entropy over the score matrix and its transpose using integer labels from zero to B − 1.\n\nIf all scores are identical each correct probability is 1/B, so the symmetric loss is log B. A batch of one provides no negatives. Building all similarities costs O(B²D) operations and O(B²) score storage.\n\nWhen several matches are valid, a diagonal-only target penalizes genuine matches. For an any-match objective, subtract the log-sum-exp over matching scores from the log-sum-exp over all candidates, then average in both directions. This can concentrate on one easy match. If every match matters, use a target distribution over all positives. Validate recall at a fixed cutoff and keep exhibits disjoint across splits.",
+    "math": "S_{ij}=\\frac{\\hat u_i^\\top\\hat v_j}{\\tau},\\qquad L=\\tfrac12\\!\\left[\\mathrm{CE}(S,y)+\\mathrm{CE}(S^\\top,y)\\right]",
+    "code": "import torch\nimport torch.nn.functional as F\n\ndef symmetric_loss(image, text, tau=0.1):\n    if tau <= 0 or image.shape != text.shape or len(image) < 2:\n        raise ValueError(\"Expected paired batches and positive tau\")\n    u = F.normalize(image.float(), dim=-1)\n    v = F.normalize(text.float(), dim=-1)\n    scores = u @ v.T / tau\n    y = torch.arange(len(u), device=u.device)\n    return (F.cross_entropy(scores, y)\n            + F.cross_entropy(scores.T, y)) / 2",
+    "follow": "Can we afford an expensive image encoder if search must answer in milliseconds?",
+    "reply": "For a mostly static collection, precompute image vectors and index them. Online cost then comes from the text encoder and search. Measure index refresh time, approximation recall and query latency before shrinking both encoders.",
+    "rubric": [
+      "Constructed normalized B × B logits",
+      "Computed the tied-score loss in both directions",
+      "Proposed an objective for multiple positives"
+    ],
+    "ref": "CLIP · Learning Transferable Visual Models",
+    "url": "https://arxiv.org/abs/2103.00020",
+    "quiz": {
+      "q": "What happens to a fixed pair of unequal cosine scores when the temperature is halved?",
+      "options": [
+        "The logit gap doubles",
+        "The logit gap halves",
+        "Their ranking reverses",
+        "The larger probability becomes exactly one"
+      ],
+      "correct": 0,
+      "why": "Both scores are divided by temperature. Halving that denominator doubles the difference between their logits."
+    }
+  },
+  {
+    "id": "packing",
+    "title": "Pack a training batch",
+    "category": "Coding",
+    "difficulty": "Hard",
+    "minutes": 20,
+    "scenario": "Short customer tickets leave most of each training row as padding. You need better utilization while preserving the objective for independent examples.",
+    "prompt": "Pack variable-length token sequences into rows of length ten and describe the attention and label masks needed for causal training.",
+    "stages": [
+      {
+        "name": "Set the contract",
+        "ask": "May I reorder, split or discard examples?",
+        "context": "Reordering is fine. Keep each example intact, reject oversize or empty inputs and count any special tokens in its length.",
+        "task": "State the optimization goal, inputs and invariants. Find a lower bound for lengths 4, 4, 6, 6.",
+        "hints": [
+          "Imagine all tokens could be poured into one stream.",
+          "Each row has ten slots.",
+          "Check that a packing meeting the bound actually exists."
+        ]
+      },
+      {
+        "name": "Build a heuristic",
+        "ask": "Do we need proof of optimality?",
+        "context": "A clear deterministic heuristic is enough. Return groups of original indices so we can reconstruct examples.",
+        "task": "Trace first-fit decreasing on the example. Give worst-case runtime and a test that catches dropped duplicates.",
+        "hints": [
+          "Sort indices rather than mutating the token lists.",
+          "Keep the remaining space for each existing row.",
+          "Place each sequence exactly once, opening a row only when no earlier row fits."
+        ]
+      },
+      {
+        "name": "Protect boundaries",
+        "ask": "Should the next ticket see the previous one?",
+        "context": "No. Training should match unpacked examples under a mean over valid target tokens.",
+        "task": "Specify causal visibility, positions and labels across a join. Design an equivalence test.",
+        "hints": [
+          "EOS alone can still be attended to.",
+          "What label would the final token predict if you globally shifted the packed row?",
+          "For valid queries, compare segment IDs and sequence order. Test by changing an earlier segment."
+        ]
+      }
+    ],
+    "solution": "Minimize rows subject to capacity and exactly one placement per example. For lengths 4, 4, 6, 6 the total is 20, so at least two rows are needed. Sorting by decreasing length places the two sixes in separate rows. Each four fills one gap. This meets the lower bound here. First-fit decreasing is a heuristic for general inputs.\n\nSorting costs O(n log n). Scanning earlier rows makes the worst case O(n²) with O(n) extra bookkeeping. Verify the flattened list of indices is a permutation of all input indices and each row fits. Concatenate examples within groups, pad remaining slots and keep per-token segment IDs and local position IDs.\n\nA valid query may see keys in its own segment up through itself. Reset positions for each example. Exclude padding and cross-boundary targets from loss. With a single global target shift, the last token of each segment has no in-segment successor. Preserve valid EOS predictions. Use a variable-length kernel or an explicit block mask with safe handling for padded rows. Compare valid logits, total loss and gradients to separate examples with dropout disabled and the same global token denominator.",
+    "math": "\\mathrm{allow}(i,j)=[s_i=s_j]\\,[j\\le i]\\quad\\text{for valid tokens }i,j",
+    "code": "def pack_indices(sequences, capacity=10):\n    lengths = [len(s) for s in sequences]\n    if capacity < 1 or any(n < 1 or n > capacity for n in lengths):\n        raise ValueError(\"Invalid capacity or sequence length\")\n    rows, free = [], []\n    for i in sorted(range(len(lengths)), key=lambda i: -lengths[i]):\n        for j, room in enumerate(free):\n            if room >= lengths[i]:\n                rows[j].append(i)\n                free[j] -= lengths[i]\n                break\n        else:\n            rows.append([i])\n            free.append(capacity - lengths[i])\n    return rows",
+    "follow": "Why might fewer padded slots fail to improve throughput?",
+    "reply": "A dense attention kernel may still evaluate every cross-segment pair. Profile useful target tokens per second including sorting and mask overhead. With a compatible variable-length kernel, the attention work can follow the sum of squared segment lengths.",
+    "rubric": [
+      "Traced a two-row packing while preserving duplicate examples",
+      "Stated the complexity and limits of the heuristic",
+      "Handled both cross-segment attention and shifted targets"
+    ],
+    "ref": "NVIDIA Megatron Bridge · Packed sequences",
+    "url": "https://docs.nvidia.com/nemo/megatron-bridge/latest/training/packed-sequences.html",
+    "quiz": {
+      "q": "Two independent examples of lengths 3 and 4 are joined. There are no extra tokens. How many valid next-token targets remain?",
+      "options": [
+        "7",
+        "6",
+        "4",
+        "5"
+      ],
+      "correct": 3,
+      "why": "The examples contribute two and three targets. A global shift would create an unwanted sixth target across the join."
+    }
+  },
+  {
+    "id": "clone",
+    "title": "Clone a cyclic graph",
+    "category": "Coding",
+    "difficulty": "Easy",
+    "minutes": 12,
+    "scenario": "A workflow editor must duplicate an experiment graph so an analyst can change the copy without altering the original. Several nodes can share the same display name.",
+    "prompt": "Implement a deep copy of every node reachable from a starting node. Preserve cycles, shared children and edge order.",
+    "stages": [
+      {
+        "name": "Define identity",
+        "ask": "Are node labels unique, and what is mutable?",
+        "context": "Labels are immutable strings and may repeat. Nodes have identity equality and hashing. Each owns a mutable list of outgoing neighbors.",
+        "task": "Explain what counts as a correct clone for a self-loop and two references to the same child.",
+        "hints": [
+          "Try drawing one vertex pointing to itself.",
+          "Count how many objects should exist for one shared child.",
+          "An identical label does not imply the same object."
+        ]
+      },
+      {
+        "name": "Traverse",
+        "ask": "Could the graph be deeper than the Python recursion limit?",
+        "context": "Yes. The input may also be None.",
+        "task": "Write an iterative traversal. State precisely when a clone must become discoverable.",
+        "hints": [
+          "Keep a queue of originals whose outgoing edges remain to be copied.",
+          "A visited set can detect a cycle. What else do you need to rebuild that edge?",
+          "Register a new node before placing any of its edges."
+        ]
+      },
+      {
+        "name": "Verify",
+        "ask": "Can parallel edges and back edges occur together?",
+        "context": "Yes. A points to B twice and B points to A. Both labels are identical.",
+        "task": "Give assertions for aliasing, independence and cycle preservation. Bound cost.",
+        "hints": [
+          "Compare object identities rather than display text.",
+          "Changing the clone’s neighbor list must leave the original intact.",
+          "Each source node is dequeued once. How often is an edge read?"
+        ]
+      }
+    ],
+    "solution": "Maintain a map from original object to a unique fresh node. Install the start clone before traversing any neighbors. Process originals in a queue. For each outgoing edge, allocate and enqueue the destination only on first discovery. Append the mapped destination on every edge, including repeats. Early registration makes a self-loop resolve immediately.\n\nFor two equally named nodes A and B with A pointing twice to B, the two cloned neighbor references must be identical to each other and distinct from both original B and cloned A. Following the back edge must yield cloned A. Mutate the copy’s list and assert the source list is unchanged.\n\nWith expected constant-time dictionary operations the traversal costs O(V + E) time over reachable nodes and O(V) auxiliary space. The output itself needs O(V + E) space. If node payloads contain mutable objects, define whether their sharing must also be preserved.",
+    "math": "",
+    "code": "from collections import deque\n\nclass Node:\n    def __init__(self, name):\n        self.name = name\n        self.neighbors = []\n\ndef clone(start):\n    if start is None:\n        return None\n    copies = {start: Node(start.name)}\n    pending = deque([start])\n    while pending:\n        node = pending.popleft()\n        for other in node.neighbors:\n            if other not in copies:\n                copies[other] = Node(other.name)\n                pending.append(other)\n            copies[node].neighbors.append(copies[other])\n    return copies[start]",
+    "follow": "What if two requested starting nodes share a descendant?",
+    "reply": "Use one memo across all starting nodes, seeding each unseen root exactly once. Return mapped roots in input order. Independent traversals with fresh memos would duplicate their shared subgraph.",
+    "rubric": [
+      "Used identity keys and registered before expansion",
+      "Preserved shared children, cycles and edge order",
+      "Distinguished auxiliary storage from output size"
+    ],
+    "ref": "Python · Deep copy and memoization",
+    "url": "https://docs.python.org/3/library/copy.html",
+    "quiz": {
+      "q": "A root has two distinct children with the same label. Both point to one shared leaf. How many new graph nodes are required?",
+      "options": [
+        "Three",
+        "Four",
+        "Five",
+        "Six"
+      ],
+      "correct": 1,
+      "why": "Clone the root, both distinct children and the single shared leaf once each. Labels do not determine node identity."
+    }
+  },
+  {
+    "id": "workers",
+    "title": "Score rewards concurrently",
+    "category": "Coding",
+    "difficulty": "Hard",
+    "minutes": 22,
+    "scenario": "A training service calls several remote judges per answer. Slow or unavailable judges can stall the entire rollout queue.",
+    "prompt": "Implement concurrent weighted scoring with bounded parallelism, a timeout and explicit partial-failure semantics. Explain what changes when an essential judge fails.",
+    "stages": [
+      {
+        "name": "Define failure",
+        "ask": "What weights, scores and missing-data policy are allowed?",
+        "context": "A small list of optional judges has unique names and positive finite weights summing to one. Scores are finite numbers from zero to one. Renormalize successful weights and flag failures.",
+        "task": "Predict the result for weights 0.6, 0.3, 0.1 with scores 0.5, timeout, 1. Distinguish an actual zero from total failure.",
+        "hints": [
+          "Compute the weighted numerator over replies that arrived.",
+          "How much weight is still available?",
+          "What return value could express that no measurement exists?"
+        ]
+      },
+      {
+        "name": "Control concurrency",
+        "ask": "Are the calls cooperative async I/O, and where does the timeout start?",
+        "context": "Yes. Limit active calls to four. Give each active call two seconds. Record expected transport failures. Caller cancellation must propagate.",
+        "task": "Write the worker wrapper and orchestration in Python. What can still delay the result?",
+        "hints": [
+          "Use a shared admission limit.",
+          "Catch expected errors inside the individual worker.",
+          "Preserve the difference between a timeout and cancellation of the outer job."
+        ]
+      },
+      {
+        "name": "Audit bias",
+        "ask": "Does a judge’s availability depend on the answer?",
+        "context": "One judge times out disproportionately on long answers. The next release will add a mandatory correctness check.",
+        "task": "Explain how missingness affects optimization. Design a stricter production policy and tests.",
+        "hints": [
+          "Look at score distributions by output length.",
+          "Could ignoring one judge unintentionally increase reward?",
+          "Separate optional missing scores from an invalid training sample."
+        ]
+      }
+    ],
+    "solution": "The available weighted sum is 0.6 × 0.5 + 0.1 × 1 = 0.4. The available weight is 0.7, giving 4/7. A real zero remains in the denominator. Return a missing score when every judge fails, together with judge identities.\n\nLaunch the small set of coroutines together. A shared semaphore limits active calls. Start each timeout after admission and isolate expected network failures per worker. This implementation lets unexpected programming errors surface and propagates caller cancellation. Queueing and cooperative cancellation can extend elapsed time beyond two seconds. Add an outer deadline if the service has an end-to-end budget.\n\nRenormalization changes the reward mixture. If the missing judge dislikes long answers, length could be rewarded by accident. Record coverage, latency and reward by judge and length. Quarantine samples missing required correctness checks. Test all failures, valid zero, a blocked call, the maximum concurrent count and parent cancellation with controlled fake workers.",
+    "math": "S=\\frac{\\sum_{i\\in\\mathcal O} w_i s_i}{\\sum_{i\\in\\mathcal O}w_i}\\quad\\text{when observed weight is positive}",
+    "code": "import asyncio\nimport math\n\nasync def score(judges, answer):\n    slots = asyncio.Semaphore(4)\n\n    async def run(name, weight, judge):\n        async with slots:\n            try:\n                s = await asyncio.wait_for(judge(answer), timeout=2)\n            except (asyncio.TimeoutError, OSError):\n                return name, weight, None\n            if not isinstance(s, (int, float)) or not math.isfinite(s) or not 0 <= s <= 1:\n                return name, weight, None\n            return name, weight, s\n\n    rows = await asyncio.gather(*(run(*j) for j in judges))\n    ok = [(w, s) for _, w, s in rows if s is not None]\n    failed = [name for name, _, s in rows if s is None]\n    mass = sum(w for w, _ in ok)\n    value = sum(w * s for w, s in ok) / mass if mass else None\n    return value, failed",
+    "follow": "How would a retry policy change the design?",
+    "reply": "Retry only transient failures on idempotent calls within the overall deadline. Add jittered backoff outside the semaphore, cap attempts and monitor amplification. Make the service-wide concurrency budget shared across answers when many answers run simultaneously.",
+    "rubric": [
+      "Computed the partial score and represented total failure",
+      "Bounded active calls without swallowing cancellation",
+      "Identified selection bias and a mandatory-judge policy"
+    ],
+    "ref": "Python · Coroutines and tasks",
+    "url": "https://docs.python.org/3/library/asyncio-task.html",
+    "quiz": {
+      "q": "A judge with weight 0.8 returns zero while an optional judge of weight 0.2 times out. What is the renormalized score?",
+      "options": [
+        "0.8",
+        "Missing",
+        "0",
+        "0.2"
+      ],
+      "correct": 2,
+      "why": "The successful judge contributed a valid zero and positive observed weight. The numerator is zero and the denominator is 0.8."
+    }
+  },
+  {
+    "id": "disagreement",
+    "title": "Defend a disputed result",
+    "category": "Behavioral",
+    "difficulty": "Easy",
+    "minutes": 9,
+    "scenario": "A panelist asks about a time someone challenged a conclusion you cared about. Choose a real example you can discuss without sharing confidential details.",
+    "prompt": "Tell a two-minute story about technical disagreement. Make your decision process clear even if your original proposal lost.",
+    "stages": [
+      {
+        "name": "Frame the stakes",
+        "ask": "Would a research disagreement with a teammate fit?",
+        "context": "Yes. I want to understand the decision, what you owned and why reasonable people differed.",
+        "task": "Choose a genuine episode. Give the decision and stakes in two sentences.",
+        "hints": [
+          "Which decision would have changed someone’s work?",
+          "Name the specific risk your colleague saw.",
+          "State your own position and the evidence you had at the time."
+        ]
+      },
+      {
+        "name": "Reconstruct the pivot",
+        "ask": "Would you like the technical detail behind the disagreement?",
+        "context": "Give me the smallest test that changed the discussion.",
+        "task": "Describe what you personally did, how you tested competing explanations and what would have changed your mind.",
+        "hints": [
+          "Imagine your colleague telling the same story.",
+          "Which observation did both sides agree would be decisive?",
+          "Name an action you took and a result someone else could verify."
+        ]
+      },
+      {
+        "name": "Own the result",
+        "ask": "Should I cover what happened after the decision?",
+        "context": "Yes, including a limitation or cost that remained.",
+        "task": "Explain the result, share credit accurately and identify a later change in your behavior.",
+        "hints": [
+          "Separate immediate agreement from downstream impact.",
+          "Use a real measurement or a concrete observable outcome.",
+          "Name a habit you now use earlier in the process."
+        ]
+      }
+    ],
+    "solution": "Use your own facts. The following fictional example demonstrates structure and should never be presented as personal experience.\n\nI owned the recommendation to replace our support-ticket classifier. I favored the challenger because it improved our random holdout score. My teammate worried that near-identical tickets from the same customer appeared on both sides. Launching a larger model would also raise serving cost.\n\nI asked which users we needed to serve well and we agreed to test customers unseen during training. I rebuilt the split by customer, checked the overlap and reran both models with the same labeling rules. My teammate reviewed the split. The gain disappeared on new customers, so I withdrew the launch recommendation and documented where the original model comparison was still relevant.\n\nWe kept the cheaper model and added a group-overlap check to our evaluation job. I could not estimate the effect on repeat customers from that test. I now identify the deployment population before comparing models. In your answer, replace every detail with a truthful observation, including uncertainty and the role played by others.",
+    "math": "",
+    "code": "",
+    "follow": "What if you never reached agreement?",
+    "reply": "Explain the unresolved risk and how the decision owner chose a course of action. Describe the evidence you shared, the reversible step or monitoring plan you supported and what later observations did or did not settle.",
+    "rubric": [
+      "Named a real decision and fairly represented both positions",
+      "Identified a specific personal action and shared evidence",
+      "Reported a verifiable outcome, limitation and later habit"
+    ],
+    "ref": "Microsoft Careers · Interview tips",
+    "url": "https://careers.microsoft.com/v2/global/en/hiring-tips/interview-tips",
+    "quiz": {
+      "q": "Which detail most directly demonstrates that you were willing to revise a proposal?",
+      "options": [
+        "A decision criterion you agreed on before seeing the result",
+        "The seniority of your strongest supporter",
+        "How long the meeting lasted",
+        "The number of slides you presented"
+      ],
+      "correct": 0,
+      "why": "A criterion agreed in advance shows what evidence could have changed the decision. Follow it with your actual response to the result."
+    }
+  },
+  {
+    "id": "threshold",
+    "title": "Spend a review budget",
+    "category": "Foundations",
+    "difficulty": "Medium",
+    "minutes": 14,
+    "scenario": "A parcel hub scores 10,000 shipments each day for possible address errors. The team can manually inspect at most 100. An analyst celebrates 99% accuracy.",
+    "prompt": "Decide how to evaluate and operate the model. Show how the answer changes when review cost and capacity matter.",
+    "stages": [
+      {
+        "name": "Challenge accuracy",
+        "ask": "How many addresses are wrong, and how are labels obtained?",
+        "context": "A historical audit found 50 actual errors in a fully labeled day. A new model ranks 30 of them in the first 100.",
+        "task": "Calculate accuracy for predicting no errors. Compute precision and recall for inspecting the top 100.",
+        "hints": [
+          "Start by counting true negatives for the trivial model.",
+          "For precision, count errors among inspected shipments.",
+          "For recall, count inspected errors among actual errors."
+        ]
+      },
+      {
+        "name": "Choose an action",
+        "ask": "Does review always resolve an error? What does it cost?",
+        "context": "Assume a review costs two units whether or not it finds an error. Correcting an error avoids a loss of 20. Treat probabilities as calibrated.",
+        "task": "Derive the break-even probability and combine it with the capacity limit. Evaluate the observed top 100.",
+        "hints": [
+          "Compare expected loss with and without review.",
+          "Write the expected savings for one shipment.",
+          "A limit of 100 allows empty slots. Which choices would lose money on average?"
+        ]
+      },
+      {
+        "name": "Validate tomorrow",
+        "ask": "Will we still observe all labels after launch?",
+        "context": "Only reviewed shipments get immediate labels. Other outcomes can be delayed or missing.",
+        "task": "Propose a credible evaluation plan under a changing base rate and selective observation.",
+        "hints": [
+          "Use later time periods to simulate a deployment day.",
+          "What population is invisible if every review follows the current ranking?",
+          "Reserve a small random audit and record its sampling probabilities."
+        ]
+      }
+    ],
+    "solution": "The always-clear rule gets 9,950/10,000 = 99.5% accuracy while missing every error. The proposed top 100 contain 30 true positives and 70 false positives. Precision at 100 is 30% and recall at 100 is 60%. For the audited day, reviewing those 100 avoided 600 units at a cost of 200, saving 400 relative to doing nothing.\n\nFor calibrated error probability p, the expected incremental benefit is 20p − 2. Review when p exceeds 0.10, taking the highest positive benefits first up to 100. At exactly 0.10 the expected benefit is zero. If costs vary, rank by expected incremental benefit. An uncalibrated ranking may still be useful for a fixed quota but cannot justify this probability cutoff directly.\n\nTune on earlier validation days, freeze the rule and evaluate later days by net savings, precision and recall at capacity, volume and calibration around the threshold. Preserve some capacity for randomized audits across score bands. Record inclusion probabilities and wait for mature labels. Use the audit design when estimating rates outside the reviewed population.",
+    "math": "\\Delta(p)=p\\,L-c,\\qquad p_\\text{break-even}=\\frac{c}{L}=\\frac{2}{20}",
+    "code": "",
+    "follow": "What if a reviewer catches only half of the actual errors they inspect?",
+    "reply": "With constant 50% effectiveness, expected savings fall to 10p − 2. Break-even rises to 0.20. If effectiveness varies by shipment type, estimate the chance of successful correction conditional on a true error for each type.",
+    "rubric": [
+      "Computed baseline accuracy and both top-100 metrics",
+      "Derived the threshold and applied the capacity constraint",
+      "Planned an audit to measure selective-label bias"
+    ],
+    "ref": "scikit-learn · Decision threshold tuning",
+    "url": "https://scikit-learn.org/stable/modules/classification_threshold.html",
+    "quiz": {
+      "q": "A review costs 3 and prevents a loss of 15 whenever the error is real. There is spare capacity. Which probability breaks even?",
+      "options": [
+        "5%",
+        "20%",
+        "30%",
+        "80%"
+      ],
+      "correct": 1,
+      "why": "Set expected avoided loss equal to cost. Fifteen times the error probability equals three at 20%."
+    }
+  },
+  {
+    "id": "experiment",
+    "title": "Design a search experiment",
+    "category": "Research",
+    "difficulty": "Hard",
+    "minutes": 20,
+    "scenario": "A new search ranker improves offline relevance. The product team wants to know if it helps people finish a task and whether the extra latency is tolerable.",
+    "prompt": "Design a randomized experiment and interpret an early positive result. Commit to the unit of analysis, sample size and launch criteria.",
+    "stages": [
+      {
+        "name": "Choose the unit",
+        "ask": "Do people search repeatedly, and can one version affect the other?",
+        "context": "Signed-in users search repeatedly. Each has a stable ID. The two versions can run independently.",
+        "task": "Define eligibility, assignment, the main metric and one guardrail. Make the denominator unambiguous.",
+        "hints": [
+          "Start with a decision people care about after searching.",
+          "A person could experience both versions if you randomize by request.",
+          "Use a trigger available before the ranking result is shown."
+        ]
+      },
+      {
+        "name": "Power the study",
+        "ask": "What effect matters and what traffic do we have?",
+        "context": "Baseline 24-hour task completion is 20%. Detect an absolute one percentage point increase. Use a two-sided 5% test and 80% power with equal groups.",
+        "task": "Estimate users per arm using a normal approximation and baseline variance. Use 1.96 and 0.84 as the two quantiles.",
+        "hints": [
+          "The standardized difference must span the sum of the two quantiles.",
+          "Variance of a Bernoulli outcome is p times one minus p.",
+          "The difference of independent group means has two variance terms. The effect is 0.01."
+        ]
+      },
+      {
+        "name": "Read the result",
+        "ask": "Have we reached the planned sample and verified allocation?",
+        "context": "After a day the unadjusted p-value is 0.03. Assignment logs show 5,500 control and 4,500 treatment users despite a planned equal split.",
+        "task": "Decide what to do next and what evidence would justify rollout.",
+        "hints": [
+          "Check the health of the experiment before interpreting treatment effects.",
+          "How variable is the treatment count under fair independent assignment?",
+          "Repeatedly stopping after a small p-value changes the false-positive rate."
+        ]
+      }
+    ],
+    "solution": "Enroll a user at their first eligible search using a condition observable before ranking. Randomize by stable user ID and keep assignment fixed. Compare the fraction of all assigned users who complete the predefined task within 24 hours of entry, including those who stop searching. Predefine acceptable latency and error-rate changes and how to handle missing outcomes.\n\nFor a rough equal-arm calculation, use baseline variance 0.2 × 0.8 = 0.16 in both arms. The difference has variance 0.32/n. Multiplying by (1.96 + 0.84)² and dividing by 0.01² gives 25,088 users per arm. Refine using the alternative rate and actual design, cover relevant weekly cycles and let every outcome mature.\n\nIn 10,000 independent assignments the treatment count has mean 5,000 and standard deviation 50. A shortfall of 500 is ten standard deviations. Pause interpretation and inspect assignment, instrumentation and exposure filters. Recover an unbiased cohort or rerun after the fix. Use a fixed analysis horizon or a valid sequential design. At decision time report the absolute effect and uncertainty, practical value and guardrails before staged rollout.",
+    "math": "n_{\\text{arm}}\\approx\\frac{2p(1-p)\\,(z_{1-\\alpha/2}+z_{1-\\beta})^2}{\\delta^2}",
+    "code": "",
+    "follow": "Suppose the new system also changes the number of searches per user. Can I compare clicks per search?",
+    "reply": "That ratio describes a different outcome and reweights people who search more. Keep the user-level primary metric. For a secondary ratio, report numerator and denominator effects and resample users as clusters so repeated searches stay together.",
+    "rubric": [
+      "Defined a pre-treatment trigger and a per-user denominator",
+      "Estimated about 25,000 users per arm under stated assumptions",
+      "Diagnosed allocation mismatch and early stopping risk"
+    ],
+    "ref": "Microsoft Research · Trustworthy experimentation",
+    "url": "https://www.microsoft.com/en-us/research/articles/patterns-of-trustworthy-experimentation-pre-experiment-stage/",
+    "quiz": {
+      "q": "At fixed variance, power and significance level, what happens to required sample size if the minimum detectable effect is halved?",
+      "options": [
+        "It stays fixed",
+        "It doubles",
+        "It quadruples",
+        "It falls by half"
+      ],
+      "correct": 2,
+      "why": "The approximate sample requirement scales with the inverse square of the effect size. Halving the effect multiplies the sample by four."
+    }
+  },
+  {
+    "id": "ddp",
+    "title": "Weight gradients across devices",
+    "category": "Systems",
+    "difficulty": "Hard",
+    "minutes": 18,
+    "scenario": "A multilingual model gives short batches too much influence after moving to distributed training. Device memory is balanced, but padding makes the valid-token counts unequal.",
+    "prompt": "Derive the loss each worker should backpropagate so ordinary distributed gradient averaging matches a single global token mean.",
+    "stages": [
+      {
+        "name": "Specify the objective",
+        "ask": "Does the framework return a sum or an average of worker gradients?",
+        "context": "Assume a fixed world of two workers and an arithmetic mean of their gradients. A has two valid tokens with mean loss 3. B has six with mean loss 1.",
+        "task": "Compare the naive mean of local means with the true global objective. Identify the unintended weighting.",
+        "hints": [
+          "Give each token equal weight in the target objective.",
+          "Recover the two loss sums from their means and counts.",
+          "How much influence does a single token receive on each worker under the naive rule?"
+        ]
+      },
+      {
+        "name": "Derive a correction",
+        "ask": "Do both workers know the total valid count?",
+        "context": "They can all-reduce an integer count. Standard gradient synchronization is already enabled.",
+        "task": "For W workers and local loss sum Sᵣ, derive a local scalar whose averaged gradient is correct. Handle an empty rank.",
+        "hints": [
+          "Write the gradient of the target token mean.",
+          "The denominator depends on labels and masks, not trainable parameters.",
+          "Which factor will the framework introduce when workers synchronize?"
+        ]
+      },
+      {
+        "name": "Check parity",
+        "ask": "What if we use gradient accumulation?",
+        "context": "Each update spans four uneven microbatches. Counts can be known before the first forward pass.",
+        "task": "Show how to normalize across the whole update and test against a single-process reference.",
+        "hints": [
+          "Assign one denominator to the whole update.",
+          "Check whether the training loop also divides by the number of microbatches.",
+          "Disable stochastic layers and cross-example operations when comparing gradients."
+        ]
+      }
+    ],
+    "solution": "A contributes a loss sum of 6 and B contributes 6. Averaging their two means gives 2, while the global mean is 12/8 = 1.5. Under naive averaging each A token receives weight 1/4, three times the 1/12 of each B token.\n\nAll-reduce the valid count N across all workers. Backpropagate W times the local token loss sum divided by N. The framework divides by W during gradient synchronization, leaving the desired gradient. If N is positive but one worker has no labels, its differentiable masked sum is zero and it participates in backward. If N is zero, skip the entire update consistently.\n\nFor accumulation, count all valid labels across workers and microbatches for this update first. Use the same global denominator for each local sum, accumulate gradients and synchronize on the last microbatch. Remove any extra division by the number of microbatches. Compare every parameter gradient against the concatenated reference before clipping. Disable dropout and avoid differences in batch-dependent layers. Use a tolerance for reduction order.",
+    "math": "\\frac1W\\sum_{r=1}^W\\nabla\\!\\left(\\frac{W S_r}{N}\\right)=\\nabla\\!\\left(\\frac{\\sum_r S_r}{N}\\right)",
+    "code": "",
+    "follow": "A custom communication hook returns the sum of gradients. What changes?",
+    "reply": "Remove the factor W from each local scalar. Confirm the hook’s actual reduction and any pre-scaling in the trainer. A two-worker test with unequal counts catches both missing and duplicated factors.",
+    "rubric": [
+      "Explained why 2 differs from 1.5",
+      "Derived the world-size correction and handled empty ranks",
+      "Normalized over all microbatches and described a parity test"
+    ],
+    "ref": "PyTorch · DistributedDataParallel",
+    "url": "https://docs.pytorch.org/docs/2.9/generated/torch.nn.parallel.DistributedDataParallel.html",
+    "quiz": {
+      "q": "Four workers average gradients. One worker has a local loss sum of 12. The global valid count is 48. Which scalar should that worker backpropagate?",
+      "options": [
+        "0.25",
+        "3",
+        "12",
+        "1"
+      ],
+      "correct": 3,
+      "why": "Multiply the local sum by four and divide by 48. The subsequent gradient average cancels that factor of four."
+    }
+  },
+  {
+    "id": "pairs",
+    "title": "Score an unordered pair",
+    "category": "Research",
+    "difficulty": "Medium",
+    "minutes": 15,
+    "scenario": "A logistics platform predicts whether two products can share a shipping box. Retraining improved random-split accuracy, but swapping the products changes predictions.",
+    "prompt": "Build a symmetric model and evaluate whether it generalizes to newly introduced products. Explain when an expensive model is worth serving.",
+    "stages": [
+      {
+        "name": "Check the label",
+        "ask": "Does order have any meaning, and what is known at prediction time?",
+        "context": "The label is symmetric for a fixed box type. We know dimensions, category and descriptions before packing. New products have no history.",
+        "task": "Design a simple baseline and identify inputs that could leak the outcome.",
+        "hints": [
+          "Compare two records that differ only in product order.",
+          "Could a logged warehouse decision come after prediction time?",
+          "Start with shared product features and a commutative operation."
+        ]
+      },
+      {
+        "name": "Enforce symmetry",
+        "ask": "Can we precompute product representations?",
+        "context": "Yes. Catalog entries change daily. We need to score many pairs per request.",
+        "task": "Specify a shared encoder and a scoring head that gives exactly the same deterministic score after swapping items.",
+        "hints": [
+          "Think about how the same function acts on both products.",
+          "Which pair operations are unchanged under a swap?",
+          "A sum alone can hide how different two inputs are. Add another symmetric feature."
+        ]
+      },
+      {
+        "name": "Test generalization",
+        "ask": "What deployment regimes matter most?",
+        "context": "Report existing pairs separately from pairs containing one or two unseen products. Incorrectly predicting compatibility is expensive.",
+        "task": "Design splits, metrics and a comparison with a cross-encoder.",
+        "hints": [
+          "Grouping by an ordered pair can leak the reversed pair.",
+          "An unseen pair may still contain two familiar products.",
+          "Decide whether the gain pays for latency at a fixed error budget."
+        ]
+      }
+    ],
+    "solution": "Use a shared representation for product attributes available before packing. Start with a small tree model on the sum, minimum, maximum and absolute differences of numeric features plus category matches and box type. Exclude outcomes such as the final box assignment. Check known physical constraints before scoring.\n\nFor richer descriptions, embed each item with the same encoder and cache the results. Feed the sum, absolute difference and elementwise product of the two vectors plus box features to a small scoring head. Each operation is invariant to swapping, so the deterministic score is symmetric. Add a swap test to the inference suite.\n\nCanonicalize unordered IDs and use a chronological test period. Label each test case by whether its products and exact pair occurred during training. Report repeat pairs, new pairs of known products, one new product and two new products separately. Track false-compatible decisions and accepted volume at a validation-selected threshold. Audit rejected pairs where labels are missing. A joint cross-encoder can model token interactions but costs a forward pass per pair. Compare a symmetric two-order average on a shortlist against cached embeddings at equal error and latency budgets.",
+    "math": "h(a,b)=g\\!\\left(u+v,\\ |u-v|,\\ u\\odot v\\right),\\qquad u=f(a),\\ v=f(b)",
+    "code": "",
+    "follow": "What if the label becomes whether item A may sit on top of item B?",
+    "reply": "That relationship is directional. Keep the shared encoder but provide ordered vectors and role-specific features such as load tolerance of the bottom item. Preserve the intended direction when generating labels and test both orientations.",
+    "rubric": [
+      "Built a baseline using information available at scoring time",
+      "Proved the pair score is unchanged under swapping",
+      "Separated unseen pairs from unseen products in evaluation"
+    ],
+    "ref": "Deep Sets · Permutation-invariant functions",
+    "url": "https://arxiv.org/abs/1703.06114",
+    "quiz": {
+      "q": "Which split best isolates performance when both test products are previously unseen?",
+      "options": [
+        "Reserve a product set and exclude all of its members from training, then test pairs within that set",
+        "Randomly split rows",
+        "Keep reversed pairs in the same split",
+        "Remove exact duplicate pairs only"
+      ],
+      "correct": 0,
+      "why": "Disjoint product identities address the two-new-product case. A pair-level split alone can still expose each individual product during training."
+    }
+  }
+]
