@@ -56,12 +56,38 @@ def test_two_days_gate(tmp_path):
         (days[i]/"session.json").write_text(json.dumps(dict(stage=stage, writer=dict(id=writer),
             session_id=f"S0{i+1}", recorded_utc=f"2026-12-{date}T12:00:00Z")))
 
-    write(0,27)
-    write(1,28)
-    assert gate(days,lambda args:0)==0
+    import shutil
+    from realdata.provenance import digest
+    originals = [tmp_path/"raw1",tmp_path/"raw2"]
+
+    def retain(i):
+        d = days[i]
+        (d/"RAW_SHA256SUMS").write_text("test")
+        files = sorted(f for f in d.rglob("*") if f.is_file() and "SHA256" not in f.name)
+        (d/"SHA256SUMS").write_text("".join(f"{digest(f)}  {f.relative_to(d)}\n" for f in files))
+        shutil.copytree(d,originals[i],dirs_exist_ok=True)
+
+    for i in range(2):
+        write(i,27+i)
+        for take in ("T00","T01"):
+            folder = days[i]/take
+            folder.mkdir()
+            for name in ("video.mov","tablet.csv"):
+                (folder/name).write_text(f"{i}-{take}-{name}")
+        retain(i)
+    assert gate(days,lambda args:0, originals)==0
     for code in (1,2):
-        assert gate(days,lambda args:code if args[0]==str(days[1]) else 0)==code
+        assert gate(days,lambda args:code if args[0]==str(days[1]) else 0, originals)==code
+    for name in ("video.mov","tablet.csv"):
+        path = days[1]/"T00"/name
+        saved = path.read_bytes()
+        shutil.copyfile(days[0]/"T01"/name,path)
+        retain(1)
+        with pytest.raises(ValueError,match="Repeated"):
+            gate(days,lambda args:0, originals)
+        path.write_bytes(saved)
+        retain(1)
     for values in [(27,),(28,"W002"),(28,"W001","rehearsal")]:
         write(1,*values)
         with pytest.raises(ValueError):
-            gate(days,lambda args:0)
+            gate(days,lambda args:0, originals)

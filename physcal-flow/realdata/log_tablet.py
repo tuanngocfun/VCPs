@@ -1,7 +1,8 @@
 """Linux evdev capture for a selected pen tablet. Run locally and stop with Ctrl-C.
 
 Only stylus axes and pen proximity are used. The device is never grabbed.
-A dropped event invalidates the take. Preserve the partial log for diagnosis.
+Only a clean stop after the final lift publishes the CSV. Keep .partial files
+for diagnosis and never use them as complete records.
 """
 import argparse
 import csv
@@ -16,6 +17,9 @@ EVENT = struct.Struct("@llHHi")
 EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
 SYN_REPORT, SYN_DROPPED = 0, 3
 PEN, X, Y, PRESSURE, DISTANCE = 0x140, 0, 1, 24, 25
+PENCIL = 0x143
+INK_TOOLS = (PEN, PENCIL)
+STYLUS_TOOLS = range(0x140, 0x145)  # includes eraser, brush and airbrush
 FIELDS = ("event_ns", "arrival_ns", "x_count", "y_count", "pressure", "distance")
 
 
@@ -26,7 +30,9 @@ class Dropped(RuntimeError):
 class Reports:
     def __init__(self, axes):
         self.axes = axes.copy()
-        self.in_range = False
+        self.tool = None
+        self.used_tool = None
+        self.pending = False
         self.previous = None
         self.gaps = 0
         self.total = 0
@@ -34,15 +40,29 @@ class Reports:
     def feed(self, event_ns, arrival_ns, kind, code, value):
         if kind == EV_SYN and code == SYN_DROPPED:
             raise Dropped("Kernel reported SYN_DROPPED. Repeat this take.")
-        if kind == EV_KEY and code == PEN:
-            self.in_range = bool(value)
+        if kind == EV_KEY and code in STYLUS_TOOLS:
+            self.pending = True
+            if value:
+                if code not in INK_TOOLS or self.used_tool not in (None, code):
+                    raise Dropped(f"Unsupported or changed stylus tool 0x{code:x}")
+                self.tool = self.used_tool = code
+            elif self.tool == code:
+                self.tool = None
         if kind == EV_ABS and code in self.axes:
+            self.pending = True
             self.axes[code] = value
-        if kind != EV_SYN or code != SYN_REPORT or not self.in_range:
+        if kind != EV_SYN or code != SYN_REPORT:
             return None
+        self.pending = False
+        pressure = self.axes[PRESSURE]
+        if self.tool is None:
+            if pressure:
+                raise Dropped("Ambiguous pressure without stylus proximity")
+            # Drivers can clear pressure and proximity in the same SYN_REPORT.
+            if self.previous is None or self.previous[1] == 0:
+                return None
         if event_ns > arrival_ns:
             raise Dropped("Clock mismatch between device and arrival times")
-        pressure = self.axes[PRESSURE]
         if self.previous is not None:
             prev_ns, prev_pressure = self.previous
             if event_ns <= prev_ns:
@@ -72,9 +92,12 @@ def open_pen(device):
             bits = read_request(0x20 + kind, 96)
             return bool(bits[code // 8] & (1 << (code % 8)))
 
-        if not supports(EV_KEY, PEN) or not all(supports(EV_ABS, c) for c in (X,Y,PRESSURE)):
+        if not any(supports(EV_KEY, c) for c in INK_TOOLS) or not all(supports(EV_ABS, c) for c in (X,Y,PRESSURE)):
             raise ValueError("Expected a stylus with absolute X, Y and pressure")
         fcntl.ioctl(fd, 0x400445A0, struct.pack("@i", time.CLOCK_MONOTONIC))
+        pressed = read_request(0x18, 96)  # EVIOCGKEY
+        if any(pressed[c // 8] & (1 << (c % 8)) for c in STYLUS_TOOLS):
+            raise ValueError("Move the stylus away before starting capture")
         axes = {c: struct.unpack_from("@i", read_request(0x40+c,24))[0]
                 for c in (X,Y,PRESSURE,DISTANCE) if supports(EV_ABS,c)}
         return fd, Reports(axes)
@@ -86,15 +109,21 @@ def open_pen(device):
 def capture(device, out):
     if sys.platform != "linux" or EVENT.size != 24:
         raise RuntimeError("This adapter requires 64-bit Linux")
+    partial = out.with_name(out.name + ".partial")
+    if out.exists():
+        raise FileExistsError(out)
     fd, reports = open_pen(device)
     try:
-        with out.open("x", newline="", buffering=1) as fp:
+        with partial.open("x", newline="", buffering=1) as fp:
             writer = csv.writer(fp)
             writer.writerow(FIELDS)
             print("Recording. Start with the pen away from the tablet. Ctrl-C ends the log.", flush=True)
             try:
                 while True:
-                    block = os.read(fd, 64 * EVENT.size)
+                    try:
+                        block = os.read(fd, 64 * EVENT.size)
+                    except KeyboardInterrupt:
+                        break  # stop only between blocks, after a complete lift
                     arrival = time.monotonic_ns()
                     if not block or len(block) % EVENT.size:
                         raise Dropped("Incomplete input event or device disconnected")
@@ -102,15 +131,19 @@ def capture(device, out):
                         row = reports.feed(sec*1_000_000_000 + usec*1000, arrival, kind,code,value)
                         if row is not None:
                             writer.writerow(row)
-            except KeyboardInterrupt:
-                print(f"Saved {reports.total} reports. Contact gaps over 20 ms: {reports.gaps}")
             finally:
                 fp.flush()
                 os.fsync(fp.fileno())
         if not reports.total or reports.gaps:
             raise Dropped("Missing samples or long contact gaps. Repeat this take.")
+        if reports.pending or reports.previous[1]:
+            raise Dropped("Incomplete report or missing final release")
     finally:
         os.close(fd)
+    # Publish without ever overwriting another capture, even in a race.
+    os.link(partial, out)
+    partial.unlink()
+    print(f"Saved {reports.total} reports from tool 0x{reports.used_tool:x}.")
 
 
 if __name__ == "__main__":
@@ -121,5 +154,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     try:
         capture(args.device,args.output)
+    except KeyboardInterrupt:
+        p.exit(1, "Interrupted during capture. Keep partial file for diagnosis only.\n")
     except (Dropped,ValueError,OSError) as e:
         p.exit(1,f"Capture failed: {e}\n")

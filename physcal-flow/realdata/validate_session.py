@@ -22,6 +22,11 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.signal import butter, find_peaks, medfilt, savgol_filter, sosfiltfilt
 
+if __package__:
+    from . import review_evidence, day_one
+else:
+    import review_evidence, day_one
+
 HERE = Path(__file__).parent
 
 # take: card, view, marks on the pen, words, shuffled strings, digit strings (DATA_SPEC.md, section 5)
@@ -81,6 +86,25 @@ def digest(path):
         for block in iter(lambda: f.read(1 << 22), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def decoded_timeline(movie):
+    """Presentation timestamps of the actual decoded frames in stored orientation."""
+    import av
+    with av.open(str(movie)) as container:
+        if len(container.streams.video) != 1 or len(container.streams.audio) > 1:
+            raise ValueError("Expected one video and at most one audio stream")
+        stream = container.streams.video[0]
+        stream.codec_context.thread_count = 1
+        size = (stream.codec_context.width, stream.codec_context.height)
+        times = []
+        for frame in container.decode(stream):
+            if frame.is_corrupt or frame.pts is None or (frame.width, frame.height) != size:
+                raise ValueError("Corrupt, untimed or resized frame")
+            times.append(int(frame.pts * frame.time_base * 10**9))
+        if len(times) < 2 or np.any(np.diff(times) <= 0):
+            raise ValueError("Missing or repeated video timestamps")
+        return size, np.asarray(times), bool(container.streams.audio)
 
 
 class Report:
@@ -323,11 +347,9 @@ class Take:
         film, scan, cam = sorted(self.p.glob("video.*")), sorted(self.p.glob("scan.*")), self.s["camera"]
         if film or self.real:
             try:
-                import av
-                with av.open(str(film[0])) as f:             # reads sizes and time stamps, does not decode pictures
-                    v = f.streams.video[0]
-                    size = (v.codec_context.width, v.codec_context.height)
-                    t = np.sort([int(p.pts * p.time_base * 10 ** 9) for p in f.demux(v) if p.pts is not None])
+                if len(film) != 1:
+                    raise ValueError("Expected one original video")
+                size, t, _ = decoded_timeline(film[0])
                 rows = self.frames["pts_ns"]
                 self.add("V03", "stored frame size of the film", "{} x {}".format(*size), "{width_px} x {height_px}".format(**cam), size == (cam["width_px"], cam["height_px"]))
                 self.add("V03", "frames in the film / rows in frames.csv", f"{len(t)} / {len(rows)}", "equal", len(t) == len(rows))
@@ -347,10 +369,28 @@ class Take:
         self.add("V13", "frame interval, mean (ms)", dt.mean(), f"{want:.2f} +- 2 %", abs(dt.mean() / want - 1) < .02 and dt.min() > 0)
         self.add("V13", "gaps longer than 1.5 frames (%)", lost, "<= 0.1", lost <= .1)
         self.t, self.on = self.tablet["event_ns"] / 1e9, self.tablet["pressure"] > 0
-        d = np.diff(self.t)
-        rate, long = 1 / np.median(d[d < .02]), int((d[self.on[1:] & self.on[:-1]] > .02).sum())
-        self.add("V14", "tablet samples per second", rate, ">= 190", rate >= 190)
+        gaps = np.diff(self.tablet["event_ns"])
+        contact = gaps[self.on[:-1] & self.on[1:]]
+        elapsed = contact.sum()
+        rate = 1e9 * len(contact) / elapsed if elapsed > 0 else 0.
+        self.add("V14", "strictly increasing tablet timestamps", "yes" if (gaps > 0).all() else "no",
+                 "yes", np.isfinite(gaps).all() and (gaps > 0).all())
+        self.add("V14", "sustained tablet samples per second during contact", rate, ">= 190", rate >= 190)
+        long = int((gaps[self.on[:-1]] > 20_000_000).sum())
         self.add("V14", "gaps over 20 ms while touching", long, "0", long == 0)
+
+    def returns(self, check, points, residuals, limit):
+        ids = points["point_id"][points["when"] == "after"]
+        values = []
+        for name in ("C00", "C04", "C15", "C19"):
+            v = residuals[ids == name]
+            if len(v) != 1 or not np.isfinite(v[0]):
+                self.add(check, "repeat corner " + name, "missing or invalid", "one measurement", False)
+                return
+            values.append(v[0])
+        detail = ", ".join(f"{v:.3f}" for v in values)
+        self.add(check, "C00, C04, C15, C19 residuals (mm)", detail, f"each <= {limit}", max(values) <= limit)
+        self.add(check, "maximum repeat corner residual (mm)", max(values), f"<= {limit}", max(values) <= limit)
 
     def page(self):
         """Tablet to paper. Every take has its own sheet, so every take has its own touched crosses."""
@@ -362,6 +402,7 @@ class Take:
         a, b = e[before & test], e[~before]
         self.add("V20", "tablet to paper, unused crosses, median (mm)", np.median(a), "<= 0.5", np.median(a) <= .5)
         self.add("V20", "tablet to paper, unused crosses, 95% (mm)", np.quantile(a, .95), "<= 1.0", np.quantile(a, .95) <= 1.)
+        self.returns("V20", self.touch, b, 1.0)
         self.add("V20", "crosses touched again after writing, median (mm)", np.median(b) if len(b) else "missing", "<= 0.5", len(b) > 0 and np.median(b) <= .5)
 
     def clocks(self):
@@ -406,10 +447,12 @@ class Take:
             for check in ("V21", "V23", "V30" if not self.hidden else "V43", "V31"):
                 self.add(check, "needs camera_points.csv", "not there yet", "-", None)
             return
-        cam = Camera(self.s, table(path)[0])
+        camera_points, _ = table(path)
+        cam = Camera(self.s, camera_points)
         a, b = cam.before, cam.after
         self.add("V21", "camera to paper, unused crosses, median (mm)", np.median(a), "<= 0.3", np.median(a) <= .3)
         self.add("V21", "camera to paper, unused crosses, 95% (mm)", np.quantile(a, .95), "<= 0.6", np.quantile(a, .95) <= .6)
+        self.returns("V21", camera_points, b, .6)
         self.add("V21", "same crosses after the take, median (mm)", np.median(b) if len(b) else "missing", "<= 0.3", len(b) > 0 and np.median(b) <= .3)
         self.add("V23", "scale facing the camera, at the page centre (px per mm)", cam.scale(), ">= 5", cam.scale() >= 5)
         if not self.clock["video"]:
@@ -467,25 +510,12 @@ class Take:
         self.add("V45", "writing frames checked by a person", n, f">= {CHECKED_FRAMES}", True if n >= CHECKED_FRAMES else None)
         path = self.p / "marks_second.csv"
         second = table(path)[0] if path.exists() else dict(frame=np.array([]))
-        i = np.intersect1d(second["frame"].astype(int), checked)
-        done = len(checked) > 0 and len(i) >= SECOND_SHARE * len(checked)
-        self.add("V45", "of these, marked again by a second person", f"{len(i)} of {len(checked)}", f">= {SECOND_SHARE:.0%}", True if done else None)
-        if done:
-            row = {int(f): k for k, f in enumerate(second["frame"])}
-            k = np.array([row[f] for f in i])
-            gap = np.concatenate([np.hypot(*(np.c_[second[f"{n}_u"], second[f"{n}_v"]][k] - points(self.frames, n)[i]).T) for n in names])
-            self.add("V45", "difference between the two people, median (px)", np.nanmedian(gap), "<= 2", np.nanmedian(gap) <= 2)
+        ok, detail = review_evidence.repeat_status(self.frames, second, self.writing, names, SECOND_SHARE)
+        self.add("V45", "comparable repeat marks", detail, f">= {SECOND_SHARE:.0%}, median <= 2 px", ok)
 
     def leaks(self):
-        path = self.p / "leak_review.json"
-        if not path.exists():
-            self.add("V42", "clips with a visible tip or ink, two viewers", "not reviewed", f"0 of >= {CLIPS_VIEWED}", None)
-            return
-        r = json.loads(path.read_text())
-        ids, seen, leak = {i["item_id"] for i in self.items}, set(r["items_viewed"]), set(r["items_with_tip_or_ink"])
-        enough = len(set(r["viewers"])) >= 2 and len(seen) >= CLIPS_VIEWED
-        self.add("V42", "clips with a visible tip or ink, two viewers", f"{len(leak)} of {len(seen)}", f"0 of >= {CLIPS_VIEWED}",
-                 False if leak or not seen <= ids else True if enough else None)
+        ok, detail = review_evidence.leak_status(self.p, self.items, CLIPS_VIEWED)
+        self.add("V42", "two independent reviews, no tip or ink", detail, f">= {CLIPS_VIEWED} each", ok)
 
     def sound(self):
         clip = float((np.abs(self.x) >= .999).mean(0).max() * 100)
@@ -540,6 +570,27 @@ def check_sums(folder, report):
     compare("SHA256SUMS", every, None)
 
 
+def acquisition_issues(folder, session):
+    name = session["tablet"]["acceptance_report"]
+    if Path(name).name != name or not name.endswith(".md"):
+        return ["Missing local day-one report"]
+    issues = day_one.check_report(folder / name, session)
+    try:
+        profile = json.loads((folder / "lens_profile.json").read_text())
+        cam = session["camera"]
+        frames = profile["frames"]
+        if (not isinstance(frames, list) or len(frames) != 25 or
+                any(type(i) is not int or i < 0 for i in frames) or frames != sorted(set(frames)) or
+                len(bytes.fromhex(profile["video_sha256"])) != 32 or
+                not cam["lens_id"].strip() or
+                any(profile[k] != cam[k] for k in ("width_px", "height_px", "phone_model",
+                                                   "lens_id", "fps_nominal", "intrinsics"))):
+            issues.append("Mismatched lens calibration")
+    except (KeyError, TypeError, ValueError, OSError):
+        issues.append("Missing or invalid lens calibration")
+    return issues
+
+
 def check_session(folder):
     folder = Path(folder)
     rep, schema = Report(folder.name), json.loads((HERE / "session.schema.json").read_text())
@@ -556,9 +607,9 @@ def check_session(folder):
     spread = float(np.ptp(np.array(s["pen"]["mark_repeats_mm"], float), axis=0).max())
     rep.add("V22", "-", "mark distances, range over repeats (mm)", spread, "<= 0.1", spread <= .1)
     if real:
-        path = folder / s["tablet"]["acceptance_report"]
-        there = path.is_file() and path.stat().st_size > 0
-        rep.add("V05", "-", "report of the day-one tests", s["tablet"]["acceptance_report"], "file exists", there)
+        issues = acquisition_issues(folder, s)
+        rep.add("V05", "-", "equipment report and lens profile", ", ".join(issues) or "complete",
+                "D1-D9 and matching calibration", not issues)
     lack = [n for n in NEEDED[s["stage"]] if n not in {p.name for p in takes}]
     rep.add("V04", "-", "takes needed for this stage", ", ".join(lack) + " missing" if lack else "complete", "complete", not lack)
     for p in takes:
@@ -580,8 +631,9 @@ def main(argv=None):
         rep, writer = check_session(f)
         if v.splits:
             split = json.loads(Path(v.splits).read_text())
-            w = [k for k, members in split.items() if writer in members]
-            rep.add("V70", "-", "writer appears in exactly one split", ", ".join(w) or "none", "one", len(w) == 1)
+            stage = json.loads((Path(f)/"session.json").read_text())["stage"] if writer else None
+            w = [k for k, members in split.items() if isinstance(members, list) for x in members if x == writer]
+            rep.add("V70", "-", "writer appears once in the declared split", ", ".join(w) or "none", str(stage), w == [stage])
         rows, failed, still_open = rows + rep.rows, failed + rep.failed, still_open + rep.open
         if not v.quiet:
             print(f"\n{f}")

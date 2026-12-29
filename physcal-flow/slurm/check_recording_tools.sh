@@ -14,14 +14,15 @@ cv=/data/ngocnt/physcal-review/venv/bin/python
 py=/data/ngocnt/physcal-flow/venv/bin/python
 fixture=/data/ngocnt/physcal-review/root/rehearsal/full_v5
 phone=/data/ngocnt/physcal-review/root/feel-good.mov
-cpu=(srun --partition=gpu --account=lab --cpus-per-task=4 --mem=8G --time=00:30:00)
+cpu=(srun --partition=gpu --account=lab --cpus-per-task="${CHECK_CPUS:-2}" --mem=8G --time=00:30:00)
 exec > >(tee "$run/logs/checks.log") 2>&1
 git rev-parse HEAD
 "${cpu[@]}" "$py" -B -m pytest -q -p no:cacheprovider
 "${cpu[@]}" "$cv" -Bu realdata/make_prompts.py --stage self --writer W001 --session S01 --seed 123 --out "$run/results/prompts"
 "${cpu[@]}" "$cv" -Bu realdata/check_labels.py
+"${cpu[@]}" "$cv" -Bu realdata/check_capture.py
 "${cpu[@]}" "$cv" -Bu realdata/check_export.py --fixture "$fixture" --phone "$phone" --work "$run"
-"${cpu[@]}" "$cv" -Bu realdata/track_marks.py "$fixture/T01/video.mov" "$run/tracks.csv" --view A
+"${cpu[@]}" "$cv" -Bu realdata/track_marks.py "$fixture/T01/video.mov" "$run/tracks.csv" --view A --order-frame 0 --m1 735 1265
 "${cpu[@]}" "$cv" -Bu realdata/check_vision.py --movie "$fixture/T01/video.mov" --tracks "$run/tracks.csv"
 "${cpu[@]}" "$cv" -Bu realdata/check_inputs.py "$fixture/T01" "$run/tracks.csv" "$run" --full
 echo "Software checks passed. No hardware gate was attempted."

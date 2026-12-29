@@ -1,6 +1,8 @@
 """Offline checks using rendered objects only. Keep synthetic reference labels out of tracking."""
 import argparse
 import csv
+import hashlib
+import json
 from itertools import zip_longest
 from pathlib import Path
 import tempfile
@@ -14,9 +16,9 @@ import find_crosses as crosses
 import track_marks as tracker
 
 
-def film(path, images):
+def film(path, images, fps=25):
     with av.open(str(path), mode="w") as f:
-        stream = f.add_stream("ffv1", rate=25)
+        stream = f.add_stream("ffv1", rate=fps)
         stream.codec_context.width, stream.codec_context.height = 1280, 900
         stream.codec_context.pix_fmt = "yuv444p"
         for image in images:
@@ -42,10 +44,34 @@ def drawn_board():
 
 def test_lens(tmp):
     path = tmp / "board.mkv"
-    film(path, drawn_board())
-    shape, views = lens.observations(path, list(range(25)))
+    film(path, drawn_board(), fps=120)
+    shape, views = lens.observations(path, list(range(25)), 120)
+    try:
+        lens.observations(path, list(range(25)), 240)
+    except ValueError as e:
+        assert "timing" in str(e)
+    else:
+        raise AssertionError("Incorrect nominal calibration FPS accepted")
     k = lens.calibrate(shape, views)
     np.testing.assert_allclose([k["fx"], k["fy"]], [1500., 1500.], rtol=.05)
+    output = tmp / "intrinsics.json"
+    lens.write_profile(path, output, shape, list(range(25)), k, "synthetic", "A", 120)
+    profile = json.loads((tmp / "intrinsics.json.profile.json").read_text())
+    assert profile["intrinsics"] == json.loads(output.read_text()) == k
+    assert (profile["width_px"], profile["height_px"]) == shape
+    assert profile["frames"] == list(range(25))
+    assert profile["video_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+    repeated = list(views)
+    repeated[-1] = (views[0][0], views[0][1] + .2)
+    for function, args, message in (
+            (lens.calibrate, (shape, repeated), "near-duplicates"),
+            (lens.check_tilts, ([np.array([0., 0., i * .1]) for i in range(20)],), "tilt")):
+        try:
+            function(*args)
+        except ValueError as e:
+            assert message in str(e)
+        else:
+            raise AssertionError(f"Missing board check for {message}")
     print(f"Synthetic lens held-out RMS {k['test_rms_px']:.4f} px, fx {k['fx']:.2f}, fy {k['fy']:.2f}")
     views[-1][1][0] += 50
     try:
@@ -90,21 +116,53 @@ def test_crosses(tmp):
     print("Synthetic crosses: all 40 centers within 1 px per axis")
 
 
-def test_rings():
-    for view in ("A", "B"):
-        image = np.full((1080, 1080), 160, np.uint8)
-        for i in range(3):
-            if view == "A":
-                cv2.rectangle(image, (400, 800 - i*130), (445, 815 - i*130), 16, -1)
-            else:
-                cv2.rectangle(image, (400 + i*130, 800), (415 + i*130, 845), 16, -1)
-            r = tracker.detect(image, view, 40)
-            if i < 2:
-                assert r is None
-            else:
-                p, confidence = r
-                np.testing.assert_allclose(confidence, 1.)
-                np.testing.assert_allclose(np.diff(p, axis=0), [[0, -130]]*2 if view == "A" else [[130, 0]]*2)
+def test_rings(tmp):
+    image = np.full((1080, 1080), 160, np.uint8)
+    for i in range(3):
+        cv2.rectangle(image, (400, 800-i*130), (445, 815-i*130), 16, -1)
+        if i < 2:
+            assert tracker.detect(image, [0, -1], 40) is None
+    points = np.array([[422.5, 807.5-i*130] for i in range(3)])
+    for turn in range(4):
+        rotated = np.rot90(image, turn).copy()
+        for expected in (points, points[::-1]):
+            axis = tracker.order_axis(rotated, 40, expected[0]+2.)
+            p, confidence = tracker.detect(rotated, axis, 40)
+            np.testing.assert_allclose(confidence, 1.)
+            np.testing.assert_allclose(p, expected, atol=.01)
+            assert tracker.detect(rotated, [-axis[1], axis[0]], 40) is None
+        points = np.column_stack((points[:, 1], 1079 - points[:, 0]))
+    for bad in [points[1], [0, 0], [np.nan, 0]]:
+        try:
+            tracker.order_axis(image, 40, bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Ambiguous band identification accepted")
+    extra = image.copy()
+    cv2.rectangle(extra, (400, 410), (445, 425), 16, -1)
+    assert tracker.detect(extra, [0, -1], 40) is None
+    movie, output = tmp / "setup.mkv", tmp / "tracks.csv"
+    film(movie, [np.pad(im[:900], ((0, 0), (0, 200))) for im in (image, extra)])
+    tracker.track(movie, output, "A", 40, 0, [422., 808.])
+    evidence = json.loads((tmp / "tracks.csv.order.json").read_text())
+    assert evidence["video_sha256"] == hashlib.sha256(movie.read_bytes()).hexdigest()
+    assert evidence["tracks_sha256"] == hashlib.sha256(output.read_bytes()).hexdigest()
+    with output.open() as f:
+        first, second = csv.DictReader(f)
+    assert first["m1_vis"] == "2" and second["m1_vis"] == "0"
+    assert tracker.verify_order(movie, output, "A") == evidence
+    for view in ("B", "A"):
+        if view == "A":
+            with output.open("a") as f:
+                f.write("\n")
+        try:
+            tracker.verify_order(movie, output, view)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Stale order evidence accepted")
+    print("Synthetic rings passed four rotations, both physical orders and ambiguous cases")
 
 
 def compare_fixture(movie, tracks):
@@ -142,7 +200,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         test_lens(Path(work))
         test_crosses(Path(work))
-        test_rings()
+        test_rings(Path(work))
     if args.movie:
         compare_fixture(args.movie, args.tracks)
     print("VISION CHECKS PASSED (synthetic only)")

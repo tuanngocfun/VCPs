@@ -1,6 +1,6 @@
 # Recording standard: a hidden pen with a measured truth
 
-Version 1.0, 27 December 2026. It goes with the kit in this folder: pages to print, file schemas, a checker, and a generator for a complete simulated example session.
+Version 1.0 from 27 December 2026, with recording checks and study design clarified on 29 December. The kit includes printable sheets, file schemas, a checker and a generator for a simulated session.
 
 **How sure is each number?** Limits marked **[calc]** come from my own calculations with real handwriting and a simulated camera. Limits marked **[choice]** are design choices. Linked numbers come from the linked page. No limit here has been tested on real recordings yet. The first real recording does that.
 
@@ -37,7 +37,7 @@ Start from the goal: a letter must stay readable.
 |---|---|---|
 | Pen tablet | Wacom Intuos Pro M, model **PTH-660**, connected by USB. [Used, ¥12,800](https://iosys.co.jp/items/pcgoods/pentablet/intuos_pro_medium_pth-660_k0/412475) on 27 December 2026 | [200 samples per second, 224 × 148 mm active area](https://files.bbystatic.com/RHnCuObmziv1rtitnEaIHw==/f877bff3-bdbd-41a0-9b1a-8845dc386770.pdf). A5 paper fits |
 | Pen with real ink | **Wacom Ballpoint Pen KP13300D**. [$29.99](https://www.beachcamera.com/products/wacom-kp13300d-ballpoint-pen) on 27 December 2026 | [Works only with PTH-660 and PTH-860](https://estore.wacom.com/en-au/wacom-ballpoint-pen-for-wacom-intuos-pro.html), so not with newer tablets. **It is missing from the [Linux pen list](https://raw.githubusercontent.com/linuxwacom/libwacom/master/data/wacom.stylus). Test it on day one** |
-| Fallback | Huion Note X10. [¥12,700, pre-order, ships from 15 January 2027](https://huionjp.base.shop/items/88987909) | Real ink and ±0.3 mm by its own specification. Streaming over USB while writing is unproven |
+| Fallback | Linux-verified fallback chain: (1) check `evtest` tool codes (`0x140–0x143`); (2) `KP13200D` Finetip or bundled Pro Pen 2 (`KP-504E`) on 2-ply carbonless NCR paper taped to PTH-660; (3) used Intuos 4/5 or Pro Gen-1 (`PTK-640`/`PTH-651`) + `KP-130` (in Linux `wacom_wac.c`); (4) Huion Note X10 ([¥12,700, pre-order, ships from 15 January 2027](https://huionjp.base.shop/items/88987909), streaming over USB while writing unproven) | Never attach the magnetic Paper Clip / Paper Mode on PTH-660. Wrap the black upper barrel in matte white tape for marked takes. Any substitute must pass D1–D9 |
 | Phone | Any phone that records at least 1080p at 120 frames per second with a 2x lens, locked focus and locked exposure | See section 3 |
 | Small parts | Tripod, stiff matte card, two stops for the card, paper tape, calipers, steel ruler, bright flicker-free lamp, A5 paper (80 g/m²) | |
 
@@ -103,7 +103,7 @@ Use the final paper and tape. No volunteer until all of these pass.
 | Test | How | Pass [choice] |
 |---|---|---|
 | D1 Ink and signal together | Write for 60 s on paper taped to the tablet | Ink and data both continuous, no dropped-event message |
-| D2 Speed | Draw circles for 60 s | At least 190 samples per second, no gap over 20 ms while touching |
+| D2 Speed | Draw circles for 60 s | At least 190 intervals/s over elapsed consecutive contact time, strictly increasing timestamps, no gap over 20 ms while touching |
 | D3 Position | Touch the 20 printed crosses. Fit on 12, test on 8 | Unused crosses: median ≤ 0.5 mm, 95% within 1.0 mm |
 | D4 Tilt | Touch 5 crosses with the pen upright, then leaning 30° in four directions | Median shift ≤ 0.5 mm, largest ≤ 1.0 mm |
 | D5 Light touch | Draw 30 very light 10 mm strokes | The tablet catches at least 29 inked strokes |
@@ -126,7 +126,7 @@ Save the results as a short report. Every session folder gets a copy, and `sessi
 
 Each take uses **one new sheet**, printed at 100%.
 
-1. Tape the sheet to the tablet. Start the tablet log. Touch all 20 crosses with the pen, one second each.
+1. Use lines from top to bottom in the left column first, then the right. T00 uses the first four lines in the left column. Tape the sheet to the tablet. Start the tablet log. Touch all 20 crosses with the pen, one second each.
 2. With the card away, start the phone and keep everything still for 3 s. This films the crosses.
 3. Put the card in its place (not in T00). Keep silent for 3 s with the pen away from the page.
 4. **Tap the red circle 8 times.** Lift 1 to 2 cm each time and leave uneven gaps between 0.4 and 1.2 s. An extra tap does no harm. At least 6 per group must be found.
@@ -191,7 +191,7 @@ That makes 80 scored strings per writer: 36 words, 36 shuffled strings and 8 dig
 
 **Second person:** marks at least 20% of the checked frames again, including the tip in T00, without seeing the first result. The median difference must be at most 2 px. If it is larger, improve this guide and mark both sets again. Any colleague can do this. For your own test sessions, you may do it yourself at least a week later, but call it repeatability, not agreement.
 
-**Leak review:** two people watch at least 5 clips of every hidden take and look for the tip or fresh ink. One visible tip fails the take.
+**Leak review:** two people privately watch the original hidden take locally per [REVIEWING.md](REVIEWING.md) and inspect at least 5 items each before any clip is cut or released, looking for the tip or fresh ink. One visible tip fails the take.
 
 ## 7. Files
 
@@ -199,7 +199,8 @@ That makes 80 scored strings per writer: 36 words, 36 shuffled strings and 8 dig
 /data/ngocnt/physcal-real/
   W001_S01/
     session.json            phone, lens, tablet, pen, paper, consent flags
-    day_one_tests.md        results of D1 to D9
+    lens_profile.json       calibration, mode, lens ID, board movie digest and chosen frame numbers
+    day_one_tests.md        measured D1 to D9 results and operator sign-off
     RAW_SHA256SUMS          written before the writer leaves, never changed
     SHA256SUMS              written when the labels are finished, covers every file
     failed/                 takes that had to be repeated
@@ -228,7 +229,7 @@ Consent forms and the list linking names to numbers go in a separate, access-con
 | `camera_points.csv` | `point_id, when, paper_x_mm, paper_y_mm, u, v, role` |
 | `items.csv` | `item_id, pair_id, kind, prompt_text, written_text, start_ns, end_ns, flags` |
 | `marks_second.csv` | `frame`, then `_u, _v` for each of `m1, m2, m3, tip` |
-| `leak_review.json` | `viewers, items_viewed, items_with_tip_or_ink` (three lists) |
+| `leak_review.json` | `video_sha256, items_sha256, reviews` with [per-viewer evidence](REVIEWING.md) |
 
 **Rules**
 
@@ -240,7 +241,7 @@ Consent forms and the list linking names to numbers go in a separate, access-con
 - `when` is `before` or `after`. `role` is `fit` or `test`. `kind` is `word`, `shuffled` or `digits`. `flags` can be `unclear`, `skipped` or `disturbed`, separated by `;`.
 - Visibility is 2 (seen, both coordinates filled) or 0 (not usable, both coordinates empty). Before the tracking tool has run, all label cells may be empty.
 - **Something you did not measure is empty or `null`, never 0.**
-- Mark 1 is the lowest mark.
+- Mark 1 is physically nearest the tip. Use a setup frame before writing to identify it in the stored raster.
 - The writing box is 90 × 80 mm. The tap target is at (−55, 0), or (55, 0) on the left-handed sheet. Crosses are numbered C00 to C19, left to right, starting with the row nearest to the writer. C01, C03, C06, C08, C11, C13, C16 and C18 are the 8 test crosses.
 - Keep two copies in two places. Never edit a raw file. Corrected labels get a new `SHA256SUMS`, and the old one stays as `SHA256SUMS.v1`, outside the session folder.
 
@@ -278,14 +279,14 @@ The checker recomputes everything from the files and never looks at a model's ou
 |---|---|---|
 | V01 to V03 Fields, checksums, files | Schemas valid, files unchanged. Film readable, same number of frames and same times as `frames.csv` | Correct the field or restore the original |
 | V04 Plan | Card, view, marks and number of strings as in section 5. Pilot and main: all five takes | Record what is missing, or count the writer as incomplete |
-| V05 Day-one report | Exists | Do the tests |
+| V05 Equipment | Signed D1–D9 record with passing measurements and matching device, driver, pen and lens profile | Do the tests |
 | V10 Sound clock | Middle taps: median ≤ 3 ms, 75% within 6 ms, at least 6 taps found per group | Repeat the take |
 | V11 Video clock | Middle taps: median ≤ 4 ms, 75% within 8 ms, at least 6 taps found per group | Repeat the take |
 | V12 Clock speed | Within 600 ppm of the tablet | Look for a slow-motion or re-encoded file |
 | V13 Frames | Mean interval within 2% of nominal, at most 0.1% long gaps | Free storage, cool the phone, repeat |
-| V14 Tablet | At least 190 samples per second, no gap over 20 ms while touching | Check cable and computer load |
-| V20 Tablet to page | Unused crosses: median ≤ 0.5 mm, 95% within 1.0 mm. Touched again afterwards: ≤ 0.5 mm | Tape again, touch the crosses again |
-| V21 Camera to page | Unused crosses: median ≤ 0.3 mm, 95% within 0.6 mm. Afterwards: ≤ 0.3 mm | Fix the tripod, calibrate again |
+| V14 Tablet | At least 190 intervals/s over elapsed consecutive contact time, strictly increasing timestamps, no gap over 20 ms while touching | Check cable and computer load |
+| V20 Tablet to page | Unused crosses: median ≤ 0.5 mm, 95% within 1.0 mm. Afterwards, median ≤ 0.5 mm and each of four corners ≤ 1.0 mm | Tape again, touch the crosses again |
+| V21 Camera to page | Unused crosses: median ≤ 0.3 mm, 95% within 0.6 mm. Afterwards, median ≤ 0.3 mm and each of four corners ≤ 0.6 mm | Fix the tripod, calibrate again |
 | V22 Mark distances | Three readings within 0.1 mm | Measure again |
 | V23 Sharpness | At least 5 px per mm | Move closer or use the longer lens |
 | V24 Camera direction | View A not side-on to the pen | Move the camera round |
@@ -293,19 +294,21 @@ The checker recomputes everything from the files and never looks at a model's ou
 | V31 Marks to tip | Constant shift ≤ 1.0 mm. Your own sessions only: shape error ≤ 0.5 mm if the pen is held at 60° or less [calc] | Measure the marks again first |
 | V40 Marks visible | At least 80% of writing frames | Move the marks or change the grip instruction |
 | V41 No tip labels in hidden takes | 0 | Remove them |
-| V42 Leak review | Two people, at least 5 clips per hidden take, no tip and no ink | Raise the card |
+| V42 Leak review | Two distinct reviewers, at least 5 valid items each per hidden take, no tip or ink, movie and item hashes match | Raise the card |
 | V43 Card geometry | Blocks the line to the tip in 100% of writing frames | Raise the card or move it closer |
 | V44 Visibility | Agrees with the coordinates in every row | Correct the table |
-| V45 Checked marks | 40 frames per take, 20% marked again, median difference ≤ 2 px | Improve the marking guide |
+| V45 Checked marks | ≥40 checked writing frames per take. Complete repeat bands for ≥20% of checked frames and ≥20% of checked writing frames. T00 also requires ≥20% of checked visible writing tips repeated. Pooled median ≤2 px | Improve the marking guide |
 | V50, V51 Sound | At most 0.01% clipped in any channel, writing at least 6 dB above silence | Lower the gain, quieter room |
 | V60, V61 Strings | Pairs use the same letters, text filled in, times do not overlap | Fix the list or the times |
-| V70 Writers | Each person in exactly one split | Move them |
+| V70 Writers | With --splits, each person occurs exactly once in their declared stage | Move them |
 
 **Never drop a person because a method works badly for them.** V31 uses geometry, the same idea as our own method. In the pilot and the main study its shape error is therefore only reported (`NOTE`). Otherwise the study would keep the people who suit our method. Count everyone who was removed for any other reason, and publish the reasons.
 
-**How far is the checker itself tested?** On simulated sessions only. 12 clean sessions pass. A session without any labels, as it is when the writer leaves, gives only `OPEN`. All 27 planted mistakes are noticed, and so are 4 mistakes in film and scan files (`test_result.json`, `test_result_films.json`). The checker believes what people enter, for example that a card was used or that two people looked for leaks. It has never seen a real recording. Expect to adjust it in step 2. Change a limit only with a written reason, and never after seeing a reading result.
+**Evidence limits.** The [updated checks](../results/STEP2_TOOLS.md) use simulated sessions and local fixtures. The original test_result files describe an earlier validator. The operator verifies actual hardware, physical band order, independent human reviews and authorization. Record implementation changes and their effect on clean sessions before any scored reading.
 
 ## 9. Study design
+
+Clarified 29 December 2026. See the [study decisions](../docs/STUDY_PLAN.md) for evidence, baseline comparisons and sample-size calculations. The two questions and interval levels are unchanged. The run count below follows the work order and [scorer](score.py).
 
 ### People
 
@@ -313,10 +316,10 @@ The checker recomputes everything from the files and never looks at a model's ou
 |---|---|---|
 | Your own sessions | you, two sessions on two days | Proving the rig. Never scored |
 | Pilot | **8** | Spread between writers, failures, time. No claims |
-| Main | **24**, or the number the pilot asks for. Invite about 15% more | One final test |
+| Main | Determine separately for each question after the pilot | One final test on new writers |
 
 - **Why 8 in the pilot?** The pilot has to estimate how much writers differ. With 3 writers the true spread could be 0.5 to 6.3 times the estimate, with 8 it is 0.7 to 2.0 times.
-- **Why 24 in the main study?** With 24 writers, a difference of 10 points between two methods is found in 80% of cases if writers differ with a standard deviation of 15 points. That 15 is an assumption until the pilot is done. Then recalculate with 1.35 times the pilot value, for each question separately (`analysis/e6_sample_size.py`). Never go below 12. If you would need more than 40, narrow the claim instead.
+- **Why 24 is an example.** A 10-point target with a final planning SD of 15 points has about 80% power at 24 writers. Choose a useful effect before the pilot. Use 1.35 times each question's pilot SD for planning. A pilot SD of 15 gives a planning SD of 20.25 and requires 42 evaluable writers for that target. Never go below 12. If more than 40 are needed, narrow the claim before main recruitment. Allow separately for eligibility and attrition.
 - **Question 2 needs people who allow the upload to an AI service.** Ask when you invite them. With only 16 such people, the same difference would be found in 58% of cases instead of 80%.
 - **The writer is the unit.** Clips, frames and repeated model runs from one person are not independent evidence.
 - Pilot writers never enter the main test. The method, its settings, all prompts and the scoring code are frozen before the first main recording is opened.
@@ -326,7 +329,7 @@ The checker recomputes everything from the files and never looks at a model's ou
 Both use T01 and T02, with sound.
 
 1. **Physics.** Two networks of the same size get the same training. One sees only where the marks move in the picture. The other also gets the pen position solved from the measured marks and the calibrated camera. *Main number:* their difference in character error on the 24 shuffled and digit strings.
-2. **Guessing.** An AI agent of a fixed version reads the 16 words and their 16 shuffled twins, once from the clip and once, in a fresh session, from a picture of the true pen path. For each of the two, take the error on shuffled strings minus the error on words. *Main number:* this gap for the clip minus this gap for the true path. Call it the **extra word advantage**. It shows that the agent leans on likely words when the tip is hidden. It does not show how, because people may also write words more smoothly than shuffled letters.
+2. **Extra word advantage.** For writers who consent to the named service, a fixed AI version reads the 16 words and their 16 shuffled twins from each of two inputs, the clip and a picture of the true path. Use three isolated runs per input, each in a fresh session with the same instructions and time budget. Average the three character errors for each item and input. For each input subtract word error from shuffled error. Subtract the true-path gap from the clip gap. Report all four component rates. This contrast measures a difference in word advantage. Writing fluency and input presentation can also affect it, so it cannot establish a guessing mechanism.
 
 **The picture of the true path** shows only the strokes that touched the paper: black lines on white, 10 px per mm, no labels.
 

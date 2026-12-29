@@ -347,9 +347,25 @@ def make_take(folder, take, view, marked, strings, bank, seed, fault, video):
     rows(folder / "frames.csv", head, [[i, int(ticks[i]) * 10 ** 9 // TICKS, int(checked[i])] + sum((cell(uv[i, k], seen[i, k], bad("lost_marks_keep_coordinates") and i % 20 < 3) for k in range(3)), [])
                                        + cell(tp[i], tips[i]) for i in range(n)])
     if not bad("second_person_missing"):
-        again, off = np.sort(rng.choice(np.flatnonzero(checked), checked.sum() // 4, replace=False)), 4. if bad("second_person_disagrees_4px") else .7
-        blur = lambda p, ok: [f"{v + rng.normal(0, off):.2f}" for v in p] if ok else ["", ""]
-        rows(folder / "marks_second.csv", ["frame"] + [f"{m}_{c}" for m in ("m1", "m2", "m3", "tip") for c in "uv"], [[i] + sum((blur(uv[i, k], seen[i, k]) for k in range(3)), []) + blur(tp[i], tips[i]) for i in again])
+        # Preserve the original draws so the camera, sound and later takes stay
+        # identical to the archived fixtures. Supplement coverage separately.
+        again = np.sort(rng.choice(np.flatnonzero(checked), checked.sum() // 4, replace=False))
+        off = 4. if bad("second_person_disagrees_4px") else .7
+
+        def repeat(i, stream):
+            def blur(p, ok):
+                return [f"{v + stream.normal(0, off):.2f}" for v in p] if ok else ["", ""]
+            return [i] + sum((blur(uv[i, k], seen[i, k]) for k in range(3)), []) + blur(tp[i], tips[i])
+
+        repeats = [repeat(i, rng) for i in again]
+        usable = checked & (seen.all(axis=1) if marked else seen[:, 2])
+        if not hidden:
+            usable &= tips
+        extra = np.random.default_rng([n, int(take[1:]), 20261229])
+        remaining = np.setdiff1d(np.flatnonzero(usable), again)
+        count = max(0, checked.sum() // 4 - usable[again].sum())
+        repeats.extend(repeat(i, extra) for i in extra.choice(remaining, min(len(remaining), count), replace=False))
+        rows(folder / "marks_second.csv", ["frame"] + [f"{m}_{c}" for m in ("m1", "m2", "m3", "tip") for c in "uv"], sorted(repeats))
     data = []
     for when, r_, t_ in (("before", R, t), ("after", Rm, tm)):
         p = project(np.c_[CROSSES, np.zeros(20)], r_, t_) + rng.normal(0, .3, (20, 2))
@@ -391,7 +407,15 @@ def make_take(folder, take, view, marked, strings, bank, seed, fault, video):
     rows(folder / "items.csv", ["item_id", "pair_id", "kind", "prompt_text", "written_text", "start_ns", "end_ns", "flags"], data)
     if bad("reviewers_saw_ink"):
         ids = [r[0] for r in data]
-        (folder / "leak_review.json").write_text(json.dumps(dict(viewers=["OP01", "OP02"], items_viewed=ids[:5], items_with_tip_or_ink=ids[:1])))
+        items_sha = hashlib.sha256((folder / "items.csv").read_bytes()).hexdigest()
+        (folder / "leak_review.json").write_text(json.dumps(dict(
+            video_sha256="0" * 64,
+            items_sha256=items_sha,
+            reviews=[
+                dict(viewer="OP01", items_viewed=ids[:5], items_with_tip_or_ink=ids[:1]),
+                dict(viewer="OP02", items_viewed=ids[:5], items_with_tip_or_ink=[]),
+            ],
+        )))
     (folder / "take.json").write_text(json.dumps(dict(
         take_id=take, purpose="scored" if hidden else "truth_check",
         condition=dict(hiding="barrier" if hidden else "none", view="B" if bad("wrong_view_noted") else view, marks_on_pen=marked, noise="quiet"),

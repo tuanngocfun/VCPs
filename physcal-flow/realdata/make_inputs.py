@@ -18,9 +18,13 @@ import numpy as np
 if __package__:
     from . import validate_session as qa
     from . import export_session as ex
+    from . import review_evidence
+    from . import track_marks
 else:
     import validate_session as qa
     import export_session as ex
+    import review_evidence
+    import track_marks
 
 NS = 1_000_000_000
 PAD = 250_000_000
@@ -37,6 +41,8 @@ def policy(session, take, mode):
         raise PermissionError("Research use was not authorized")
     if mode == "ai" and consent.get("external_ai_upload") is not True:
         raise PermissionError("No consent for external AI inputs")
+    if mode == "ai" and session.get("stage") not in ("pilot", "main"):
+        raise PermissionError("AI preparation is limited to pilot or main sessions")
     require(mode in {"local", "ai"}, "Unknown destination")
     require(take["purpose"] == "scored" and take["condition"]["hiding"] == "barrier",
             "Only scored, physically shielded takes are permitted")
@@ -169,10 +175,20 @@ def encode(movie, root, windows, pts, video, audio, pcm, camera, mode):
             i,frame = next_frame()
         require(i==len(pts) and len(pts)==len_seen, "Incomplete movie")
 
-def prepare(folder, tracks, card_file, mode):
+def prepare(folder, tracks, card_file, mode, *, original=None, permission=None):
     session = json.loads((folder.parent/"session.json").read_text())
     take = json.loads((folder/"take.json").read_text())
     policy(session,take,mode)
+    if mode == "ai":
+        if __package__:
+            from . import provenance
+        else:
+            import provenance
+        if original is None or permission is None:
+            raise PermissionError("Supply original acquisition and current permission records")
+        provenance.authorize(folder.parent, original, permission)
+        checked, _ = qa.check_session(folder.parent)
+        require(not checked.failed and not checked.open, "AI preparation requires a complete, passing session")
     # Bind the reviewed ranges and the roster to the frozen recording.
     ex.checked_json(folder.parent,"session")
     ex.checked_json(folder,"take")
@@ -182,6 +198,7 @@ def prepare(folder, tracks, card_file, mode):
     qa.check_sums(folder.parent, report)
     require(not report.failed and not report.open, "Unverified session checksums")
     movie, = folder.glob("video.*")
+    order = track_marks.verify_order(movie, tracks, take["condition"]["view"])
     review = json.loads(card_file.read_text())
     require(review["video_sha256"] == qa.digest(movie), "Wrong card review for movie")
     with (folder/"items.csv").open(newline="") as f:
@@ -191,12 +208,14 @@ def prepare(folder, tracks, card_file, mode):
         expected = ex.bounds(folder,take["tap_target_mm"],len(rows))
         require(expected == [(int(r["start_ns"]),int(r["end_ns"])) for r in rows],
                 "Item boundaries disagree with tablet contact")
-    if session["stage"] != "rehearsal" or mode=="ai":
-        leak = json.loads((folder/"leak_review.json").read_text())
-        require(len(set(leak["viewers"]))>=2 and len(set(leak["items_viewed"]))>=5
-                and set(leak["items_viewed"]) <= {r["item_id"] for r in rows}
-                and leak["items_with_tip_or_ink"]==[], "Leak review incomplete or failed")
+    if session["stage"] != "rehearsal":
+        approved, detail = review_evidence.leak_status(folder, rows, qa.CLIPS_VIEWED)
+        require(approved is True, f"Leak review incomplete or failed. {detail}")
     spans,pts,v,a,pcm = timing(folder,session,take,tracks)
+    index = order["order_frame"]
+    require(type(index) is int and 0 <= index < len(pts)
+            and v["to_tablet"](pts[index]/NS) * NS < min(int(row["start_ns"]) for row in rows),
+            "Band order must be verified before writing")
     windows = plan(rows,spans,review["card_present_pts_ns"],v["to_tablet"])
     cam = qa.Camera(session,qa.table(folder/"camera_points.csv")[0])
     lens = session["camera"]["intrinsics"]
@@ -206,10 +225,10 @@ def prepare(folder, tracks, card_file, mode):
     return rows,(movie,windows,pts,v,a,pcm,camera)
 
 
-def build(folder,tracks,card_file,mode,out):
+def build(folder,tracks,card_file,mode,out, *, original=None, permission=None):
     require(not out.exists(), "Destination exists")
     require(not out.resolve().is_relative_to(folder.parent.resolve()), "Write outside the source session")
-    rows,(movie,*args) = prepare(folder,tracks,card_file,mode)
+    rows,(movie,*args) = prepare(folder,tracks,card_file,mode, original=original, permission=permission)
     # Failed exports must never leave a partly usable clip collection.
     with tempfile.TemporaryDirectory(dir=out.parent) as scratch:
         stage = Path(scratch)/"export"
@@ -231,5 +250,8 @@ if __name__=="__main__":
     for name in ("take","tracks","card_review","out"):
         parser.add_argument(name,type=Path)
     parser.add_argument("--mode",choices=("local","ai"),required=True)
+    parser.add_argument("--original",type=Path,help="Original acquisition directory, required for AI")
+    parser.add_argument("--permission",type=Path,help="Current permission record, required for AI")
     args = parser.parse_args()
-    build(args.take,args.tracks,args.card_review,args.mode,args.out)
+    build(args.take,args.tracks,args.card_review,args.mode,args.out,
+          original=args.original, permission=args.permission)

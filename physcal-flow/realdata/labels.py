@@ -6,12 +6,12 @@ import shutil
 import tempfile
 
 if __package__:
-    from . import validate_session as qa
+    from . import validate_session as qa, provenance
 else:
-    import validate_session as qa
+    import validate_session as qa, provenance
 
 
-def finalize(source, destination):
+def finalize(source, destination, original):
     """Leave the original recording and edits untouched. Publish only a complete new tree."""
     if destination.exists() or destination.is_symlink() or destination.resolve().is_relative_to(source.resolve()):
         raise ValueError("Use a new directory outside the original session")
@@ -22,6 +22,9 @@ def finalize(source, destination):
         package.mkdir(mode=0o700)
         out = package/source.name
         shutil.copytree(source,out)
+        provenance.verify(out, original)
+        if (out/"SHA256SUMS").read_bytes() != (original/"SHA256SUMS").read_bytes():
+            raise ValueError("The edited copy must retain its recording-day manifest")
         (out/"SHA256SUMS").rename(package/"SHA256SUMS.v1")
         files = sorted(p for p in out.rglob("*") if p.is_file() and
                        p.name not in ("RAW_SHA256SUMS","qa.json"))
@@ -68,8 +71,9 @@ if __name__=="__main__":
     b=sub.add_parser("finalize")
     for name in ("session","destination"):
         b.add_argument(name,type=Path)
+    b.add_argument("--original", type=Path, required=True)
     args=p.parse_args()
     if args.action=="start":
         start_labels(args.frames,args.tracks,args.output)
     else:
-        print(finalize(args.session,args.destination))
+        print(finalize(args.session,args.destination,args.original))

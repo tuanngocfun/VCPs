@@ -14,9 +14,12 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import validate_session as qa
+from unittest.mock import patch
 
 from make_rehearsal import AUDIO_PPM, FAULTS, VIDEO_PPM, make, sums
 from validate_session import check_session, main as validate
+from review_evidence import review_template
 
 PLANTED = dict(sound=AUDIO_PPM * 1e6, video=VIDEO_PPM * 1e6)    # the check must find these clock errors, not only stay under its limit
 
@@ -78,7 +81,21 @@ def set_stage(folder, stage, note_file=False):
     s["stage"] = stage
     if note_file:
         s["tablet"]["acceptance_report"] = "day_one_tests.md"
-        (folder / "day_one_tests.md").write_text("Test file. Not a real report.\n")
+        # Invented measurements only, never part of the source fixture.
+        s["camera"]["lens_id"] = "simulated"
+        profile = dict(s["camera"], frames=list(range(25)), video_sha256="0"*64)
+        (folder / "lens_profile.json").write_text(json.dumps(profile))
+        record = dict(date_utc=s["recorded_utc"][:10], operator="synthetic", linux="simulated",
+                      tablet=s["tablet"]["model"], driver=s["tablet"]["driver"], pen=s["pen"]["model"],
+                      paper="test", tape="test", refill="test", bar_x_mm=100, bar_y_mm=100, signed_pass=True)
+        values = [dict(seconds=60, continuous=True, no_drops=True),
+                  dict(seconds=60, hz=200, max_gap_ms=5), dict(median_mm=.2, p95_mm=.4),
+                  dict(median_mm=.2, max_mm=.3), dict(detected=30), dict(seconds=30, contacts=0),
+                  dict(highest_mm=2), dict(air_before=20),
+                  dict(elapsed_min=60, retaped=True, median_mm=.2, p95_mm=.4, change_mm=.1)]
+        for i, data in enumerate(values, 1):
+            record[f"D{i}"] = dict(data, evidence="invented fixture")
+        (folder / "day_one_tests.md").write_text("TEST ONLY\n```json\n" + json.dumps(record) + "\n```\n")
     replace(folder / "session.json", json.dumps(s, indent=1))
     sums(folder)
 
@@ -90,6 +107,21 @@ def replace(path, text):
 
 
 def with_films(source, work, rows):
+    # Decode once per distinct movie, even across hard-linked fixture copies.
+    # A changed or empty movie has a different digest and is checked afresh.
+    decode, timelines = qa.decoded_timeline, {}
+
+    def cached(movie):
+        key = qa.digest(movie)
+        if key not in timelines:
+            timelines[key] = decode(movie)
+        return timelines[key]
+
+    with patch.object(qa, "decoded_timeline", cached):
+        film_cases(source, work, rows)
+
+
+def film_cases(source, work, rows):
     before = check_session(source)[0]
     def copy(name, stage, takes):
         """Large files are linked, not copied. Everything that this test writes must therefore be a new file, or it would change the source."""
@@ -98,7 +130,10 @@ def with_films(source, work, rows):
         for t in takes:
             if t != "T00":
                 ids = [line.split(",")[0] for line in (out / t / "items.csv").read_text().splitlines()[1:]]
-                (out / t / "leak_review.json").write_text(json.dumps(dict(viewers=["OP01", "OP02"], items_viewed=ids[:5], items_with_tip_or_ink=[])))
+                review = review_template(out/t)
+                review["reviews"] = [dict(viewer=v, items_viewed=ids[:5], items_with_tip_or_ink=[])
+                                     for v in ("OP01", "OP02")]
+                (out / t / "leak_review.json").write_text(json.dumps(review))
         set_stage(out, stage, True)
         return out
 

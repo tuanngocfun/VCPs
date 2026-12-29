@@ -39,24 +39,15 @@ def checked_json(source, name):
     return value
 
 
+def aligned_audio(elapsed, rate, samples):
+    # Preserve the one-sample limit until native recordings justify a correction.
+    return abs(elapsed * rate - samples) <= 1
+
+
 def media(movie, out, session=None):
-    """One picture per phone video packet. Preserve the stored frame orientation."""
-    pts = []
-    with av.open(str(movie)) as f:
-        if len(f.streams.video) != 1 or len(f.streams.audio) > 1:
-            raise ValueError("Expected one video and at most one audio stream")
-        v = f.streams.video[0]
-        w, h = v.codec_context.width, v.codec_context.height
-        audio = bool(f.streams.audio)
-        for p in f.demux(v):
-            if not p.size:
-                continue
-            if p.pts is None or p.is_corrupt:
-                raise ValueError("Corrupt or untimed video packet")
-            pts.append(int(p.pts * p.time_base * NS))
-    pts.sort()  # B-frames are stored in decode order.
-    if len(pts) < 2 or np.any(np.diff(pts) <= 0):
-        raise ValueError("Missing or repeated video timestamps")
+    """Write the decoded timeline in original stored orientation."""
+    (w, h), timeline, audio = qa.decoded_timeline(movie)
+    pts = timeline.tolist()
     if session is not None:
         cam = session["camera"]
         if (w, h) != (cam["width_px"], cam["height_px"]):
@@ -100,7 +91,7 @@ def media(movie, out, session=None):
             now = frame.pts * frame.time_base
             if start is None:
                 start = now
-            if abs((now - start) * original - total) > 1:
+            if not aligned_audio(now - start, original, total):
                 raise ValueError("Discontinuous audio timeline")
             emit(frame)
             total += frame.samples
@@ -110,6 +101,18 @@ def media(movie, out, session=None):
         info.update(audio_first_ns=int(start * NS), samples=wav.getnframes(), channels=channels,
                     source_rate=original, codec=codec)
     return info
+
+
+def check_line(ink, index):
+    """Require the bulk of each item to lie on its expected printed line."""
+    column, row = divmod(index, 10)
+    if column > 1 or not len(ink) or not np.isfinite(ink).all():
+        raise ValueError("Invalid writing coordinates")
+    x, y = np.median(ink, axis=0)
+    # Lines start at y=34 mm and step down 8 mm. Allow descenders.
+    baseline = 34 - 8 * row
+    if not (-45 < x < 0 if column == 0 else 0 < x < 45) or not -2 < y - baseline < 6:
+        raise ValueError(f"Writing does not match printed line {index+1}. Check pauses and scan.")
 
 
 def bounds(folder, target, count):
@@ -128,6 +131,8 @@ def bounds(folder, target, count):
         raise ValueError("Missing or unordered tablet events")
     ts = events[:, 0]
     on = events[:, 3] > 0
+    if on[-1] or (folder / "tablet.csv.partial").exists():
+        raise ValueError("Incomplete tablet capture")
     edges = np.diff(np.r_[0, on, 0])
     first, last = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1) - 1
     xy = transform(events[first, 1:3])
@@ -145,6 +150,11 @@ def bounds(folder, target, count):
         if len(chunks) != (count // 2 if i == 0 else count - count // 2):
             raise ValueError("Ambiguous string boundaries. Review tablet pauses and printed lines.")
         for chunk in chunks:
+            # A split and a merge can cancel in the item count. Check against
+            # the row and column printed on the sheet, in presentation order.
+            samples = slice(first[chunk[0]], last[chunk[-1]] + 1)
+            ink = transform(events[samples, 1:3][on[samples]])
+            check_line(ink, len(spans))
             spans.append((int(ts[first[chunk[0]]]) - 50_000_000,
                           int(ts[last[chunk[-1]]]) + 50_000_000))
     return spans
@@ -178,6 +188,10 @@ def session(source, out):
         raise ValueError("No permission for research use")
     shutil.copyfile(source / "session.json", out / "session.json")
     if meta["stage"] != "rehearsal":
+        issues = qa.acquisition_issues(source, meta)
+        if issues:
+            raise ValueError("Equipment checks incomplete: " + ", ".join(issues))
+        shutil.copyfile(source / "lens_profile.json", out / "lens_profile.json")
         report = meta["tablet"]["acceptance_report"]
         if Path(report).name != report or not report.endswith(".md") or not (source / report).stat().st_size:
             raise ValueError("Missing day-one Markdown report")
@@ -193,6 +207,8 @@ def session(source, out):
         movies = [p for p in folder.iterdir() if p.stem == "video" and p.suffix.lower() in (".mov", ".mp4")]
         if len(movies) != 1:
             raise ValueError(f"Expected one video.mov or video.mp4 for {folder.name}")
+        if (folder / "tablet.csv.partial").exists():
+            raise ValueError("Interrupted tablet capture")
         dest = out / folder.name
         dest.mkdir()
         for name in ("take.json", "tablet.csv", "touch_points.csv", movies[0].name):

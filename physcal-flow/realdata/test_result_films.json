@@ -31,7 +31,8 @@
   "session": "empty_film",
   "expected": "V03 FAIL",
   "failed": [
-   "V03"
+   "V03",
+   "V42"
   ],
   "open": [],
   "as_expected": true

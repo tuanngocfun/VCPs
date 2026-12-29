@@ -1,6 +1,6 @@
 # PhysCal-Flow
 
-**[Step 2 recording kit](realdata/LINUX.md)** · [Software checks](results/STEP2_TOOLS.md). Hardware verification and both real recording days are still pending.
+**Equipment checks only.** Gate 1 failed in simulation. Gate 2 remains open. Start with the [phone check and software repairs](docs/STEP2_READINESS.md). Both recording days are on hold. [Scientific plan](docs/STUDY_PLAN.md) · [Linux kit](realdata/LINUX.md) · [Software checks](results/STEP2_TOOLS.md)
 
 **Can someone read what you write from video and sound, even when the pen tip is hidden?** A small study suggests yes. In [MotionLeak](https://arxiv.org/abs/2612.35017), an AI model read 15 of 20 handwritten messages exactly from silent video in which the page and the pen tip were hidden. Its authors recommend shielding your hand and pen when you write something sensitive.
 
@@ -9,14 +9,14 @@ This project asks a narrower question: how much does it help to calculate the pe
 ## What the study shows so far
 
 1. **Geometry helped, but less than required.** With the calculated pen position, character error fell from 17.1% to 12.9% for 20 unseen simulated writers. The gain of 4.2 points missed the limit of 5 points that was set before the test. [Report](results/REHEARSAL.md)
-2. **Training length changes the answer.** On eight other writers, the gain fell from 3.65 to 1.91 points when the position networks trained five times longer. Comparing networks that have not finished learning can exaggerate a benefit. [Numbers](results/rehearsal/training_length.json)
+2. **The result depends on the training procedure.** On eight development writers, the gain fell from 3.65 to 1.91 points when the position networks trained five times longer with a longer learning-rate schedule. This comparison cannot establish convergence or predict the effect on new writers. [Numbers](results/rehearsal/training_length.json)
 3. **Millimetres do not tell you whether text is readable.** Two methods had position errors of 4.4 mm and 1.1 mm, and both misread 17.1% of the characters. [Table](results/REHEARSAL.md)
 4. **Simulated sound makes the task too easy.** In the simulator, the scratching sound starts exactly when the pen touches the paper. A simple loudness threshold then finds pen lifts almost perfectly (F1 0.96 to 0.97). [Audit](docs/SIMULATOR_NOTE.md)
 5. **Try a simple method first.** On simulated dice, a lookup table gave better forecasts than the neural model. [Audit](docs/SIMULATOR_NOTE.md)
 
 ## What is missing
 
-Real recordings. [The recording standard](realdata/DATA_SPEC.md) describes how to film a hidden pen while a tablet measures the true path, and [the kit](realdata/README.md) checks each session. Both have only been tested on simulated sessions. Record only people who have agreed to it, and never real passwords or names.
+Real recordings. [The recording standard](realdata/DATA_SPEC.md) describes how to film a hidden pen while a tablet measures the true path, and [the kit](realdata/README.md) checks each session. Full sessions have only been tested in simulation. Keep bench work local and self-only. Defer recruitment until Gate 2, approval or written exemption, and pilot preparation are complete.
 
 ## License
 
