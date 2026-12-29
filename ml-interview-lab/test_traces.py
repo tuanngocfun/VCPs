@@ -11,11 +11,13 @@ def check_examples(page, width):
         const assert = (ok, msg) => { if(!ok) throw Error(msg) };
         const press = (selector) => app.querySelector(selector).click();
         assert(rounds.length === Object.keys(traces).length, 'Trace coverage drifted');
+        const plain = s => { const el = document.createElement('p'); el.innerHTML = richText(s); return el.textContent };
         let total = 0;
         for(const q of rounds){
             cleanups.splice(0).forEach(stop=>stop());
             roundView(q);
             const ctx = q.id + ' at ' + innerWidth;
+            const fold = app.querySelector('[data-numbers]'); if(fold) fold.open = true;
             const view = app.querySelector('.trace');
             for(const mode of [0,1]){
                 press('.trace [data-mode="'+mode+'"]');
@@ -28,7 +30,7 @@ def check_examples(page, width):
                     const active = [...view.querySelectorAll('[data-row][aria-pressed=true] .tx-node')];
                     assert(active.length===4 && active.every((n,i)=>n.textContent===String(row.cells[i])), ctx+' selected values');
                     assert(view.querySelector('.tx-code').textContent===row.code,ctx+' code');
-                    assert(view.querySelector('.tx-why').textContent===row.why,ctx+' caption');
+                    assert(view.querySelector('.tx-why').textContent===plain(row.why),ctx+' caption');
                     assert(!/undefined|NaN%/.test(view.innerText),ctx+' invalid display');
                     const overflow = [...view.querySelectorAll('.tx-lane,.tx-heads span,.tx-code,.tx-why,.tx-screen,.tx-inspect')].find(el=>el.scrollWidth>el.clientWidth+2);
                     assert(!overflow,ctx+' overflow '+overflow?.className+' '+overflow?.textContent.slice(0,50));
