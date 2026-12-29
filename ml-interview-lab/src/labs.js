@@ -5697,6 +5697,934 @@ const renderLab = (function () {
   }
 
   /* =========================================================================
+   * 24. GRPO-VARIANTS (Vanilla GRPO vs Dr. GRPO vs DAPO vs GSPO vs CISPO)
+   * ========================================================================= */
+  function labGrpoVariants(host) {
+    const body = makeShell(
+      host,
+      '2025–2026 RL Post-Training Lab',
+      'GRPO Variants Comparator: Vanilla vs Dr. GRPO vs DAPO vs GSPO vs CISPO',
+      'Compare how 2025–2026 GRPO variants eliminate length bias, preserve rare "Wait / Aha" reflection gradients under clipping, and survive MoE routing noise.'
+    );
+
+    const ALGOS = {
+      vanilla: {
+        name: 'Vanilla GRPO',
+        tag: 'Per-sample 1/|y| · Sym clip · Token r_t',
+        symClip: true,
+        lenUnbiased: false,
+        seqRatio: false,
+        cispoSg: false,
+        color: C.rose
+      },
+      dr_grpo: {
+        name: 'Dr. GRPO',
+        tag: 'Const 1/L_max · No 1/std(r) · Sym clip',
+        symClip: true,
+        lenUnbiased: true,
+        seqRatio: false,
+        cispoSg: false,
+        color: C.amber
+      },
+      dapo: {
+        name: 'DAPO',
+        tag: 'Clip-Higher (ε_high) · Dynamic Sample · Token loss',
+        symClip: false,
+        lenUnbiased: true,
+        seqRatio: false,
+        cispoSg: false,
+        color: C.blue
+      },
+      gspo: {
+        name: 'GSPO',
+        tag: 'Sequence geo-mean s_i(θ) · MoE-stable clip',
+        symClip: true,
+        lenUnbiased: true,
+        seqRatio: true,
+        cispoSg: false,
+        color: C.purple
+      },
+      cispo: {
+        name: 'CISPO',
+        tag: 'sg(clip(r_t))·Â·log π_θ · Never zeros grad',
+        symClip: false,
+        lenUnbiased: true,
+        seqRatio: false,
+        cispoSg: true,
+        color: C.mint
+      }
+    };
+
+    const st = {
+      algo: 'cispo',
+      lenRatio: 3.0,
+      rt: 1.34,
+      epsLow: 0.20,
+      epsHigh: 0.28,
+      moeNoise: false
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-actions" style="margin-top:0;margin-bottom:12px">
+        <span class="mlq-seg" id="gv-a-seg" role="group" aria-label="GRPO variant selector">
+          <button type="button" data-a="vanilla">Vanilla GRPO</button>
+          <button type="button" data-a="dr_grpo">Dr. GRPO</button>
+          <button type="button" data-a="dapo">DAPO</button>
+          <button type="button" data-a="gspo">GSPO</button>
+          <button type="button" data-a="cispo" class="active">CISPO</button>
+        </span>
+        <button class="mlq-chip" type="button" id="gv-moe"><i class="mlq-chip-dot"></i>MoE Routing Noise: OFF</button>
+      </div>
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="gv-grad-svg"></div>
+        <div class="mlq-lab-stage" id="gv-var-svg"></div>
+      </div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Active Variant Grad</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Vanilla Hard-Clip (Drops to 0)</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Unbiased / GSPO s_i(θ) Stable</span>
+        <span><i class="mlq-dot" style="background:${C.amber}"></i>Clipped / MoE Noise Spike</span>
+      </div>
+      <div class="mlq-lab-kpis" id="gv-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Wrong / Right Length Ratio (L⁻ / L⁺)</span><code id="gv-lr-val">3.0×</code></span>
+          <input type="range" id="gv-lr" min="1.0" max="5.0" step="0.2" value="3.0" aria-label="Wrong answer to right answer completion length ratio">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Reflection Token Ratio r_t ("Wait/Aha")</span><code id="gv-rt-val">1.34</code></span>
+          <input type="range" id="gv-rt" min="0.50" max="1.80" step="0.02" value="1.34" aria-label="Importance ratio r_t for rare reflection token">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Lower Clip Bound (ε_low)</span><code id="gv-el-val">0.20</code></span>
+          <input type="range" id="gv-el" min="0.10" max="0.30" step="0.02" value="0.20" aria-label="Lower clip epsilon">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Upper Clip-Higher (ε_high)</span><code id="gv-eh-val">0.28</code></span>
+          <input type="range" id="gv-eh" min="0.15" max="0.45" step="0.01" value="0.28" aria-label="Upper asymmetric clip epsilon">
+        </label>
+      </div>
+      <div class="mlq-lab-note" id="gv-note"></div>
+    `;
+
+    const gradWrap = body.querySelector('#gv-grad-svg');
+    const varWrap = body.querySelector('#gv-var-svg');
+    const kpis = body.querySelector('#gv-kpis');
+    const note = body.querySelector('#gv-note');
+    const lrSlider = body.querySelector('#gv-lr');
+    const rtSlider = body.querySelector('#gv-rt');
+    const elSlider = body.querySelector('#gv-el');
+    const ehSlider = body.querySelector('#gv-eh');
+    const moeBtn = body.querySelector('#gv-moe');
+
+    function gradWeight(algoKey, r, epsLow, epsHigh) {
+      // Positive advantage A = +1.0 on a rare "Wait / Aha" reflection token
+      const a = ALGOS[algoKey];
+      const hi = 1 + (a.symClip ? epsLow : epsHigh);
+      const lo = 1 - epsLow;
+      if (a.cispoSg) {
+        // CISPO: sg(clip(r, 1-e_lo, 1+e_hi)) * A * log pi => grad wrt log pi is clip(r), never 0!
+        return clamp(r, lo, hi);
+      }
+      if (a.seqRatio) {
+        // GSPO: sequence geometric mean s_i = exp((1/L) sum log r_t) damps single-token spike
+        const sSeq = Math.exp(0.24 * Math.log(Math.max(0.05, r)));
+        const seqHi = 1 + epsLow * 0.65;
+        return sSeq <= seqHi ? sSeq : 0;
+      }
+      // Standard PPO/GRPO/Dr.GRPO/DAPO hard clip: min(r*A, clip(r)*A) has 0 grad when r > 1 + eps_hi (for A > 0)
+      return r <= hi ? r : 0;
+    }
+
+    function computeTokenRatios(moeOn, rtFocus) {
+      // 12 tokens in a completion; token #6 is the pivotal "Wait/Aha" reflection token
+      const base = [0.96, 1.03, 0.92, 1.05, 0.98, rtFocus, 1.04, 0.95, 1.02, 0.97, 1.06, 0.94];
+      const moeShift = [0.44, 1.86, 0.52, 1.72, 0.61, Math.min(2.35, rtFocus * 1.42), 1.94, 0.48, 1.65, 0.56, 2.12, 0.49];
+      const vals = moeOn ? moeShift : base;
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const tokVar = vals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / vals.length;
+      const logMean = vals.reduce((a, b) => a + Math.log(Math.max(0.05, b)), 0) / vals.length;
+      const seqGeo = Math.exp(logMean);
+      // Sequence-level variance across a group of rollouts shrinks as ~ 1 / L
+      const seqVar = moeOn ? tokVar / 38 : tokVar / 12;
+      return { vals, tokVar, seqGeo, seqVar };
+    }
+
+    function render() {
+      const cfg = ALGOS[st.algo];
+      body.querySelector('#gv-lr-val').textContent = fmt(st.lenRatio, 1) + '×';
+      body.querySelector('#gv-rt-val').textContent = fmt(st.rt, 2);
+      body.querySelector('#gv-el-val').textContent = fmt(st.epsLow, 2);
+      body.querySelector('#gv-eh-val').textContent = cfg.symClip
+        ? `${fmt(st.epsHigh, 2)} (sym=${fmt(st.epsLow, 2)})`
+        : fmt(st.epsHigh, 2);
+      moeBtn.classList.toggle('on', st.moeNoise);
+      moeBtn.innerHTML = `<i class="mlq-chip-dot"></i>MoE Routing Noise: ${st.moeNoise ? 'ON (Exploding r_t)' : 'OFF'}`;
+
+      const hiEff = 1 + (cfg.symClip ? st.epsLow : st.epsHigh);
+      const loEff = 1 - st.epsLow;
+      const curGrad = gradWeight(st.algo, st.rt, st.epsLow, st.epsHigh);
+      const vanGrad = gradWeight('vanilla', st.rt, st.epsLow, st.epsHigh);
+      const sim = computeTokenRatios(st.moeNoise, st.rt);
+      const activeVar = cfg.seqRatio ? sim.seqVar : sim.tokVar;
+
+      // Left SVG: Reflection-Token Gradient Magnitude vs r_t (0.50..1.80)
+      const W1 = 336, H1 = 252, pL = 40, pR = 16, pT = 34, pB = 38;
+      const rMin = 0.50, rMax = 1.80, gMax = 1.85;
+      const x1 = r => pL + ((r - rMin) / (rMax - rMin)) * (W1 - pL - pR);
+      const y1 = g => pT + (1 - clamp(g / gMax, 0, 1)) * (H1 - pT - pB);
+
+      const bandX0 = x1(clamp(loEff, rMin, rMax));
+      const bandX1 = x1(clamp(hiEff, rMin, rMax));
+
+      // Build Vanilla reference path + Active algorithm path
+      const buildPath = key => {
+        const pts = [];
+        for (let i = 0; i <= 130; i++) {
+          const r = rMin + (i / 130) * (rMax - rMin);
+          const g = gradWeight(key, r, st.epsLow, st.epsHigh);
+          pts.push(`${x1(r).toFixed(1)},${y1(g).toFixed(1)}`);
+        }
+        return pts.join(' ');
+      };
+
+      const isZeroed = curGrad < 0.001;
+      gradWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="Reflection token gradient magnitude versus importance ratio r_t">
+        <text x="12" y="18" font-size="10.8" font-weight="800" fill="${C.muted}">REFLECTION TOKEN ("Wait/Aha") GRADIENT vs r_t</text>
+        <rect x="${bandX0.toFixed(1)}" y="${pT}" width="${Math.max(2, bandX1 - bandX0).toFixed(1)}" height="${(H1 - pT - pB).toFixed(1)}" fill="${C.purpleSoft}" opacity="0.7"/>
+        <line x1="${x1(1.0).toFixed(1)}" y1="${pT}" x2="${x1(1.0).toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="#c7cbe0" stroke-dasharray="3 3"/>
+        <line x1="${bandX1.toFixed(1)}" y1="${pT}" x2="${bandX1.toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="${C.amber}" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <text x="${Math.min(W1 - 58, bandX1 + 3).toFixed(1)}" y="${pT + 11}" font-size="9" font-weight="800" fill="${C.amberDark}">1+${fmt(hiEff - 1, 2)}</text>
+
+        <line x1="${pL}" y1="${y1(0).toFixed(1)}" x2="${W1 - pR}" y2="${y1(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <text x="${pL - 5}" y="${(y1(1.5) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">1.5</text>
+        <text x="${pL - 5}" y="${(y1(1.0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">1.0</text>
+        <text x="${pL - 5}" y="${(y1(0) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="${C.muted}">0.0</text>
+
+        ${st.algo !== 'vanilla' ? `<polyline points="${buildPath('vanilla')}" fill="none" stroke="${C.rose}" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.65"/>` : ''}
+        <polyline points="${buildPath(st.algo)}" fill="none" stroke="${cfg.color}" stroke-width="2.9"/>
+
+        <line x1="${x1(st.rt).toFixed(1)}" y1="${pT}" x2="${x1(st.rt).toFixed(1)}" y2="${y1(0).toFixed(1)}" stroke="${C.ink}" stroke-width="1.2" stroke-dasharray="2 2"/>
+        <circle cx="${x1(st.rt).toFixed(1)}" cy="${y1(curGrad).toFixed(1)}" r="6" fill="${isZeroed ? C.rose : cfg.color}" stroke="#fff" stroke-width="2"/>
+        <rect x="${clamp(x1(st.rt) - 44, pL + 2, W1 - 102).toFixed(1)}" y="${clamp(y1(curGrad) - 26, pT + 2, y1(0) - 24).toFixed(1)}" width="94" height="19" rx="6" fill="${isZeroed ? C.roseSoft : C.mintSoft}" stroke="${isZeroed ? C.rose : C.mint}"/>
+        <text x="${clamp(x1(st.rt) + 3, pL + 49, W1 - 55).toFixed(1)}" y="${clamp(y1(curGrad) - 13, pT + 15, y1(0) - 11).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${isZeroed ? C.roseDark : C.mintDark}">${isZeroed ? 'GRAD = 0!' : 'grad = +' + fmt(curGrad, 2)}</text>
+
+        <text x="${pL}" y="${H1 - 18}" font-size="9.5" fill="${C.muted}">r_t=0.5</text>
+        <text x="${x1(1.0).toFixed(1)}" y="${H1 - 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C.ink}">1.0</text>
+        <text x="${W1 - pR}" y="${H1 - 18}" text-anchor="end" font-size="9.5" fill="${C.muted}">1.8</text>
+        <text x="12" y="${H1 - 4}" font-size="9.2" font-weight="700" fill="${C.muted}">${safeEsc(cfg.name)}: ${safeEsc(cfg.tag)}</text>
+      </svg>`;
+
+      // Right SVG: Top = Length-Bias Per-Token Push (Right vs Wrong); Bottom = MoE Token r_t vs GSPO s_i(theta)
+      const W2 = 336, H2 = 252;
+      const rightWeight = 1.0;
+      const wrongWeight = cfg.lenUnbiased ? 1.0 : (1.0 / st.lenRatio);
+      const bX = 104, bMaxW = 172;
+      const rwPx = bMaxW * rightWeight;
+      const wwPx = Math.max(10, bMaxW * wrongWeight);
+
+      // MoE token bars (bottom half y=132..226)
+      const mL = 16, mR = 14, mTop = 146, mH = 74;
+      const mStep = (W2 - mL - mR) / sim.vals.length;
+      const rCap = 2.4;
+      const yTok = v => mTop + mH - clamp(v / rCap, 0.04, 1.0) * mH;
+      let tokBars = '';
+      sim.vals.forEach((v, idx) => {
+        const x = mL + idx * mStep + 2;
+        const bw = Math.max(8, mStep - 4);
+        const y = yTok(v);
+        const h = mTop + mH - y;
+        const clipped = !cfg.seqRatio && (v > hiEff || v < loEff);
+        const fill = idx === 5 ? C.purple : clipped ? C.rose : C.blue;
+        tokBars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}" opacity="${cfg.seqRatio ? 0.35 : 0.92}"/>`;
+      });
+      const ySeq = yTok(sim.seqGeo);
+
+      varWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Completion length bias balance and MoE token versus sequence importance ratios">
+        <text x="12" y="18" font-size="10.2" font-weight="800" fill="${C.muted}">LENGTH BIAS: RIGHT (L⁺) vs WRONG (${fmt(st.lenRatio, 1)}×L⁺)</text>
+        <text x="12" y="45" font-size="9.8" font-weight="800" fill="${C.mintDark}">Right (L⁺=100)</text>
+        <rect x="${bX}" y="33" width="${bMaxW}" height="15" rx="5" fill="#e9ecf7"/>
+        <rect x="${bX}" y="33" width="${rwPx.toFixed(1)}" height="15" rx="5" fill="${C.mint}"/>
+        <text x="${bX + bMaxW + 6}" y="44" font-size="9.5" font-weight="800" fill="${C.mintDark}">1.00×</text>
+
+        <text x="12" y="70" font-size="9.8" font-weight="800" fill="${cfg.lenUnbiased ? C.mintDark : C.roseDark}">Wrong (L⁻=${Math.round(100 * st.lenRatio)})</text>
+        <rect x="${bX}" y="58" width="${bMaxW}" height="15" rx="5" fill="#e9ecf7"/>
+        <rect x="${bX}" y="58" width="${wwPx.toFixed(1)}" height="15" rx="5" fill="${cfg.lenUnbiased ? C.mint : C.rose}"/>
+        <text x="${bX + bMaxW + 6}" y="69" font-size="9.5" font-weight="800" fill="${cfg.lenUnbiased ? C.mintDark : C.roseDark}">${fmt(wrongWeight, 2)}×</text>
+        <text x="12" y="92" font-size="9.2" font-weight="700" fill="${cfg.lenUnbiased ? C.mintDark : C.roseDark}">${cfg.lenUnbiased ? '✓ Constant / token norm: zero wrong-answer bloat bias.' : '⚠ 1/|y_i| shrinks wrong grad ' + fmt(st.lenRatio, 1) + '× → rewards long wrong CoT!'}</text>
+
+        <line x1="12" y1="106" x2="${W2 - 12}" y2="106" stroke="#dfe2f1"/>
+        <text x="12" y="124" font-size="10.5" font-weight="800" fill="${C.muted}">${st.moeNoise ? 'MoE ROUTING SHIFT: TOKEN r_t vs GSPO s_i(θ)' : 'TOKEN RATIOS r_t (t₁..t₁₂) vs GSPO s_i(θ)'}</text>
+        <text x="12" y="138" font-size="9.2" font-weight="700" fill="${cfg.seqRatio ? C.purpleDark : (st.moeNoise ? C.roseDark : C.muted)}">${cfg.seqRatio ? 'GSPO sequence geo-mean s_i = ' + fmt(sim.seqGeo, 2) + ' (Var=' + fmt(sim.seqVar, 3) + ')' : 'Token Var(r_t) = ' + fmt(sim.tokVar, 3) + (st.moeNoise ? ' — MoE top-k shift spikes!' : ' — Dense model steady')}</text>
+        <line x1="${mL}" y1="${mTop + mH}" x2="${W2 - mR}" y2="${mTop + mH}" stroke="#d5d8ec"/>
+        ${tokBars}
+        <line x1="${mL}" y1="${ySeq.toFixed(1)}" x2="${W2 - mR}" y2="${ySeq.toFixed(1)}" stroke="${C.mint}" stroke-width="${cfg.seqRatio ? 2.8 : 1.5}" stroke-dasharray="${cfg.seqRatio ? '' : '4 3'}"/>
+        <text x="${W2 - mR}" y="${(ySeq - 4).toFixed(1)}" text-anchor="end" font-size="9.2" font-weight="800" fill="${C.mintDark}">s_i(θ)=${fmt(sim.seqGeo, 2)}</text>
+        <text x="${mL}" y="${H2 - 8}" font-size="9.2" fill="${C.muted}">t₁</text>
+        <text x="${(mL + 5.5 * mStep).toFixed(1)}" y="${H2 - 8}" text-anchor="middle" font-size="9.2" font-weight="800" fill="${C.purpleDark}">"Wait"</text>
+        <text x="${W2 - mR}" y="${H2 - 8}" text-anchor="end" font-size="9.2" fill="${C.muted}">t₁₂</text>
+      </svg>`;
+
+      // 4 KPI pills: Length Bias, Reflection Grad, Ratio Variance, Entropy Risk
+      const lenBiasStr = cfg.lenUnbiased
+        ? (st.algo === 'gspo' ? 'Seq-Norm (Low)' : '0% (Unbiased)')
+        : `${fmt(st.lenRatio, 1)}× Wrong Bloat`;
+      const lenBiasCls = cfg.lenUnbiased ? 'mint' : (st.lenRatio > 1.2 ? 'rose' : 'mint');
+
+      const reflStr = isZeroed ? '0.00 (Clipped!)' : `+${fmt(curGrad, 2)}`;
+      const reflCls = isZeroed ? 'rose' : (st.algo === 'cispo' && st.rt > hiEff ? 'mint' : 'purple');
+
+      const varCls = activeVar > 0.12 ? 'rose' : activeVar > 0.03 ? 'amber' : 'mint';
+
+      let entRisk = 'Moderate', entCls = 'amber';
+      if (st.algo === 'vanilla') { entRisk = isZeroed ? 'High (Collapse)' : 'Elevated'; entCls = 'rose'; }
+      else if (st.algo === 'dr_grpo') { entRisk = isZeroed ? 'High (Sym Clip)' : 'Moderate'; entCls = isZeroed ? 'rose' : 'amber'; }
+      else if (st.algo === 'dapo') { entRisk = isZeroed ? 'Moderate' : 'Low (Clip-Higher)'; entCls = isZeroed ? 'amber' : 'mint'; }
+      else if (st.algo === 'gspo') { entRisk = st.moeNoise ? 'MoE-Protected' : 'Low (Seq-Clip)'; entCls = 'mint'; }
+      else if (st.algo === 'cispo') { entRisk = 'Protected (IS-sg)'; entCls = 'mint'; }
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Length Bias</span><span class="mlq-kpi-val ${lenBiasCls}">${lenBiasStr}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Reflection Grad</span><span class="mlq-kpi-val ${reflCls}">${reflStr}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Ratio Variance</span><span class="mlq-kpi-val ${varCls}">${fmt(activeVar, 3)}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Entropy Risk</span><span class="mlq-kpi-val ${entCls}">${entRisk}</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (isZeroed || (!cfg.lenUnbiased && st.lenRatio > 1.6) || (st.moeNoise && !cfg.seqRatio) ? 'danger' : 'ok');
+      if (st.algo === 'vanilla') {
+        note.innerHTML = `<strong>Vanilla GRPO pitfalls:</strong> Per-response <code>1/|y_i|</code> cuts wrong-token penalty by <strong>${fmt(st.lenRatio, 1)}×</strong> (causing verbose wrong CoTs), <code>1/std(r)</code> over-weights easy/hard groups, and symmetric clip <code>1+${fmt(st.epsLow, 2)}</code> zeros out rare "Wait/Aha" tokens once <code>r_t &gt; ${fmt(hiEff, 2)}</code>.`;
+      } else if (st.algo === 'dr_grpo') {
+        note.innerHTML = `<strong>Dr. GRPO (Liu et al., 2025):</strong> Replaces <code>1/|y_i|</code> with constant <code>1/L_max</code> and drops <code>1/std(r)</code>, completely removing length &amp; difficulty bias! However, symmetric hard clipping still zeros reflection-token gradients when <code>r_t = ${fmt(st.rt, 2)} &gt; ${fmt(hiEff, 2)}</code>.`;
+      } else if (st.algo === 'dapo') {
+        note.innerHTML = `<strong>DAPO (ByteDance Seed):</strong> Raises the upper clip bound to <code>1+ε_high = ${fmt(hiEff, 2)}</code> (Clip-Higher) to keep low-probability exploration tokens alive, drops zero-variance all-0/all-1 groups via Dynamic Sampling, and uses unbiased token-level loss. ${isZeroed ? 'Even with Clip-Higher, extreme r_t still hits 0 — compare CISPO!' : 'Current reflection token stays inside the widened Clip-Higher window!'}`;
+      } else if (st.algo === 'gspo') {
+        note.innerHTML = `<strong>GSPO (Qwen Team):</strong> Computes the sequence-level geometric-mean ratio <code>s_i(θ) = exp((1/|y_i|) Σ log r_t) = ${fmt(sim.seqGeo, 2)}</code> and clips at the sequence level. ${st.moeNoise ? 'With MoE routing noise ON, token-level variance explodes to <strong>' + fmt(sim.tokVar, 3) + '</strong> while GSPO stays rock-steady at <strong>' + fmt(sim.seqVar, 3) + '</strong>!' : 'Toggle MoE Routing Noise ON above to see why GSPO is the gold standard for MoE RL!'}`;
+      } else {
+        note.innerHTML = `<strong>CISPO (MiniMax-M1):</strong> Clips the importance weight <em>inside stop-gradient</em>: <code>sg(clip(r_t, 1−ε_lo, 1+ε_hi)) · Â · log π_θ</code>. Even at <code>r_t = ${fmt(st.rt, 2)}</code> (where Vanilla GRPO drops to <code>${fmt(vanGrad, 2)}</code>), CISPO preserves a smooth <strong>+${fmt(curGrad, 2)}</strong> gradient on pivotal reflection tokens!`;
+      }
+    }
+
+    body.querySelector('#gv-a-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-a]');
+      if (!btn) return;
+      st.algo = btn.dataset.a;
+      body.querySelectorAll('#gv-a-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    moeBtn.addEventListener('click', () => { st.moeNoise = !st.moeNoise; render(); });
+    lrSlider.addEventListener('input', () => { st.lenRatio = parseFloat(lrSlider.value); render(); });
+    rtSlider.addEventListener('input', () => { st.rt = parseFloat(rtSlider.value); render(); });
+    elSlider.addEventListener('input', () => { st.epsLow = parseFloat(elSlider.value); render(); });
+    ehSlider.addEventListener('input', () => { st.epsHigh = parseFloat(ehSlider.value); render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 25. AGENTIC-RL (Multi-Turn Agentic RL Credit Assignment: GRPO vs GiGPO vs SAO)
+   * ========================================================================= */
+  function labAgenticRl(host) {
+    const body = makeShell(
+      host,
+      'Multi-Turn Agent RL Lab',
+      'Multi-Turn Agentic RL Credit Assignment: GRPO vs GiGPO vs SAO',
+      'Inspect 5-turn tool-using trajectories with shared anchor states and tool-observation nodes, then compare synchronous group straggler bubbles against SAO async streaming.'
+    );
+
+    const st = {
+      algo: 'gigpo', // grpo | gigpo | sao
+      straggler: 2.75,
+      omega: 1.0,
+      grpoMaskObs: false
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-actions" style="margin-top:0;margin-bottom:12px">
+        <span class="mlq-seg" id="ag-a-seg" role="group" aria-label="Agentic RL algorithm switcher">
+          <button type="button" data-a="grpo">GRPO (Episode)</button>
+          <button type="button" data-a="gigpo" class="active">GiGPO (Anchor Micro)</button>
+          <button type="button" data-a="sao">SAO (Skip-Obs + Async)</button>
+        </span>
+        <button class="mlq-chip" type="button" id="ag-mask-btn"><i class="mlq-chip-dot"></i>GRPO Obs Mask: OFF</button>
+      </div>
+      <div class="mlq-lab-stage" id="ag-tree-svg"></div>
+      <div class="mlq-lab-stage" id="ag-time-svg" style="margin-top:12px"></div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Positive Step Credit (+Â)</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Negative Step Credit (−Â)</span>
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>GiGPO Shared Anchor State s₂*</span>
+        <span><i class="mlq-dot" style="background:#9fa5c0"></i>Skip-Obs Masked (mask=0) / Bubble</span>
+      </div>
+      <div class="mlq-lab-kpis" id="ag-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Slow Sandbox Straggler Factor</span><code id="ag-st-val">2.75×</code></span>
+          <input type="range" id="ag-st" min="1.0" max="4.0" step="0.25" value="2.75" aria-label="Slow sandbox straggler multiplier">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>GiGPO Micro-Group Weight (ω)</span><code id="ag-om-val">1.0</code></span>
+          <input type="range" id="ag-om" min="0.0" max="1.5" step="0.1" value="1.0" aria-label="GiGPO micro advantage weight omega">
+        </label>
+      </div>
+      <div class="mlq-lab-note" id="ag-note"></div>
+    `;
+
+    const treeWrap = body.querySelector('#ag-tree-svg');
+    const timeWrap = body.querySelector('#ag-time-svg');
+    const kpis = body.querySelector('#ag-kpis');
+    const note = body.querySelector('#ag-note');
+    const stSlider = body.querySelector('#ag-st');
+    const omSlider = body.querySelector('#ag-om');
+    const maskBtn = body.querySelector('#ag-mask-btn');
+
+    function render() {
+      body.querySelector('#ag-st-val').textContent = fmt(st.straggler, 2) + '×';
+      body.querySelector('#ag-om-val').textContent = fmt(st.omega, 1);
+
+      // Update obs mask button state
+      if (st.algo === 'sao') {
+        maskBtn.classList.add('ok-on');
+        maskBtn.classList.remove('on');
+        maskBtn.innerHTML = `<i class="mlq-chip-dot"></i>Skip-Obs GAE: mask=0 (Built-in)`;
+      } else if (st.algo === 'gigpo') {
+        maskBtn.classList.add('ok-on');
+        maskBtn.classList.remove('on');
+        maskBtn.innerHTML = `<i class="mlq-chip-dot"></i>Env Obs Masked (Action Steps)`;
+      } else {
+        maskBtn.classList.toggle('ok-on', st.grpoMaskObs);
+        maskBtn.classList.toggle('on', !st.grpoMaskObs);
+        maskBtn.innerHTML = `<i class="mlq-chip-dot"></i>GRPO Obs Mask: ${st.grpoMaskObs ? 'ON (Clean)' : 'OFF (Polluted!)'}`;
+      }
+
+      // ===== VIEW 1: 5-Turn Credit Assignment Tree (640 x 252) =====
+      const W1 = 640, H1 = 252;
+      const isGrpo = st.algo === 'grpo';
+      const isGigpo = st.algo === 'gigpo';
+      const isSao = st.algo === 'sao';
+      const obsPolluted = isGrpo && !st.grpoMaskObs;
+
+      // Node coordinates:
+      // Shared prefix (T1 -> obs1 -> T2/Anchor s2*) then branches to Traj A (y=84, R=+1) & Traj B (y=182, R=0)
+      const yA = 84, yB = 182, yMid = 133;
+      const xs = { t1: 58, o1: 138, s2: 224, t3: 326, o3: 414, t4: 492, t5: 578 };
+
+      const advA = isGrpo
+        ? { t1: '+1.00', t2: '+1.00', t3: '+1.00', t4: '+1.00', t5: '+1.00' }
+        : isGigpo
+          ? { t1: '+0.40', t2: '+0.40', t3: '+' + fmt(1.0 + st.omega, 2), t4: '+1.00', t5: '+1.00' }
+          : { t1: '+0.18', t2: '+0.26', t3: '+0.94', t4: '+0.36', t5: '+0.42' };
+
+      const advB = isGrpo
+        ? { t1: '−1.00', t2: '−1.00', t3: '−1.00', t4: '−1.00', t5: '−1.00' }
+        : isGigpo
+          ? { t1: '−0.40', t2: '−0.40', t3: '−' + fmt(1.0 + st.omega, 2), t4: '−1.00', t5: '−1.00' }
+          : { t1: '+0.18', t2: '+0.26', t3: '−0.91', t4: '−0.44', t5: '−0.28' };
+
+      function drawActNode(x, y, label, sub, val, tone, emph) {
+        const bg = tone === 'pos' ? C.mintSoft : tone === 'neg' ? C.roseSoft : C.purpleSoft;
+        const bd = tone === 'pos' ? C.mint : tone === 'neg' ? C.rose : C.purple;
+        const tx = tone === 'pos' ? C.mintDark : tone === 'neg' ? C.roseDark : C.purpleDark;
+        const w = 68, h = 44;
+        return `
+          <rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="9" fill="${bg}" stroke="${bd}" stroke-width="${emph ? 2.8 : 1.7}"/>
+          <text x="${x}" y="${y - 6}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.ink}">${label}</text>
+          <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="8.2" fill="${C.muted}">${sub}</text>
+          <text x="${x}" y="${y + 17}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${tx}">${val}</text>
+        `;
+      }
+
+      function drawObsNode(x, y, label, tone) {
+        const w = 54, h = 34;
+        if (isSao) {
+          return `
+            <rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="7" fill="#eef0f6" stroke="#9ea4bf" stroke-width="1.4" stroke-dasharray="3 2"/>
+            <text x="${x}" y="${y - 2}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#6f7592">${label}</text>
+            <text x="${x}" y="${y + 11}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#505672">mask=0</text>
+          `;
+        }
+        if (obsPolluted) {
+          const fill = tone === 'pos' ? C.mintSoft : C.roseSoft;
+          const bd = tone === 'pos' ? C.amber : C.rose;
+          return `
+            <rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="7" fill="${fill}" stroke="${bd}" stroke-width="1.8"/>
+            <text x="${x}" y="${y - 2}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${C.ink}">${label}</text>
+            <text x="${x}" y="${y + 11}" text-anchor="middle" font-size="8" font-weight="800" fill="${C.roseDark}">GRAD LEAK</text>
+          `;
+        }
+        return `
+          <rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="7" fill="#f1f3fa" stroke="#cfd3e6" stroke-width="1.2"/>
+          <text x="${x}" y="${y - 2}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${C.muted}">${label}</text>
+          <text x="${x}" y="${y + 11}" text-anchor="middle" font-size="8" font-weight="700" fill="${C.mintDark}">masked</text>
+        `;
+      }
+
+      // Edges
+      let edges = `
+        <line x1="${xs.t1 + 34}" y1="${yA}" x2="${xs.o1 - 27}" y2="${yA}" stroke="#bcc1da" stroke-width="1.8"/>
+        <line x1="${xs.o1 + 27}" y1="${yA}" x2="${xs.s2 - 34}" y2="${isGigpo ? yMid : yA}" stroke="#bcc1da" stroke-width="1.8"/>
+        <line x1="${xs.t1 + 34}" y1="${yB}" x2="${xs.o1 - 27}" y2="${yB}" stroke="#bcc1da" stroke-width="1.8"/>
+        <line x1="${xs.o1 + 27}" y1="${yB}" x2="${xs.s2 - 34}" y2="${isGigpo ? yMid : yB}" stroke="#bcc1da" stroke-width="1.8"/>
+
+        <line x1="${xs.s2 + 34}" y1="${isGigpo ? yMid : yA}" x2="${xs.t3 - 34}" y2="${yA}" stroke="${C.mint}" stroke-width="2.1"/>
+        <line x1="${xs.t3 + 34}" y1="${yA}" x2="${xs.o3 - 27}" y2="${yA}" stroke="#bcc1da" stroke-width="1.8"/>
+        <line x1="${xs.o3 + 27}" y1="${yA}" x2="${xs.t4 - 34}" y2="${yA}" stroke="#bcc1da" stroke-width="1.8"/>
+        <line x1="${xs.t4 + 34}" y1="${yA}" x2="${xs.t5 - 34}" y2="${yA}" stroke="${C.mint}" stroke-width="1.8"/>
+
+        <line x1="${xs.s2 + 34}" y1="${isGigpo ? yMid : yB}" x2="${xs.t3 - 34}" y2="${yB}" stroke="${C.rose}" stroke-width="2.1"/>
+        <line x1="${xs.t3 + 34}" y1="${yB}" x2="${xs.o3 - 27}" y2="${yB}" stroke="#bcc1da" stroke-width="1.8"/>
+        <line x1="${xs.o3 + 27}" y1="${yB}" x2="${xs.t4 - 34}" y2="${yB}" stroke="#bcc1da" stroke-width="1.8"/>
+        <line x1="${xs.t4 + 34}" y1="${yB}" x2="${xs.t5 - 34}" y2="${yB}" stroke="${C.rose}" stroke-width="1.8"/>
+      `;
+
+      // SAO Skip-Obs GAE curved bootstrap arcs jumping cleanly over masked obs nodes
+      if (isSao) {
+        edges += `
+          <path d="M ${xs.t1 + 12} ${yA - 22} Q ${xs.o1} ${yA - 48} ${xs.s2 - 12} ${yA - 22}" fill="none" stroke="${C.purple}" stroke-width="2" stroke-dasharray="4 3"/>
+          <path d="M ${xs.t3 + 12} ${yA - 22} Q ${xs.o3} ${yA - 48} ${xs.t4 - 12} ${yA - 22}" fill="none" stroke="${C.purple}" stroke-width="2" stroke-dasharray="4 3"/>
+          <text x="${xs.o1}" y="${yA - 41}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${C.purpleDark}">Skip-Obs GAE V(a)</text>
+          <text x="${xs.o3}" y="${yA - 41}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${C.purpleDark}">Skip-Obs GAE</text>
+        `;
+      }
+
+      // GiGPO Anchor State circle & local micro-group bracket
+      let anchorOverlay = '';
+      if (isGigpo) {
+        anchorOverlay = `
+          <circle cx="${xs.s2}" cy="${yMid}" r="36" fill="${C.purpleSoft}" stroke="${C.purple}" stroke-width="2.6" stroke-dasharray="5 3"/>
+          <text x="${xs.s2}" y="${yMid - 10}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${C.purpleDark}">ANCHOR s₂*</text>
+          <text x="${xs.s2}" y="${yMid + 3}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${C.ink}">T2: open_file</text>
+          <text x="${xs.s2}" y="${yMid + 16}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${C.purple}">overlap=2</text>
+
+          <!-- Micro-group bracket around T3 diverging actions -->
+          <rect x="${xs.t3 - 42}" y="${yA - 30}" width="84" height="${yB - yA + 60}" rx="12" fill="none" stroke="${C.purple}" stroke-width="2" stroke-dasharray="5 3"/>
+          <rect x="${xs.t3 - 56}" y="${yMid - 10}" width="112" height="20" rx="6" fill="${C.purple}" />
+          <text x="${xs.t3}" y="${yMid + 3}" text-anchor="middle" font-size="8.4" font-weight="800" fill="#fff">Micro-Group (±ω=${fmt(st.omega, 1)})</text>
+        `;
+      }
+
+      const treeTitle = isGrpo
+        ? 'GRPO CREDIT TREE — UNIFORM EPISODE ADVANTAGE (COARSE TURN CREDIT)'
+        : isGigpo
+          ? 'GiGPO CREDIT TREE — ANCHOR STATE s₂* MICRO-GROUP (Â_macro + ω·Â_micro)'
+          : 'SAO CREDIT TREE — SKIP-OBS GAE (mask=0) + VALUE CRITIC TD ADVANTAGE';
+
+      treeWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="5-turn agentic RL credit assignment tree for ${safeEsc(st.algo)}">
+        <text x="12" y="17" font-size="10.5" font-weight="800" fill="${C.muted}">${treeTitle}</text>
+        <text x="12" y="34" font-size="9.5" font-weight="800" fill="${C.mintDark}">Traj A (Success R = +1)</text>
+        <text x="12" y="${yB + 44}" font-size="9.5" font-weight="800" fill="${C.roseDark}">${isSao ? 'Alt Rollout B (Critic TD Contrast, R = 0)' : 'Traj B (Fail R = 0 — shares identical T1/T2!)'}</text>
+        ${edges}
+        ${drawActNode(xs.t1, yA, 'T1: grep', 'good step', advA.t1, isSao ? 'pos' : 'pos', false)}
+        ${drawObsNode(xs.o1, yA, 'obs₁', 'pos')}
+        ${isGigpo ? '' : drawActNode(xs.s2, yA, 'T2: open', 'state s₂*', advA.t2, 'pos', false)}
+        ${drawActNode(xs.t3, yA, 'T3: patch', 'pivotal fix', advA.t3, 'pos', isGigpo || isSao)}
+        ${drawObsNode(xs.o3, yA, 'obs₃ ok', 'pos')}
+        ${drawActNode(xs.t4, yA, 'T4: test', 'pytest', advA.t4, 'pos', false)}
+        ${drawActNode(xs.t5, yA, 'T5: done', 'R = +1', advA.t5, 'pos', false)}
+
+        ${drawActNode(xs.t1, yB, 'T1: grep', 'good step', advB.t1, isSao ? 'pos' : 'neg', false)}
+        ${drawObsNode(xs.o1, yB, 'obs₁', 'neg')}
+        ${isGigpo ? '' : drawActNode(xs.s2, yB, 'T2: open', 'state s₂*', advB.t2, isSao ? 'pos' : 'neg', false)}
+        ${drawActNode(xs.t3, yB, 'T3: rm -rf', 'bad action', advB.t3, 'neg', isGigpo || isSao)}
+        ${drawObsNode(xs.o3, yB, 'obs₃ err', 'neg')}
+        ${drawActNode(xs.t4, yB, 'T4: loop', 'stuck', advB.t4, 'neg', false)}
+        ${drawActNode(xs.t5, yB, 'T5: fail', 'R = 0', advB.t5, 'neg', false)}
+        ${anchorOverlay}
+      </svg>`;
+
+      // ===== VIEW 2: Async Rollout Timeline Bar (640 x 180) =====
+      const W2 = 640, H2 = 180, pL = 78, pR = 16, pT = 38, pB = 26;
+      const plotW = W2 - pL - pR;
+      const baseDur = 28;
+      const slowDur = Math.round(baseDur * st.straggler);
+      const workers = [
+        { name: 'Worker 0', durs: [27, 29, 26, 28] },
+        { name: 'Worker 1', durs: [30, 26, 28, 27] },
+        { name: 'Worker 2', durs: [slowDur, 28, 27, 29], strag: true },
+        { name: 'Worker 3', durs: [26, 30, 27, 28] }
+      ];
+
+      let horizon = Math.max(120, slowDur + 36);
+      let busyTotal = 0, capTotal = 0, wasteTotal = 0;
+      const laneH = (H2 - pT - pB) / 4;
+      let laneSvg = '';
+
+      if (!isSao) {
+        // Group-of-4 synchronous barrier: wave 1 ends at max(d0) = slowDur; wave 2 runs after barrier
+        const w1End = Math.max(27, 30, slowDur, 26);
+        const w2End = w1End + 30;
+        horizon = Math.max(130, w2End + 6);
+        const xOf = t => pL + (t / horizon) * plotW;
+
+        workers.forEach((wk, i) => {
+          const y = pT + i * laneH;
+          const d1 = wk.durs[0];
+          const d2 = wk.durs[1];
+          const wait1 = w1End - d1;
+          busyTotal += d1 + d2;
+          wasteTotal += wait1 + (30 - d2);
+          capTotal += w2End;
+
+          laneSvg += `<text x="${pL - 8}" y="${(y + laneH / 2 + 4).toFixed(1)}" text-anchor="end" font-size="9.8" font-weight="800" fill="${wk.strag ? C.roseDark : C.ink}">${wk.name}</text>`;
+          laneSvg += `<rect x="${xOf(0).toFixed(1)}" y="${(y + 4).toFixed(1)}" width="${Math.max(4, xOf(d1) - xOf(0) - 1).toFixed(1)}" height="${(laneH - 8).toFixed(1)}" rx="5" fill="${wk.strag ? C.amber : C.purple}"/>`;
+          laneSvg += `<text x="${((xOf(0) + xOf(d1)) / 2).toFixed(1)}" y="${(y + laneH / 2 + 3.5).toFixed(1)}" text-anchor="middle" font-size="8.8" font-weight="800" fill="#fff">${wk.strag ? 'Slow Sandbox ' + d1 + 's' : 'Prompt 1 · ' + d1 + 's'}</text>`;
+
+          if (wait1 > 1) {
+            laneSvg += `<rect x="${xOf(d1).toFixed(1)}" y="${(y + 4).toFixed(1)}" width="${Math.max(3, xOf(w1End) - xOf(d1) - 1).toFixed(1)}" height="${(laneH - 8).toFixed(1)}" rx="4" fill="#e6e8f4" stroke="#b3b8d2" stroke-dasharray="3 2"/>`;
+            if (xOf(w1End) - xOf(d1) > 48) {
+              laneSvg += `<text x="${((xOf(d1) + xOf(w1End)) / 2).toFixed(1)}" y="${(y + laneH / 2 + 3.5).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${C.roseDark}">BARRIER WAIT</text>`;
+            }
+          }
+          // Wave 2
+          laneSvg += `<rect x="${xOf(w1End + 2).toFixed(1)}" y="${(y + 4).toFixed(1)}" width="${Math.max(4, xOf(w1End + d2) - xOf(w1End + 2)).toFixed(1)}" height="${(laneH - 8).toFixed(1)}" rx="5" fill="${C.mint}"/>`;
+          laneSvg += `<text x="${((xOf(w1End + 2) + xOf(w1End + d2)) / 2).toFixed(1)}" y="${(y + laneH / 2 + 3.5).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">P2</text>`;
+        });
+        // Group barrier vertical line
+        const bx = xOf(w1End);
+        laneSvg += `<line x1="${bx.toFixed(1)}" y1="${pT - 4}" x2="${bx.toFixed(1)}" y2="${H2 - pB}" stroke="${C.rose}" stroke-width="2" stroke-dasharray="4 3"/>`;
+        laneSvg += `<text x="${clamp(bx, pL + 58, W2 - 64).toFixed(1)}" y="${pT - 8}" text-anchor="middle" font-size="8.8" font-weight="800" fill="${C.roseDark}">Group Barrier (${w1End}s)</text>`;
+      } else {
+        // SAO: single-rollout async stream (no group barrier!)
+        horizon = Math.max(130, slowDur + 36);
+        const xOf = t => pL + (t / horizon) * plotW;
+        let pIdx = 1;
+        workers.forEach((wk, i) => {
+          const y = pT + i * laneH;
+          laneSvg += `<text x="${pL - 8}" y="${(y + laneH / 2 + 4).toFixed(1)}" text-anchor="end" font-size="9.8" font-weight="800" fill="${wk.strag ? C.amberDark : C.ink}">${wk.name}</text>`;
+          let tCur = 0;
+          let k = 0;
+          while (tCur < horizon - 6 && k < 6) {
+            const rawD = wk.durs[k % wk.durs.length];
+            const d = Math.min(rawD, horizon - tCur - 1.5);
+            if (d < 5) break;
+            const isSlowSeg = wk.strag && k === 0;
+            const fill = isSlowSeg ? C.amber : (k % 2 === 0 ? C.mint : C.blue);
+            laneSvg += `<rect x="${xOf(tCur).toFixed(1)}" y="${(y + 4).toFixed(1)}" width="${Math.max(4, xOf(tCur + d) - xOf(tCur) - 2).toFixed(1)}" height="${(laneH - 8).toFixed(1)}" rx="5" fill="${fill}"/>`;
+            if (xOf(tCur + d) - xOf(tCur) > 34) {
+              laneSvg += `<text x="${((xOf(tCur) + xOf(tCur + d)) / 2).toFixed(1)}" y="${(y + laneH / 2 + 3.5).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">${isSlowSeg ? 'Slow ' + rawD + 's (async)' : 'P' + (pIdx++)}</text>`;
+            }
+            busyTotal += d;
+            tCur += d + 1.5; // tiny 1.5s async handoff
+            wasteTotal += 1.5;
+            k++;
+          }
+          capTotal += horizon;
+        });
+      }
+
+      const gpuUtil = clamp((busyTotal / Math.max(1, capTotal)) * 100, 15, 97);
+      const wastePct = clamp((wasteTotal / Math.max(1, capTotal)) * 100, 1, 80);
+
+      timeWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Async rollout timeline showing GPU utilization and straggler wait bubbles">
+        <text x="12" y="17" font-size="10.5" font-weight="800" fill="${C.muted}">${isSao ? 'SAO SINGLE-ROLLOUT ASYNC STREAM (ZERO GROUP BARRIER)' : st.algo.toUpperCase() + ' GROUP-OF-4 BARRIER TIMELINE'} — GPU UTIL ${fmt(gpuUtil, 1)}% · WASTE ${fmt(wastePct, 1)}%</text>
+        ${laneSvg}
+        <line x1="${pL}" y1="${H2 - pB}" x2="${W2 - pR}" y2="${H2 - pB}" stroke="#d5d8ec"/>
+        <text x="${pL}" y="${H2 - 9}" font-size="9.2" fill="${C.muted}">0s</text>
+        <text x="${((pL + W2 - pR) / 2).toFixed(1)}" y="${H2 - 9}" text-anchor="middle" font-size="9.2" fill="${C.muted}">Rollout Wall-Clock Time →</text>
+        <text x="${W2 - pR}" y="${H2 - 9}" text-anchor="end" font-size="9.2" fill="${C.muted}">${horizon}s</text>
+      </svg>`;
+
+      const credLabel = isGrpo ? 'Episode-Only' : isGigpo ? `Anchor (ω=${fmt(st.omega, 1)})` : 'Skip-Obs GAE';
+      const credCls = isGrpo ? 'rose' : isGigpo ? 'purple' : 'mint';
+      const obsLabel = isSao ? 'Skip-Obs (0)' : isGigpo ? 'Masked (0)' : (st.grpoMaskObs ? 'Masked (0)' : 'Polluted!');
+      const obsCls = obsPolluted ? 'rose' : 'mint';
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Credit Granularity</span><span class="mlq-kpi-val ${credCls}">${credLabel}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Tool Obs Tokens</span><span class="mlq-kpi-val ${obsCls}">${obsLabel}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">GPU Utilization</span><span class="mlq-kpi-val ${gpuUtil > 82 ? 'mint' : gpuUtil > 65 ? 'amber' : 'rose'}">${fmt(gpuUtil, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Straggler Waste</span><span class="mlq-kpi-val ${wastePct > 22 ? 'rose' : wastePct > 8 ? 'amber' : 'mint'}">${fmt(wastePct, 1)}%</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (isSao ? 'ok' : isGigpo ? (wastePct > 25 ? 'warn' : 'ok') : 'danger');
+      if (isGrpo) {
+        note.innerHTML = `<strong>Vanilla Multi-Turn GRPO breaks in 3 ways:</strong> (1) Every turn in Traj B gets uniform <code>−1.00</code>, punishing good prefix steps <code>T1/T2</code>; ${obsPolluted ? '(2) <strong>unmasked tool observations leak noisy gradients</strong> into policy loss; ' : '(2) masking obs helps, but turn credit is still coarse; '}(3) a ${fmt(st.straggler, 2)}× slow sandbox stalls all other group workers for <strong>${fmt(wastePct, 1)}%</strong> straggler waste!`;
+      } else if (isGigpo) {
+        note.innerHTML = `<strong>GiGPO (Feng et al., 2025):</strong> Zero critic &amp; zero extra rollouts! By matching the shared <strong>Anchor State s₂*</strong> across Traj A and B, GiGPO forms a local micro-group giving sharp step advantages <code>Â = Â_macro + ω·Â_micro = ±${fmt(1 + st.omega, 2)}</code> at the pivotal T3 split—though group-of-G sampling still incurs <strong>${fmt(wastePct, 1)}%</strong> straggler wait at ${fmt(st.straggler, 2)}× skew.`;
+      } else {
+        note.innerHTML = `<strong>SAO (Single-Rollout Async Optimization):</strong> Dropping group-of-G to <strong>1 rollout/prompt</strong> eliminates the group barrier completely (GPU utilization jumps to <strong>${fmt(gpuUtil, 1)}%</strong> even with a ${fmt(st.straggler, 2)}× slow sandbox!), while <strong>Skip-Obs GAE</strong> (<code>mask=0</code> on tool outputs) + a value critic + double-sided clipping delivers clean per-turn TD credit!`;
+      }
+    }
+
+    body.querySelector('#ag-a-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-a]');
+      if (!btn) return;
+      st.algo = btn.dataset.a;
+      body.querySelectorAll('#ag-a-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    maskBtn.addEventListener('click', () => {
+      if (st.algo === 'grpo') {
+        st.grpoMaskObs = !st.grpoMaskObs;
+        render();
+      }
+    });
+    stSlider.addEventListener('input', () => { st.straggler = parseFloat(stSlider.value); render(); });
+    omSlider.addEventListener('input', () => { st.omega = parseFloat(omSlider.value); render(); });
+    render();
+  }
+
+  /* =========================================================================
+   * 26. MOPD-PIPELINE (On-Policy Distillation & 3-Stage MOPD — Kimi K3)
+   * ========================================================================= */
+  function labMopdPipeline(host) {
+    const body = makeShell(
+      host,
+      'Frontier Consolidation Lab',
+      'On-Policy Distillation & 3-Stage MOPD (Kimi K3)',
+      'Compare Off-Policy SFT Distillation, Joint Multi-Domain RL, and 3-Stage MOPD across rollout horizon T and teacher specialization strength.'
+    );
+
+    const st = {
+      mode: 'mopd', // offpolicy | joint_rl | mopd
+      horizon: 128,
+      spec: 0.85
+    };
+
+    body.innerHTML = `
+      <div class="mlq-lab-actions" style="margin-top:0;margin-bottom:12px">
+        <span class="mlq-seg" id="mp-m-seg" role="group" aria-label="Post-training distillation mode">
+          <button type="button" data-m="offpolicy">Off-Policy SFT Distill</button>
+          <button type="button" data-m="joint_rl">Joint Multi-Domain RL</button>
+          <button type="button" data-m="mopd" class="active">3-Stage MOPD (Kimi K3)</button>
+        </span>
+      </div>
+      <div class="mlq-lab-grid2">
+        <div class="mlq-lab-stage" id="mp-dom-svg"></div>
+        <div class="mlq-lab-stage" id="mp-tok-svg"></div>
+      </div>
+      <div class="mlq-legend">
+        <span><i class="mlq-dot" style="background:#c5c9e0"></i>Isolated Stage-2 Expert Teacher</span>
+        <span><i class="mlq-dot" style="background:${C.purple}"></i>Active Student Score</span>
+        <span><i class="mlq-dot" style="background:${C.mint}"></i>Reverse-KL Reinforce (+Â_t)</span>
+        <span><i class="mlq-dot" style="background:${C.rose}"></i>Reverse-KL Penalize (−Â_t) / Drop</span>
+      </div>
+      <div class="mlq-lab-kpis" id="mp-kpis"></div>
+      <div class="mlq-lab-controls">
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Rollout Horizon (T tokens / steps)</span><code id="mp-t-val">128</code></span>
+          <input type="range" id="mp-t" min="16" max="256" step="16" value="128" aria-label="Rollout horizon T">
+        </label>
+        <label class="mlq-ctrl">
+          <span class="mlq-ctrl-top"><span>Teacher Specialization Strength</span><code id="mp-s-val">0.85</code></span>
+          <input type="range" id="mp-s" min="0.20" max="1.00" step="0.05" value="0.85" aria-label="Teacher specialization strength">
+        </label>
+      </div>
+      <div class="mlq-lab-note" id="mp-note"></div>
+    `;
+
+    const domWrap = body.querySelector('#mp-dom-svg');
+    const tokWrap = body.querySelector('#mp-tok-svg');
+    const kpis = body.querySelector('#mp-kpis');
+    const note = body.querySelector('#mp-note');
+    const tSlider = body.querySelector('#mp-t');
+    const sSlider = body.querySelector('#mp-s');
+
+    function render() {
+      body.querySelector('#mp-t-val').textContent = String(st.horizon);
+      body.querySelector('#mp-s-val').textContent = fmt(st.spec, 2);
+
+      // 3 domains: Math, Coding Agent, General Agent
+      const domains = [
+        { name: 'Math', base: 58, lift: 34 },
+        { name: 'Coding Agent', base: 54, lift: 36 },
+        { name: 'General Agent', base: 59, lift: 31 }
+      ];
+      const teachers = domains.map(d => clamp(d.base + d.lift * st.spec, 50, 96));
+
+      // Exposure-bias compounding drift grows superlinearly with horizon T in Off-Policy SFT
+      const hFrac = st.horizon / 256;
+      const offDrift = 22.0 * Math.pow(hFrac, 1.25);
+
+      let scores = [];
+      let seesawDrop = 0;
+      let driftPct = 0;
+      if (st.mode === 'offpolicy') {
+        scores = teachers.map((tc, i) => clamp(tc * 0.94 - offDrift * (i === 1 ? 1.15 : 0.95), 32, 95));
+        driftPct = offDrift;
+        seesawDrop = 0;
+      } else if (st.mode === 'joint_rl') {
+        // Cross-domain see-saw: Math pushes up, Coding Agent & General Agent degrade due to reward/length interference
+        const interference = 14.5 * (0.45 + 0.55 * st.spec);
+        scores = [
+          clamp(teachers[0] - 2.2 - 1.2 * hFrac, 40, 95),
+          clamp(teachers[1] - interference * 0.92, 38, 95),
+          clamp(teachers[2] - interference * 1.05, 38, 95)
+        ];
+        seesawDrop = ((teachers[1] - scores[1]) + (teachers[2] - scores[2])) / 2;
+        driftPct = 1.4 * hFrac;
+      } else {
+        // 3-Stage MOPD: on-policy rollouts + isolated domain teachers -> unified peak, near-zero drift & zero see-saw!
+        const synergy = 0.8 * st.spec;
+        scores = teachers.map(tc => clamp(tc - 0.6 + synergy - 0.5 * hFrac, 50, 96.5));
+        seesawDrop = 0;
+        driftPct = 0.8 * hFrac;
+      }
+
+      const meanScore = scores.reduce((a, b) => a + b, 0) / 3;
+
+      // ===== Left SVG: 3-Domain Capability Grouped Bar Chart (334 x 252) =====
+      const W1 = 334, H1 = 252, pL = 36, pR = 14, pT = 36, pB = 54;
+      const plotH = H1 - pT - pB;
+      const yOf = v => pT + (1 - clamp(v / 100, 0, 1)) * plotH;
+      const grpW = (W1 - pL - pR) / 3;
+      let barsSvg = '';
+
+      domains.forEach((d, i) => {
+        const cx = pL + grpW * (i + 0.5);
+        const bw = 28;
+        const tVal = teachers[i];
+        const sVal = scores[i];
+        const diff = sVal - tVal;
+        const sColor = st.mode === 'mopd' ? C.mint : (diff < -8 ? C.rose : C.purple);
+
+        // Teacher ceiling bar (left)
+        const ty = yOf(tVal);
+        barsSvg += `<rect x="${(cx - bw - 3).toFixed(1)}" y="${ty.toFixed(1)}" width="${bw}" height="${(yOf(0) - ty).toFixed(1)}" rx="5" fill="#d5d9ec"/>`;
+        barsSvg += `<text x="${(cx - bw / 2 - 3).toFixed(1)}" y="${(ty - 4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="${C.muted}">${Math.round(tVal)}</text>`;
+
+        // Student bar (right)
+        const sy = yOf(sVal);
+        barsSvg += `<rect x="${(cx + 3).toFixed(1)}" y="${sy.toFixed(1)}" width="${bw}" height="${(yOf(0) - sy).toFixed(1)}" rx="5" fill="${sColor}"/>`;
+        barsSvg += `<text x="${(cx + bw / 2 + 3).toFixed(1)}" y="${(sy - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${sColor === C.mint ? C.mintDark : sColor === C.rose ? C.roseDark : C.purpleDark}">${Math.round(sVal)}</text>`;
+
+        // Delta badge below domain name
+        const deltaStr = (diff >= 0 ? '+' : '') + fmt(diff, 1);
+        barsSvg += `<text x="${cx.toFixed(1)}" y="${H1 - 35}" text-anchor="middle" font-size="9.6" font-weight="800" fill="${C.ink}">${d.name}</text>`;
+        barsSvg += `<text x="${cx.toFixed(1)}" y="${H1 - 21}" text-anchor="middle" font-size="8.8" font-weight="800" fill="${diff < -6 ? C.roseDark : C.mintDark}">${deltaStr} vs Tchr</text>`;
+      });
+
+      // Stage pipeline footer inside left SVG
+      const modeCaption = st.mode === 'offpolicy'
+        ? `Off-Policy SFT: −${fmt(driftPct, 1)} pts exposure drift at T=${st.horizon}`
+        : st.mode === 'joint_rl'
+          ? `Joint RL See-Saw: Coding & Agent drop −${fmt(seesawDrop, 1)} pts`
+          : '3-Stage MOPD: SFT → 9 RL Teachers → On-Policy Distill';
+
+      domWrap.innerHTML = `<svg viewBox="0 0 ${W1} ${H1}" role="img" aria-label="3-domain capability comparison across Math, Coding Agent, and General Agent">
+        <text x="12" y="18" font-size="10.5" font-weight="800" fill="${C.muted}">3-DOMAIN CAPABILITY: TEACHER vs STUDENT</text>
+        <line x1="${pL}" y1="${yOf(100).toFixed(1)}" x2="${W1 - pR}" y2="${yOf(100).toFixed(1)}" stroke="#eceef8"/>
+        <line x1="${pL}" y1="${yOf(50).toFixed(1)}" x2="${W1 - pR}" y2="${yOf(50).toFixed(1)}" stroke="#e3e5f2" stroke-dasharray="3 3"/>
+        <line x1="${pL}" y1="${yOf(0).toFixed(1)}" x2="${W1 - pR}" y2="${yOf(0).toFixed(1)}" stroke="#d5d8ec"/>
+        <text x="${pL - 5}" y="${(yOf(100) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${C.muted}">100</text>
+        <text x="${pL - 5}" y="${(yOf(50) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${C.muted}">50</text>
+        <text x="${pL - 5}" y="${(yOf(0) + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="${C.muted}">0</text>
+        ${barsSvg}
+        <text x="12" y="${H1 - 5}" font-size="9.2" font-weight="800" fill="${st.mode === 'mopd' ? C.mintDark : C.roseDark}">${modeCaption}</text>
+      </svg>`;
+
+      // ===== Right SVG: Token-Level Reverse-KL Advantage Strip (332 x 252) =====
+      const W2 = 332, H2 = 252, qL = 16, qR = 14;
+      const toks = ['Plan:', 'grep', 'bug', 'rm', 'patch', 'edge', 'test', 'pass'];
+      const rawKL = [0.42, 0.74, 0.56, -0.92, 0.96, 0.68, 0.82, 0.48];
+      const stepW = (W2 - qL - qR) / toks.length;
+      const midY = 114;
+      const maxBarH = 54;
+      let tokSvg = '';
+
+      if (st.mode === 'mopd') {
+        toks.forEach((tk, i) => {
+          const cx = qL + stepW * (i + 0.5);
+          const adv = rawKL[i] * (0.45 + 0.75 * st.spec);
+          const h = clamp(Math.abs(adv) / 1.25, 0.08, 1) * maxBarH;
+          const pos = adv >= 0;
+          const y = pos ? midY - h : midY;
+          const fill = pos ? C.mint : C.rose;
+          tokSvg += `<rect x="${(cx - 12).toFixed(1)}" y="${y.toFixed(1)}" width="24" height="${h.toFixed(1)}" rx="4" fill="${fill}"/>`;
+          tokSvg += `<text x="${cx.toFixed(1)}" y="${(pos ? y - 4 : y + h + 11).toFixed(1)}" text-anchor="middle" font-size="8.4" font-weight="800" fill="${pos ? C.mintDark : C.roseDark}">${pos ? '+' : ''}${fmt(adv, 2)}</text>`;
+          tokSvg += `<rect x="${(cx - 16).toFixed(1)}" y="186" width="32" height="19" rx="5" fill="${pos ? C.mintSoft : C.roseSoft}" stroke="${fill}"/>`;
+          tokSvg += `<text x="${cx.toFixed(1)}" y="199" text-anchor="middle" font-size="8.4" font-weight="800" fill="${C.ink}">${tk}</text>`;
+        });
+        tokSvg += `<line x1="${qL}" y1="${midY}" x2="${W2 - qR}" y2="${midY}" stroke="#9ea4bf" stroke-width="1.3"/>`;
+        tokSvg += `<text x="12" y="226" font-size="9.1" font-weight="700" fill="${C.mintDark}">On-policy y ~ π_student; frozen teacher scores EVERY token!</text>`;
+        tokSvg += `<text x="12" y="241" font-size="9.0" font-weight="700" fill="${C.muted}">Â_t = sg[log π_teacher(y_t|y_&lt;t) − log π_student(y_t|y_&lt;t)]</text>`;
+      } else if (st.mode === 'joint_rl') {
+        toks.forEach((tk, i) => {
+          const cx = qL + stepW * (i + 0.5);
+          const isLast = i === toks.length - 1;
+          const h = isLast ? 50 : 6;
+          const y = midY - h;
+          tokSvg += `<rect x="${(cx - 12).toFixed(1)}" y="${y.toFixed(1)}" width="24" height="${h.toFixed(1)}" rx="4" fill="${isLast ? C.amber : '#d4d8eb'}"/>`;
+          tokSvg += `<text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${isLast ? C.amberDark : C.muted}">${isLast ? '+1 bit' : '0'}</text>`;
+          tokSvg += `<rect x="${(cx - 16).toFixed(1)}" y="186" width="32" height="19" rx="5" fill="#f1f3fa" stroke="#cfd3e6"/>`;
+          tokSvg += `<text x="${cx.toFixed(1)}" y="199" text-anchor="middle" font-size="8.4" font-weight="700" fill="${C.ink}">${tk}</text>`;
+        });
+        tokSvg += `<line x1="${qL}" y1="${midY}" x2="${W2 - qR}" y2="${midY}" stroke="#9ea4bf" stroke-width="1.3"/>`;
+        tokSvg += `<text x="12" y="226" font-size="9.1" font-weight="700" fill="${C.amberDark}">Sparse 1-bit scalar reward at t=T — no per-token credit!</text>`;
+        tokSvg += `<text x="12" y="241" font-size="9.0" font-weight="700" fill="${C.muted}">Joint multi-domain RL triggers cross-domain see-saw!</text>`;
+      } else {
+        // Off-policy SFT: teacher-forced tokens + compounding exposure-bias drift curve over T
+        const cTop = 44, cH = 96;
+        const pts = [];
+        for (let i = 0; i <= 40; i++) {
+          const frac = i / 40;
+          const tStep = frac * st.horizon;
+          // P(off-distribution) = 1 - exp(-0.0042 * t^1.25)
+          const errP = 1 - Math.exp(-0.0042 * Math.pow(tStep, 1.25));
+          const px = qL + frac * (W2 - qL - qR);
+          const py = cTop + (1 - clamp(errP, 0, 1)) * cH;
+          pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+        }
+        const endErr = (1 - Math.exp(-0.0042 * Math.pow(st.horizon, 1.25))) * 100;
+        tokSvg += `<line x1="${qL}" y1="${cTop + cH}" x2="${W2 - qR}" y2="${cTop + cH}" stroke="#d5d8ec"/>`;
+        tokSvg += `<polyline points="${pts.join(' ')}" fill="none" stroke="${C.rose}" stroke-width="2.8"/>`;
+        tokSvg += `<text x="${qL}" y="${cTop + 10}" font-size="9" font-weight="800" fill="${C.roseDark}">Off-Distribution Drift: ${fmt(endErr, 0)}% at T=${st.horizon}</text>`;
+        tokSvg += `<text x="${qL}" y="${cTop + cH + 14}" font-size="9" fill="${C.muted}">t=1 (teacher-forced)</text>`;
+        tokSvg += `<text x="${W2 - qR}" y="${cTop + cH + 14}" text-anchor="end" font-size="9" font-weight="800" fill="${C.roseDark}">t=${st.horizon} (self-rollout)</text>`;
+
+        // Golden prefix strip below
+        toks.forEach((tk, i) => {
+          const cx = qL + stepW * (i + 0.5);
+          const drifted = i >= Math.max(2, Math.round(7 - 5 * hFrac));
+          tokSvg += `<rect x="${(cx - 16).toFixed(1)}" y="182" width="32" height="19" rx="5" fill="${drifted ? C.roseSoft : C.blueSoft}" stroke="${drifted ? C.rose : C.blue}"/>`;
+          tokSvg += `<text x="${cx.toFixed(1)}" y="195" text-anchor="middle" font-size="8.4" font-weight="800" fill="${drifted ? C.roseDark : C.ink}">${drifted ? 'err?' : tk}</text>`;
+        });
+        tokSvg += `<text x="12" y="224" font-size="9.1" font-weight="700" fill="${C.roseDark}">Exposure Bias: SFT never trains on student’s own errors!</text>`;
+        tokSvg += `<text x="12" y="240" font-size="9.0" font-weight="700" fill="${C.muted}">Mistakes compound over horizon T=${st.horizon} without recovery.</text>`;
+      }
+
+      const rightTitle = st.mode === 'mopd'
+        ? 'ON-POLICY REVERSE-KL ADVANTAGE STRIP (Â_t)'
+        : st.mode === 'joint_rl'
+          ? 'SPARSE OUTCOME REWARD (1 BIT / EPISODE)'
+          : 'OFF-POLICY SFT EXPOSURE-BIAS DRIFT vs T';
+
+      tokWrap.innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="${rightTitle}">
+        <text x="12" y="18" font-size="10.5" font-weight="800" fill="${C.muted}">${rightTitle}</text>
+        ${tokSvg}
+      </svg>`;
+
+      const sigLabel = st.mode === 'mopd' ? `${st.horizon} dense KL/rollout` : st.mode === 'joint_rl' ? '1 bit / episode' : 'Off-policy CE';
+      const sigCls = st.mode === 'mopd' ? 'mint' : st.mode === 'joint_rl' ? 'amber' : 'rose';
+
+      kpis.innerHTML = `
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Mean 3-Domain</span><span class="mlq-kpi-val ${meanScore > 78 ? 'mint' : meanScore > 68 ? 'amber' : 'rose'}">${fmt(meanScore, 1)}%</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">See-Saw Penalty</span><span class="mlq-kpi-val ${seesawDrop > 2 ? 'rose' : 'mint'}">${seesawDrop > 0.1 ? '−' + fmt(seesawDrop, 1) + ' pts' : '0.0 pts'}</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Exposure Drift</span><span class="mlq-kpi-val ${driftPct > 6 ? 'rose' : 'mint'}">${fmt(driftPct, 1)} pts</span></div>
+        <div class="mlq-kpi"><span class="mlq-kpi-label">Signal Density</span><span class="mlq-kpi-val ${sigCls}">${sigLabel}</span></div>
+      `;
+
+      note.className = 'mlq-lab-note ' + (st.mode === 'mopd' ? 'ok' : st.mode === 'joint_rl' ? 'warn' : 'danger');
+      if (st.mode === 'offpolicy') {
+        note.innerHTML = `<strong>Off-Policy SFT Distillation (Exposure Bias):</strong> Training only on teacher-generated prefixes leaves the student blind to its own mistakes. As rollout horizon grows to <strong>T = ${st.horizon}</strong>, compounding drift cuts mean 3-domain score down to <strong>${fmt(meanScore, 1)}%</strong> (−${fmt(driftPct, 1)} pts).`;
+      } else if (st.mode === 'joint_rl') {
+        note.innerHTML = `<strong>Joint Multi-Domain RL (Cross-Domain See-Saw):</strong> On-policy RL eliminates exposure bias, but optimizing Math, Coding Agent, and General Agent in one run creates conflicting rollout lengths and gradient interference — causing a <strong>−${fmt(seesawDrop, 1)} pt see-saw drop</strong> on Coding/Agent with only 1-bit episode feedback.`;
+      } else {
+        note.innerHTML = `<strong>3-Stage MOPD (Kimi K3 Paradigm):</strong> Stage 1 SFT → Stage 2 isolated domain RL teachers (3 domains × 3 effort tiers = 9 experts) → Stage 3 <strong>On-Policy Reverse-KL Distillation</strong>! The student generates its own rollouts and receives <strong>${st.horizon} dense token-level advantages</strong> <code>Â_t = log π_teacher − log π_student</code>, consolidating all 3 domains to <strong>${fmt(meanScore, 1)}%</strong> with zero see-saw and zero exposure bias!`;
+      }
+    }
+
+    body.querySelector('#mp-m-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-m]');
+      if (!btn) return;
+      st.mode = btn.dataset.m;
+      body.querySelectorAll('#mp-m-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+    tSlider.addEventListener('input', () => { st.horizon = parseInt(tSlider.value, 10); render(); });
+    sSlider.addEventListener('input', () => { st.spec = parseFloat(sSlider.value); render(); });
+    render();
+  }
+
+  /* =========================================================================
    * DISPATCHER
    * ========================================================================= */
   const REGISTRY = {
@@ -5724,7 +6652,10 @@ const renderLab = (function () {
     'eta': labEta,
     'debug-transformer': labDebugTransformer,
     'llm-serving': labLlmServing,
-    'alignment': labAlignment
+    'alignment': labAlignment,
+    'grpo-variants': labGrpoVariants,
+    'agentic-rl': labAgenticRl,
+    'mopd-pipeline': labMopdPipeline
   };
 
   function renderLabImpl(q, host) {
