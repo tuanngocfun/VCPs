@@ -1,0 +1,10 @@
+{
+  "name": "mlquest-interview-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MLQuest offline-first ML interview practice lab with optional Netlify weekly email reminders",
+  "dependencies": {
+    "@netlify/blobs": "^8.0.0"
+  }
+}
