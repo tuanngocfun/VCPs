@@ -21,6 +21,17 @@ function weeklyView() {
 .mlq-wk-item.done .mlq-wk-check{background:#0e9c74;border-color:#0e9c74}
 .mlq-wk-item-title{font-weight:750;font-size:15px;color:var(--ink)}
 .mlq-wk-item-sub{font-size:12.5px;color:var(--muted)}
+.mlq-sr-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding:9px 13px;border-radius:11px;background:#f5f6fd;border:1px solid #e3e5f3}
+.mlq-sr-filters{display:inline-flex;gap:6px;flex-wrap:wrap}
+.mlq-sr-filter{padding:4px 10px;border-radius:8px;border:1px solid #d5d8ea;background:#fff;font-size:12px;font-weight:750;color:#4f5472}
+.mlq-sr-filter[aria-pressed="true"]{background:var(--soft);border-color:var(--purple);color:#5032c2}
+.mlq-sr-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800;margin-left:6px;vertical-align:middle}
+.mlq-sr-badge.quiz-miss{background:#ffe5ec;color:#a5163a;border:1px solid #f4b2c4}
+.mlq-sr-badge.hint-heavy{background:#fff3d6;color:#7e4e00;border:1px solid #ecc66c}
+.mlq-sr-badge.spaced-review{background:#ece6ff;color:#4f2ebf;border:1px solid #cbbcff}
+.mlq-sr-badge.in-progress{background:#e4f1ff;color:#1b5bb3;border:1px solid #b5d4fb}
+.mlq-sr-badge.new{background:#e8fbf4;color:#0d6e52;border:1px solid #9de2cb}
+.mlq-sr-badge.done{background:#eef0f8;color:#555a78;border:1px solid #d7daea}
 .mlq-wk-switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border-radius:14px;border:1.5px solid var(--line);background:#fafbff;flex-wrap:wrap}
 .mlq-wk-switch-row.on{border-color:#7ad8b9;background:#f0fcf7}
 .mlq-wk-switch{position:relative;width:54px;height:30px;border-radius:999px;background:#cfd3e6;border:0;padding:0;transition:background .18s;flex:none}
@@ -103,37 +114,72 @@ function weeklyView() {
 
   const weekInfo = getIsoWeekInfo();
   const rem = ensureReminder();
+  const SEVEN_DAYS_MS = 7 * 86400000;
+
+  function classifyRound(q) {
+    const w = state.work[q.id];
+    if (state.missed.includes(q.id)) {
+      return { tier: 1, key: 'quiz-miss', badge: 'Quiz miss · Retry', isSR: true };
+    }
+    const maxHint = Math.max(Number(w?.maxHint) || 0, ...(Array.isArray(w?.hints) ? w.hints : [0]));
+    if (maxHint >= 3) {
+      return { tier: 2, key: 'hint-heavy', badge: 'Used Hint 3 · Reinforce', isSR: true };
+    }
+    const reviewedAt = Number(w?.lastReviewed || w?.when || 0);
+    if (done(q) && reviewedAt > 0 && (Date.now() - reviewedAt) >= SEVEN_DAYS_MS) {
+      return { tier: 3, key: 'spaced-review', badge: 'Spaced review · 7d+', isSR: true };
+    }
+    if (w && !done(q)) {
+      return { tier: 4, key: 'in-progress', badge: 'In progress', isSR: false };
+    }
+    if (!w) {
+      return { tier: 5, key: 'new', badge: 'New this week', isSR: false };
+    }
+    return { tier: 6, key: 'done', badge: 'Completed', isSR: false };
+  }
+
+  function currentSrSignature() {
+    return rounds
+      .map(q => ({ id: q.id, cls: classifyRound(q) }))
+      .filter(x => x.cls.isSR)
+      .sort((a, b) => a.cls.tier - b.cls.tier || a.id.localeCompare(b.id))
+      .map(x => `${x.cls.tier}:${x.id}`)
+      .join(',');
+  }
 
   function buildWeeklyPack(forceSeedOffset = 0) {
     const seed = hashSeed(weekInfo.key + ':' + forceSeedOffset);
     const preferredTracks = rem.tracks.length ? new Set(rem.tracks) : null;
-    const missedSet = new Set(state.missed);
 
-    const scoreRound = (q, i) => {
-      let priority = 0;
-      if (missedSet.has(q.id)) priority += 40;
-      if (state.work[q.id] && !done(q)) priority += 30;
-      else if (!state.work[q.id]) priority += 20;
-      if (preferredTracks && preferredTracks.has(q.category)) priority += 15;
+    const scored = rounds.map((q, i) => {
+      const cls = classifyRound(q);
+      const tierBase = (7 - cls.tier) * 100;
+      const prefBonus = preferredTracks && preferredTracks.has(q.category) ? 15 : 0;
       const jitter = ((hashSeed(q.id + ':' + seed) + i * 31) % 1000) / 1000;
-      return priority + jitter;
-    };
+      return { q, cls, score: tierBase + prefBonus + jitter };
+    });
 
-    const ranked = rounds
-      .map((q, i) => ({ q, score: scoreRound(q, i) }))
+    const srItems = scored
+      .filter(x => x.cls.isSR)
+      .sort((a, b) => a.cls.tier - b.cls.tier || b.score - a.score)
+      .map(x => x.q);
+
+    const freshItems = scored
+      .filter(x => !x.cls.isSR)
       .sort((a, b) => b.score - a.score)
       .map(x => x.q);
 
-    const chosen = [];
-    const usedTracks = new Set();
-    for (const q of ranked) {
+    const chosen = srItems.slice(0, 4);
+    const usedTracks = new Set(chosen.map(q => q.category));
+
+    for (const q of freshItems) {
       if (chosen.length >= 4) break;
       if (!usedTracks.has(q.category)) {
         chosen.push(q);
         usedTracks.add(q.category);
       }
     }
-    for (const q of ranked) {
+    for (const q of freshItems) {
       if (chosen.length >= 4) break;
       if (!chosen.includes(q)) chosen.push(q);
     }
@@ -145,24 +191,28 @@ function weeklyView() {
       systemId: systems[sysIdx].id,
       startQuizzes: state.quizzes || 0,
       designDone: false,
-      refreshCount: forceSeedOffset
+      refreshCount: forceSeedOffset,
+      srSig: currentSrSignature()
     };
   }
 
   function ensurePack() {
     const p = state.weeklyPack;
+    const srSig = currentSrSignature();
     const valid = p && p.week === weekInfo.key &&
       Array.isArray(p.roundIds) && p.roundIds.length === 4 &&
       p.roundIds.every(id => !!byId(id)) &&
-      systems.some(s => s.id === p.systemId);
+      systems.some(s => s.id === p.systemId) &&
+      (p.srSig === srSig);
     if (!valid) {
-      state.weeklyPack = buildWeeklyPack(0);
+      state.weeklyPack = buildWeeklyPack(p && p.week === weekInfo.key ? (p.refreshCount || 0) : 0);
       save();
     }
     return state.weeklyPack;
   }
 
   let pack = ensurePack();
+  let packFilter = 'all';
   let previewOpen = false;
   let cloudMsg = '';
   let cloudTone = '';
@@ -330,10 +380,18 @@ function weeklyView() {
   function renderWeekly() {
     pack = ensurePack();
     const packRounds = pack.roundIds.map(byId).filter(Boolean);
+    const classified = packRounds.map(q => ({ q, cls: classifyRound(q) }));
+    const srCount = classified.filter(x => x.cls.isSR).length;
+    const freshCount = classified.length - srCount;
+    const visibleRounds = packFilter === 'sr'
+      ? classified.filter(x => x.cls.isSR)
+      : packFilter === 'fresh'
+        ? classified.filter(x => !x.cls.isSR)
+        : classified;
     const sys = systems.find(s => s.id === pack.systemId) || systems[0];
     const designComplete = Boolean(pack.designDone) || (byId(sys.id) ? done(byId(sys.id)) : false);
     const quizComplete = (state.quizzes || 0) > (pack.startQuizzes || 0);
-    const doneRounds = packRounds.filter(done).length;
+    const doneRounds = classified.filter(x => done(x.q) && x.cls.key !== 'spaced-review').length;
     const totalDone = doneRounds + (designComplete ? 1 : 0) + (quizComplete ? 1 : 0);
     const pct = Math.round((totalDone / 6) * 100);
     const mailtoHref = `mailto:${encodeURIComponent(rem.email || 'josuangoc@gmail.com')}?subject=${encodeURIComponent(`MLQuest Weekly Study Pack (${weekInfo.key})`)}&body=${encodeURIComponent(buildDigestText())}`;
@@ -343,7 +401,7 @@ function weeklyView() {
         ${back('home', 'Practice')}
         <div class="row between" style="flex-wrap:wrap;gap:12px">
           <div>
-            <div class="eyebrow">Study cadence</div>
+            <div class="eyebrow">Study cadence · Spaced repetition</div>
             <h1>Weekly Plan &amp; Reminders</h1>
           </div>
           <span class="mlq-wk-badge week">${icon('clock', 15)} ${esc(weekInfo.key)} · ${esc(weekInfo.range)}</span>
@@ -360,23 +418,30 @@ function weeklyView() {
             <button type="button" class="btn small" id="wk-refresh">${icon('refresh', 15)} Rotate pack</button>
           </div>
           <div class="progress" aria-label="Weekly progress"><i style="width:${pct}%"></i></div>
+          <div class="mlq-sr-summary">
+            <span><strong>${srCount}</strong> spaced-repetition review${srCount === 1 ? '' : 's'} · <strong>${freshCount}</strong> fresh rotation</span>
+            <div class="mlq-sr-filters" role="group" aria-label="Filter weekly rounds">
+              <button type="button" class="mlq-sr-filter" data-wk-filter="all" aria-pressed="${packFilter === 'all'}">All (${classified.length})</button>
+              <button type="button" class="mlq-sr-filter" data-wk-filter="sr" aria-pressed="${packFilter === 'sr'}">Spaced (${srCount})</button>
+              <button type="button" class="mlq-sr-filter" data-wk-filter="fresh" aria-pressed="${packFilter === 'fresh'}">Fresh (${freshCount})</button>
+            </div>
+          </div>
 
           <div class="mlq-wk-list">
-            ${packRounds.map(q => {
-              const isDone = done(q);
-              const isMissed = state.missed.includes(q.id);
-              const statusNote = isDone ? 'Completed' : isMissed ? 'Missed in quiz · priority' : state.work[q.id] ? 'In progress' : 'Unseen';
-              return `<div class="mlq-wk-item ${isDone ? 'done' : ''}">
+            ${visibleRounds.length ? visibleRounds.map(({ q, cls }) => {
+              const isDone = done(q) && cls.key !== 'spaced-review';
+              const ctaLabel = cls.key === 'spaced-review' ? 'Review again' : isDone ? 'Review' : 'Practice';
+              return `<div class="mlq-wk-item ${isDone ? 'done' : ''}" data-sr-tier="${cls.key}">
                 <div class="mlq-wk-item-main">
                   <span class="mlq-wk-check" aria-hidden="true">${isDone ? '✓' : ''}</span>
                   <div>
-                    <div class="mlq-wk-item-title">${esc(q.title)}</div>
-                    <div class="mlq-wk-item-sub">${esc(q.category)} · ${esc(q.difficulty)} · ${esc(statusNote)}</div>
+                    <div class="mlq-wk-item-title">${esc(q.title)}<span class="mlq-sr-badge ${cls.key}">${esc(cls.badge)}</span></div>
+                    <div class="mlq-wk-item-sub">${esc(q.category)} · ${esc(q.difficulty)} · ${q.minutes} min</div>
                   </div>
                 </div>
-                <button type="button" class="btn small" data-open-round="${esc(q.id)}">${isDone ? 'Review' : 'Practice'} ${icon('arrow', 15)}</button>
+                <button type="button" class="btn small" data-open-round="${esc(q.id)}">${ctaLabel} ${icon('arrow', 15)}</button>
               </div>`;
-            }).join('')}
+            }).join('') : `<p class="muted" style="font-size:14px;padding:8px 4px">No rounds in this filter yet.</p>`}
 
             <div class="mlq-wk-item ${designComplete ? 'done' : ''}">
               <div class="mlq-wk-item-main">
@@ -487,6 +552,12 @@ function weeklyView() {
 
     app.querySelectorAll('[data-open-round]').forEach(btn => {
       btn.addEventListener('click', () => go('round/' + btn.dataset.openRound));
+    });
+    app.querySelectorAll('[data-wk-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        packFilter = btn.dataset.wkFilter;
+        renderWeekly();
+      });
     });
     $('#wk-open-design')?.addEventListener('click', () => go('design/' + sys.id));
     $('#wk-open-quiz')?.addEventListener('click', () => go('quiz'));

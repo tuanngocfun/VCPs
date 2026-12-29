@@ -80,24 +80,174 @@ function profile(){
     <div class="progress"><i style="width:${totalXP()%250/2.5}%"></i></div>
     <p>${n} of ${rounds.length} rounds completed · ${state.quizzes} quizzes finished · ${streak()} day streak</p>
     <p class="muted">Complete an interview round or get a quiz answer right to extend your streak. Each round and each quiz question awards XP once.</p>
-    <div class="row" style="flex-wrap:wrap;margin:14px 0"><button class="btn" onclick="go('bank/saved')">${icon('save')} Saved questions (${state.saved.length})</button><button class="btn" onclick="go('weekly')">${icon('clock')} Weekly Plan &amp; Email Reminders</button></div>
+    <div class="row" style="flex-wrap:wrap;margin:14px 0"><button class="btn" onclick="go('bank/saved')">${icon('save')} Saved questions (${state.saved.length})</button><button class="btn" onclick="go('weekly')">${icon('clock')} Weekly Plan &amp; Reminders</button></div>
     <label class="setting"><input type="checkbox" onchange="motion(this.checked)" ${quiet()?'checked':''}> Reduce motion</label>
-    <p class="muted">${stored?'Notes and progress stay in this browser. Keep a copy of your notes before moving the file or clearing browser data.':'Storage unavailable. Progress lasts until you reload this page.'}</p>
-    <button class="btn small" onclick="exportNotes()">Download notes (.md)</button>`);
+    <p class="muted">${stored?'Notes and progress stay in this browser. Export progress JSON to transfer between devices or back up your study log.':'Storage unavailable. Progress lasts until you reload this page.'}</p>
+    <div class="modal-tools">
+      <div class="modal-tools-title">Transfer &amp; Export</div>
+      <button class="btn small" onclick="exportProgress()">Export progress (.json)</button>
+      <button class="btn small" onclick="$('#import-progress-file').click()">Import progress (.json)</button>
+      <input type="file" id="import-progress-file" accept="application/json,.json" hidden onchange="importProgress(this)">
+      <button class="btn small" onclick="exportNotes()">Download notes (.md)</button>
+      <button class="btn small" onclick="exportLatex()">Download LaTeX (.tex)</button>
+      <button class="btn small" onclick="printSheet()">Print / Save PDF</button>
+    </div>`);
+}
+function triggerDownload(filename,content,mime){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([content],{type:mime}));
+ a.download=filename;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function exportNotes(){
  const notes=rounds.filter(q=>state.work[q.id]).map(q=>{
   const w=state.work[q.id]; return `## ${q.title}\n\n${q.prompt}\n\n`+q.stages.map((s,i)=>`### ${s.name}\n\n${w.notes[i]||''}\n\n`).join('')+`### Follow-up\n\n${w.final||''}\n\n[Reference](${q.url})`;
  });
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['# MLQuest practice notes\n\n'+notes.join('\n\n')],{type:'text/markdown'}));a.download='mlquest-notes.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ triggerDownload('mlquest-notes.md','# MLQuest practice notes\n\n'+notes.join('\n\n'),'text/markdown;charset=utf-8');
+ toast('Downloaded mlquest-notes.md');
+}
+function exportProgress(){
+ const payload=JSON.stringify({version:1,exportedAt:new Date().toISOString(),state},null,2);
+ triggerDownload('mlquest-progress.json',payload,'application/json;charset=utf-8');
+ toast('Exported mlquest-progress.json');
+}
+function importProgress(input){
+ const file=input&&input.files&&input.files[0];
+ if(!file)return;
+ const reset=()=>{try{input.value='';}catch{}};
+ const applyText=txt=>{
+  try{
+   const parsed=JSON.parse(txt);
+   const src=parsed&&typeof parsed==='object'&&parsed.state&&typeof parsed.state==='object'?parsed.state:parsed;
+   const valid=src&&typeof src==='object'&&!Array.isArray(src)
+     &&src.work&&typeof src.work==='object'&&!Array.isArray(src.work)
+     &&Array.isArray(src.saved)
+     &&src.wins&&typeof src.wins==='object'&&!Array.isArray(src.wins)
+     &&Array.isArray(src.days);
+   if(!valid)throw new Error('Invalid progress format');
+   const nextWork={...state.work};
+   for(const [id,entry] of Object.entries(src.work)){
+    if(!entry||typeof entry!=='object'||Array.isArray(entry))continue;
+    const prev=nextWork[id];
+    if(!prev||(Number(entry.when)||0)>=(Number(prev.when)||0)){
+     nextWork[id]=entry;
+    }
+   }
+   state.work=nextWork;
+   state.saved=Array.from(new Set([...state.saved,...src.saved.filter(x=>typeof x==='string')]));
+   state.wins={...state.wins,...src.wins};
+   state.days=Array.from(new Set([...state.days,...src.days.filter(d=>typeof d==='number'&&Number.isFinite(d))])).sort((a,b)=>a-b);
+   state.missed=Array.from(new Set([...(Array.isArray(state.missed)?state.missed:[]),...(Array.isArray(src.missed)?src.missed.filter(x=>typeof x==='string'):[])]));
+   if(typeof src.quizzes==='number'&&Number.isFinite(src.quizzes))state.quizzes=Math.max(state.quizzes||0,src.quizzes);
+   if(src.reminder&&typeof src.reminder==='object')state.reminder=src.reminder;
+   if(typeof src.quiet==='boolean')state.quiet=src.quiet;
+   if(typeof src.firstDay==='number'&&Number.isFinite(src.firstDay))state.firstDay=state.firstDay?Math.min(state.firstDay,src.firstDay):src.firstDay;
+   if(typeof src.pick==='string')state.pick=src.pick;
+   if(typeof src.pickDay==='number'&&Number.isFinite(src.pickDay))state.pickDay=src.pickDay;
+   save();topbar();render();
+   toast(`Imported progress (${Object.keys(src.work).length} rounds)`);
+  }catch{
+   toast('Could not import JSON — check file format');
+  }finally{reset();}
+ };
+ if(typeof file.text==='function'){file.text().then(applyText,()=>{toast('Could not read file');reset();});}
+ else{const fr=new FileReader();fr.onload=()=>applyText(String(fr.result||''));fr.onerror=()=>{toast('Could not read file');reset();};fr.readAsText(file);}
+}
+function texEsc(s){
+ return String(s??'')
+  .replace(/\\/g,'\\textbackslash{}')
+  .replace(/([{}#$&_])/g,'\\$1')
+  .replace(/%/g,'\\%')
+  .replace(/~/g,'\\textasciitilde{}')
+  .replace(/\^/g,'\\textasciicircum{}')
+  .replace(/→/g,'$\\to$')
+  .replace(/—/g,'---')
+  .replace(/–/g,'--')
+  .replace(/×/g,'$\\times$')
+  .replace(/·/g,'$\\cdot$')
+  .replace(/≥/g,'$\\ge$')
+  .replace(/≤/g,'$\\le$')
+  .replace(/≈/g,'$\\approx$')
+  .replace(/±/g,'$\\pm$')
+  .replace(/∞/g,'$\\infty$')
+  .replace(/[“”]/g,'"')
+  .replace(/[‘’]/g,"'");
+}
+function buildLatexDoc(){
+ const active=rounds.filter(q=>state.work[q.id]||state.saved.includes(q.id));
+ const list=active.length?active:rounds;
+ const cleanVerb=s=>String(s??'').replace(/\\end\{verbatim\}/g,'\\end {verbatim}');
+ const blocks=list.map(q=>{
+  const w=state.work[q.id];
+  const parts=[
+   `\\section{${texEsc(q.title)}}`,
+   `\\noindent\\textit{${texEsc(q.category)} $\\cdot$ ${texEsc(q.difficulty)} $\\cdot$ ${q.minutes} min}`,
+   `\\subsection*{Prompt}\n${texEsc(q.prompt)}`
+  ];
+  if(q.math&&q.math.trim()){
+   parts.push(`\\subsection*{Key Formulation}\n\\[\n${q.math.trim()}\n\\]`);
+  }
+  if(Array.isArray(q.progression)&&q.progression.length){
+   const items=q.progression.map(st=>`  \\item \\textbf{${texEsc(st.stage)}}: ${texEsc(st.summary)}`).join('\n');
+   parts.push(`\\subsection*{Brute-Force to SOTA Progression}\n\\begin{enumerate}\n${items}\n\\end{enumerate}`);
+  }
+  if(q.solution&&q.solution.trim()){
+   parts.push(`\\subsection*{Worked Solution}\n${texEsc(q.solution)}`);
+  }
+  if(q.pseudocode&&q.pseudocode.trim()){
+   parts.push(`\\subsection*{Pseudocode}\n\\begin{verbatim}\n${cleanVerb(q.pseudocode.trim())}\n\\end{verbatim}`);
+  }
+  if(q.code&&q.code.trim()){
+   parts.push(`\\subsection*{Reference Code}\n\\begin{verbatim}\n${cleanVerb(q.code.trim())}\n\\end{verbatim}`);
+  }
+  if(w){
+   const stageNotes=q.stages.map((s,i)=>w.notes&&w.notes[i]&&w.notes[i].trim()?`\\textbf{${texEsc(s.name)}:} ${texEsc(w.notes[i].trim())}`:'').filter(Boolean);
+   if(w.final&&w.final.trim())stageNotes.push(`\\textbf{Follow-up:} ${texEsc(w.final.trim())}`);
+   if(stageNotes.length)parts.push(`\\subsection*{Personal Notes}\n${stageNotes.join('\n\n')}`);
+  }
+  if(q.url){
+   parts.push(`\\noindent\\textbf{Reference:} \\href{${q.url.replace(/%/g,'\\%').replace(/#/g,'\\#')}}{${texEsc(q.ref||q.url)}}`);
+  }
+  return parts.join('\n\n');
+ }).join('\n\n\\clearpage\n\n');
+ return [
+  '\\documentclass[11pt]{article}',
+  '\\usepackage[margin=0.9in]{geometry}',
+  '\\usepackage{amsmath,amssymb}',
+  '\\usepackage[hidelinks]{hyperref}',
+  '\\usepackage{listings}',
+  '\\usepackage[T1]{fontenc}',
+  '\\usepackage[utf8]{inputenc}',
+  '\\title{MLQuest Interview Study Cheat Sheet}',
+  `\\author{Generated from MLQuest (${list.length} round${list.length===1?'':'s'})}`,
+  '\\date{\\today}',
+  '\\begin{document}',
+  '\\maketitle',
+  '\\tableofcontents',
+  '\\clearpage',
+  blocks,
+  '\\end{document}',
+  ''
+ ].join('\n');
+}
+function exportLatex(){
+ triggerDownload('mlquest-cheatsheet.tex',buildLatexDoc(),'application/x-tex;charset=utf-8');
+ toast('Downloaded mlquest-cheatsheet.tex');
+}
+function printSheet(){
+ if(modal.open)modal.close();
+ setTimeout(()=>window.print(),60);
 }
 const quiet=()=>state.quiet??matchMedia('(prefers-reduced-motion: reduce)').matches;
 function motion(value){state.quiet=value;document.body.classList.toggle('still',value);save();if($('#motion'))$('#motion').innerHTML=icon(value?'play':'pause',16)}
 function topbar(){
- const nav=[['home','grid','Practice'],['quiz','game','Quiz Arena'],['design','network','System Design'],['notes','book','Field Notes']];
+ const nav=[['home','grid','Practice'],['quiz','game','Quiz Arena'],['design','network','System Design'],['notes','book','Field Notes'],['weekly','clock','Weekly']];
  const page=location.hash.slice(1).split('/')[0];
  $('#top').innerHTML=`<a class="brand" href="#home">${pixel('logo',37)}<span>ML<span>Quest</span></span></a>
- <nav aria-label="Main">${nav.map(([p,i,t])=>`<a href="#${p}" ${p===(['quiz','design','notes'].includes(page)?page:'home')?'aria-current="page"':''}>${icon(i)}${t}</a>`).join('')}</nav>
+ <nav aria-label="Main">${nav.map(([p,i,t])=>`<a href="#${p}" ${p===(['quiz','design','notes','weekly'].includes(page)?page:'home')?'aria-current="page"':''}>${icon(i)}${t}</a>`).join('')}</nav>
  <button class="stats row" onclick="profile()" aria-label="Your progress and settings"><span title="Day streak">${pixel('fire',19)}${streak()}</span><span>${pixel('xp',18)}${totalXP()} XP</span><span class="avatar">${pixel('avatar',32)}</span>${icon('down',15)}</button>`;
 }
 function meta(q,showXP=false){

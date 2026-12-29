@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { ROUNDS_CATALOG, SYSTEMS_CATALOG } from './catalog.generated.mjs';
 
 export const config = {
   schedule: '0 * * * *'
@@ -6,49 +7,6 @@ export const config = {
 
 const STORE_NAME = 'mlquest-reminders';
 const CONFIG_KEY = 'config';
-
-const ROUNDS_CATALOG = [
-  { id: 'nucleus', title: 'Top-p sampling', category: 'Coding', difficulty: 'Medium' },
-  { id: 'kmeans', title: 'K-means from scratch', category: 'Foundations', difficulty: 'Medium' },
-  { id: 'uniform', title: 'Sum of two uniforms', category: 'Foundations', difficulty: 'Easy' },
-  { id: 'rlvr', title: 'From tokens to rewards', category: 'Foundations', difficulty: 'Medium' },
-  { id: 'ppo', title: 'PPO or GRPO?', category: 'Research', difficulty: 'Hard' },
-  { id: 'rope', title: 'How attention sees order', category: 'Deep learning', difficulty: 'Medium' },
-  { id: 'batchnorm', title: 'Synchronize batch statistics', category: 'Deep learning', difficulty: 'Hard' },
-  { id: 'regularization', title: 'Close a generalization gap', category: 'Foundations', difficulty: 'Easy' },
-  { id: 'nan', title: 'Find the first NaN', category: 'Deep learning', difficulty: 'Medium' },
-  { id: 'leakage', title: 'Catch a cheating decoder', category: 'Coding', difficulty: 'Medium' },
-  { id: 'contrastive', title: 'Match images to captions', category: 'Coding', difficulty: 'Medium' },
-  { id: 'packing', title: 'Pack a training batch', category: 'Coding', difficulty: 'Hard' },
-  { id: 'clone', title: 'Clone a cyclic graph', category: 'Coding', difficulty: 'Easy' },
-  { id: 'workers', title: 'Score rewards concurrently', category: 'Coding', difficulty: 'Hard' },
-  { id: 'disagreement', title: 'Defend a disputed result', category: 'Behavioral', difficulty: 'Easy' },
-  { id: 'threshold', title: 'Spend a review budget', category: 'Foundations', difficulty: 'Medium' },
-  { id: 'experiment', title: 'Design a search experiment', category: 'Research', difficulty: 'Hard' },
-  { id: 'ddp', title: 'Weight gradients across devices', category: 'Systems', difficulty: 'Hard' },
-  { id: 'pairs', title: 'Score an unordered pair', category: 'Research', difficulty: 'Medium' },
-  { id: 'experiment-setback', title: 'Withdraw a promising result', category: 'Behavioral', difficulty: 'Medium' },
-  { id: 'coach-debug', title: 'Coach a struggling teammate', category: 'Behavioral', difficulty: 'Easy' },
-  { id: 'unclear-brief', title: 'Define a late delivery', category: 'Behavioral', difficulty: 'Medium' },
-  { id: 'release-guard', title: 'Hold a risky rollout', category: 'Behavioral', difficulty: 'Hard' },
-  { id: 'exec-brief', title: 'Brief the leadership team', category: 'Behavioral', difficulty: 'Medium' },
-  { id: 'cache', title: 'Size a KV cache', category: 'Systems', difficulty: 'Medium' },
-  { id: 'music', title: 'One song at login', category: 'Systems', difficulty: 'Hard' },
-  { id: 'grpo', title: 'Train a math solver', category: 'Research', difficulty: 'Hard' },
-  { id: 'eta', title: 'Parcel delivery ETA', category: 'Systems', difficulty: 'Medium' },
-  { id: 'rag', title: 'Research copilot', category: 'Systems', difficulty: 'Hard' },
-  { id: 'kl', title: 'Forward vs reverse KL', category: 'Foundations', difficulty: 'Medium' },
-  { id: 'flash-attn', title: 'Tile FlashAttention', category: 'Deep learning', difficulty: 'Hard' },
-  { id: 'lora', title: 'LoRA & QLoRA math', category: 'Deep learning', difficulty: 'Medium' },
-  { id: 'spec-decode', title: 'Speculative decoding', category: 'Systems', difficulty: 'Hard' }
-];
-
-const SYSTEMS_CATALOG = [
-  { id: 'music', title: 'One song at login' },
-  { id: 'grpo', title: 'Train a math solver' },
-  { id: 'eta', title: 'Parcel delivery ETA' },
-  { id: 'rag', title: 'Research copilot' }
-];
 
 function getIsoWeek(date = new Date()) {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -132,7 +90,7 @@ export default async () => {
     return new Response('Skipped: RESEND_API_KEY missing.');
   }
 
-  const siteUrl = (process.env.URL || process.env.DEPLOY_PRIME_URL || '').replace(/\/$/, '');
+  const siteUrl = (process.env.SITE_URL || process.env.URL || process.env.DEPLOY_PRIME_URL || '').replace(/\/$/, '');
   const { rounds, system } = pickWeeklyPack(weekInfo, cfg.tracks);
   const unsubUrl = `${siteUrl}/.netlify/functions/reminder-config?unsubscribe=${encodeURIComponent(cfg.unsubscribeToken || '')}`;
   const weeklyUrl = `${siteUrl}/#weekly`;

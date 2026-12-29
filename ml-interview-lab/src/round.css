@@ -6,6 +6,27 @@
 .round-top-actions{gap:10px;flex-wrap:wrap}
 .round-c4-btn{background:var(--soft);color:#4f2ebf;border-color:#c4b2ff}
 .round-c4-btn:hover:enabled{background:#e5dcff;border-color:#9e82ff}
+.round-mock-toggle.is-live{background:#fff4d8;border-color:#ebb444;color:#6c4200}
+
+/* Mock Interview Timer Bar & Debrief Card */
+.round-mock-bar{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#faf9ff;border-color:#d8cffb}
+.round-mock-left,.round-mock-controls,.round-mock-presets{gap:8px;flex-wrap:wrap}
+.round-mock-badge{display:inline-flex;align-items:center;justify-content:center;min-width:86px;padding:6px 13px;border-radius:10px;background:#eef0fa;border:1.5px solid #d5d8ec;font-family:Outfit,sans-serif;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+.round-mock-badge.is-live{background:#ede7ff;border-color:#a68eff;color:#4625b8}
+.round-mock-badge.is-warn{background:#fff4d8;border-color:#ebb444;color:#7c4d00}
+.round-mock-badge.is-over{background:#ffe6ec;border-color:#e86a88;color:#9d1638}
+.round-mock-preset{padding:6px 11px;border-radius:9px;border:1.5px solid var(--line);background:#fff;font-size:13px;font-weight:750;color:#4b5070}
+.round-mock-preset:hover:enabled{border-color:#b9a8ff;background:#f5f2ff}
+.round-mock-preset.is-selected{background:var(--soft);border-color:var(--purple);color:#4f2ebf}
+.round-mock-hint-warn{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%;padding:11px 14px;border-radius:11px;background:#fff7e3;border:1.5px solid #f0c96d;color:#6c4300;font-size:14px;font-weight:700}
+
+.round-debrief-card{padding:20px 22px;background:linear-gradient(180deg,#f5f2ff 0%,#ffffff 100%);border-color:#cbbcff;display:flex;flex-direction:column;gap:14px}
+.round-debrief-head{gap:10px;flex-wrap:wrap}
+.round-debrief-head h3{margin:4px 0 0}
+.round-debrief-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.round-debrief-stat{background:#fff;border:1px solid #dfe1f2;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.round-debrief-stat small{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.round-debrief-stat strong{font-family:Outfit,sans-serif;font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
 
 .round-header{display:flex;flex-direction:column;gap:10px}
 .round-header h1{margin:0}
@@ -117,6 +138,17 @@
 .round-gate-actions{margin-top:6px;gap:10px;flex-wrap:wrap}
 .round-solution-body{font-size:15.5px;color:#252946;max-width:78ch}
 
+/* Brute-Force -> SOTA Engineering Progression */
+.round-progression-box{margin-top:20px;background:#faf9ff;border:1px solid #ded8fa;border-radius:15px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.round-prog-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.round-prog-step{position:relative;background:#fff;border:1.5px solid #e1dff4;border-radius:13px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+.round-prog-step:last-child{background:linear-gradient(180deg,#f2fbf8 0%,#ffffff 100%);border-color:var(--round-mint-line)}
+.round-prog-step-head{gap:9px;align-items:center}
+.round-prog-num{flex:none;font-family:Outfit,sans-serif;font-size:12px;font-weight:850;padding:3px 8px;border-radius:7px;background:var(--soft);color:#5032c2;font-variant-numeric:tabular-nums}
+.round-prog-step:last-child .round-prog-num{background:var(--round-mint-soft);color:var(--round-mint)}
+.round-prog-step-head strong{font-family:Outfit,sans-serif;font-size:15.5px;font-weight:750;color:var(--ink)}
+.round-prog-step p{font-size:14px;line-height:1.55;color:#343857}
+
 .round-math-box{margin-top:20px;background:#f8f9ff;border:1px solid #dce0f4;border-radius:14px;padding:16px 20px}
 .round-math{margin-top:10px;overflow-x:auto;overflow-y:hidden;padding:6px 2px;max-width:100%}
 .round-math .katex-display{margin:0}
@@ -124,6 +156,10 @@
 .round-code-box{margin-top:20px;border:1px solid #d7daee;border-radius:14px;overflow:hidden;background:#191a33;color:#f2f3ff}
 .round-code-head{padding:10px 14px;background:#222444;border-bottom:1px solid #32355e;gap:10px;flex-wrap:wrap}
 .round-code-head .round-sublabel{color:#cabaff}
+.round-code-tabs{display:inline-flex;gap:6px;flex-wrap:wrap}
+.round-code-tab{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:750;color:#b8bce0;background:transparent;border:1px solid transparent;transition:background .15s,color .15s,border-color .15s}
+.round-code-tab:hover{color:#fff;background:#2d3057}
+.round-code-tab.is-active{background:#6944eb;color:#fff;border-color:#8a6cff}
 .round-copy-btn{background:#2d3057;color:#fff;border-color:#454a7d;min-height:34px;padding:5px 12px;font-size:13px}
 .round-copy-btn:hover:enabled{background:#3a3e6e;border-color:#856cff}
 .round-copy-btn.is-copied{background:var(--round-mint);border-color:#26a58e;color:#fff}
@@ -161,6 +197,8 @@
 @media(max-width:860px){
   .round-brief-grid{grid-template-columns:1fr;gap:16px}
   .round-stepper{grid-template-columns:1fr;gap:8px}
+  .round-prog-steps{grid-template-columns:1fr}
+  .round-debrief-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:600px){
   .round{gap:16px}
