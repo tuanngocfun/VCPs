@@ -600,5 +600,263 @@
       "correct": 1,
       "why": "Holding training FLOPs, inference token budget, prompt template, and decontamination strictly equal isolates whether the loss itself improves reasoning beyond extra compute and noise."
     }
+  },
+  {
+    "id": "grpo-variants",
+    "title": "GRPO variants: DAPO, Dr. GRPO, GSPO & CISPO",
+    "category": "Research",
+    "difficulty": "Hard",
+    "minutes": 22,
+    "scenario": "Your post-training team is scaling verifiable RL (RLVR) on a 235B-A22B Mixture-of-Experts (MoE) reasoning model using vanilla GRPO. Midway through training, wrong completions balloon to 2× the length of right ones, policy entropy collapses toward zero, near-trivial prompts spike gradient norms, and MoE routing churn causes sudden KL blowups.",
+    "prompt": "Diagnose the mathematical biases and MoE instability in vanilla GRPO, derive the exact 2025 fixes from Dr. GRPO, DAPO, GSPO, and CISPO, and implement a unified PyTorch RLVR policy loss supporting all five variants.",
+    "stages": [
+      {
+        "name": "Fix length bias & entropy collapse (Dr. GRPO & DAPO)",
+        "ask": "Why does vanilla GRPO reward wrong completions for rambling longer, over-weight low-variance prompts, and suffer rapid entropy collapse?",
+        "context": "Vanilla GRPO normalizes advantages by 1/std(r), averages token losses inside each rollout by 1/|y_i| before averaging over the group, clips symmetrically with [1 - ε, 1 + ε] (ε = 0.2), and keeps groups where all G rollouts score 0 or 1.",
+        "task": "Derive Dr. GRPO's removal of 1/std(r) and per-sample 1/|y_i| normalization, and specify DAPO's four fixes: Clip-Higher, Dynamic Sampling, token-level policy gradient loss, and overlong reward shaping.",
+        "hints": [
+          "Check the sign of Â_i when a completion is wrong (Â_i < 0): dividing a negative sequence loss by |y_i| shrinks the per-token penalty as |y_i| grows, inadvertently rewarding longer wrong answers.",
+          "Inspect 1/std(r) on easy or hard prompts where 7/8 or 1/8 rollouts succeed: tiny group std amplifies their advantage scale far above medium-difficulty prompts (std ≈ 0.5), biasing gradients toward extreme prompts.",
+          "Compare symmetric clipping on a rare exploration token (p = 0.01 can only climb to 0.012 per step) versus a confident token (p = 0.90 can drop to 0.72): DAPO raises ε_high > ε_low (e.g., 0.28 vs 0.20), drops all-0/all-1 zero-variance groups via Dynamic Sampling, normalizes at the token level (or constant L_max in Dr. GRPO), and applies soft overlong penalties."
+        ]
+      },
+      {
+        "name": "Stabilize MoE RL with sequence ratios (GSPO)",
+        "ask": "Even with Dr. GRPO and DAPO fixes, why does token-level importance sampling destabilize Mixture-of-Experts (MoE) RL, and how does GSPO fix it?",
+        "context": "In a sparse MoE model (e.g., 128 experts, top-8 routing), a tiny parameter step flips expert assignments on individual tokens between rollout (π_old) and update (π_θ), causing massive token-level ratio r_{i,t} variance even when sequence-level behavior barely shifted.",
+        "task": "Explain the mismatch between sequence-level rewards and token-level importance weights, then derive GSPO's sequence-level geometric-mean importance ratio s_i(θ) and sequence-level clipping.",
+        "hints": [
+          "Verifiable rewards grade the entire sequence y_i, yet GRPO applies importance ratios r_{i,t} independently per token without accounting for off-policy prefix drift.",
+          "A raw product of ratios Π_t r_{i,t} across 8,000 tokens explodes or underflows exponentially with length; taking the geometric mean (length-normalized mean log-ratio inside exp) keeps the ratio scale invariant to |y_i|.",
+          "Define s_i(θ) = exp((1/|y_i|) Σ_t log(π_θ(y_{i,t}|x,y_{i,<t}) / π_old(y_{i,t}|x,y_{i,<t}))) and clip s_i(θ) at the sequence level so MoE single-token routing jitter averages out instead of triggering chaotic token-level spikes."
+        ]
+      },
+      {
+        "name": "Preserve reflection token gradients (CISPO)",
+        "ask": "Why does standard PPO/GRPO/DAPO clipping silence rare backtracking tokens ('Wait', 'Aha', 'However') during long-CoT RL, and how does CISPO keep their gradients alive?",
+        "context": "In long Chain-of-Thought trajectories, 95% of tokens are routine syntax with p ≈ 0.99, while a handful of pivotal reflection tokens start at low probability and quickly cross r_t > 1 + ε_high during multi-step off-policy updates.",
+        "task": "Differentiate min(r_t Â_t, clip(r_t) Â_t) when r_t > 1 + ε_high and Â_t > 0, then derive CISPO's stop-gradient clipped importance-sampling objective (MiniMax-M1).",
+        "hints": [
+          "When Â_t > 0 and r_t > 1 + ε_high, min(r_t Â_t, (1 + ε_high) Â_t) selects the constant branch (1 + ε_high) Â_t—what is its derivative with respect to θ?",
+          "Hard PPO clipping zeroes out the gradient completely on those exact high-leverage reflection tokens whenever they move fast enough to trigger the clip ceiling.",
+          "CISPO replaces the clipped min with sg(clip(r_t, 1 - ε_low, 1 + ε_high)) · Â_t · log π_θ(y_t|x,y_{<t}): the importance weight is capped inside stop-gradient, so the update step stays bounded while ∇_θ log π_θ remains non-zero for every token."
+        ]
+      }
+    ],
+    "solution": "Vanilla GRPO made critic-free RLVR practical, but scaling it to long Chain-of-Thought (CoT) and Mixture-of-Experts (MoE) models exposed four structural flaws—each directly fixed by 2025 frontier variants:\n\n1. Dr. GRPO (Liu et al., 2025) targets response-length and prompt-difficulty biases. In vanilla GRPO, averaging token losses by 1/|y_i| inside each rollout creates asymmetric length pressure: for a correct response (Â_i > 0), shorter answers get larger per-token reward, whereas for an incorrect response (Â_i < 0), longer answers dilute the per-token penalty—actively encouraging wrong rollouts to ramble. Dividing centered rewards by std(r) also over-weights easy or hard prompts with tiny variance relative to medium-difficulty prompts (std ≈ 0.5). Dr. GRPO removes 1/std(r) (using pure r_i - mean(r)) and replaces 1/|y_i| with a fixed constant 1/L_max, yielding an unbiased policy-gradient estimator.\n\n2. DAPO (ByteDance Seed, arXiv:2503.14476) solves entropy collapse and wasted compute at scale via four components: (a) Clip-Higher decouples clip bounds into [1 - ε_low, 1 + ε_high] (e.g., ε_low = 0.20, ε_high = 0.28), giving low-probability exploration tokens headroom to grow without destabilizing high-probability token suppression; (b) Dynamic Sampling filters out prompt groups with zero reward variance (all-0 or all-1 rollouts) and resamples until every batch has active gradient signal; (c) Token-Level Policy Gradient Loss divides by total valid tokens across the group rather than per-sequence length so long chains carry proportionate weight; and (d) Overlong Reward Shaping applies a soft length penalty buffer instead of harsh truncation noise.\n\n3. GSPO (Qwen Team, arXiv:2507.18071) resolves MoE RL instability. Because verifiable rewards score full sequences while sparse MoE routing can flip active experts on individual tokens between π_old and π_θ, token-level importance ratios r_{i,t} exhibit massive variance and trigger training collapse. GSPO aligns the importance ratio with the sequence-level reward via a length-normalized geometric-mean sequence ratio: s_i(θ) = exp((1/|y_i|) Σ_t log(π_θ(y_{i,t}|x,y_{i,<t}) / π_old(y_{i,t}|x,y_{i,<t}))), applying clipping at the sequence level. Averaging log-ratios across the sequence cancels per-token MoE routing noise without the exponential explosion of raw sequence products.\n\n4. CISPO (MiniMax-M1, arXiv:2506.13585) fixes gradient starvation on rare reflection tokens ('Wait', 'Aha', 'However'). In PPO/GRPO/DAPO, once r_t > 1 + ε_high with Â_t > 0, the min operator selects the constant (1 + ε_high) Â_t, setting the token's gradient to identically zero—dropping learning signal on the exact self-correction forks that drive long-CoT gains. CISPO instead clips the importance-sampling weight inside a stop-gradient: L_CISPO = -E[sg(clip(r_t, 1 - ε_low, 1 + ε_high)) · Â_t · log π_θ(y_t|x,y_{<t})]. Update magnitude remains strictly bounded, while ∇_θ log π_θ stays non-zero on every token.",
+    "math": "s_i(\\theta) = \\exp\\!\\left(\\frac{1}{|y_i|}\\sum_{t=1}^{|y_i|}\\log\\frac{\\pi_\\theta(y_{i,t}\\mid x,y_{i,<t})}{\\pi_{\\text{old}}(y_{i,t}\\mid x,y_{i,<t})}\\right),\\qquad \\mathcal{L}_{\\text{CISPO}} = -\\mathbb{E}\\!\\left[\\operatorname{sg}\\!\\left(\\operatorname{clip}(r_t, 1-\\varepsilon_{\\text{low}}, 1+\\varepsilon_{\\text{high}})\\right)\\hat{A}_t\\,\\log\\pi_\\theta(y_t\\mid x,y_{<t})\\right]",
+    "pseudocode": "FUNCTION rlvr_group_step(prompts, policy, old_policy, variant):\n  // 1. Roll out G completions per prompt; DAPO Dynamic Sampling drops all-0/all-1 groups\n  groups = sample_groups(old_policy, prompts, G=16)\n  if variant in {DAPO, GSPO, CISPO}:\n    groups = [g for g in groups if 0 < mean(g.rewards) < 1]\n\n  // 2. Advantage normalization: Dr. GRPO removes 1/std(r) difficulty bias\n  for g in groups:\n    if variant == DR_GRPO:\n      g.adv = g.rewards - mean(g.rewards)\n    else:\n      g.adv = (g.rewards - mean(g.rewards)) / (std(g.rewards) + 1e-6)\n\n  // 3. Compute importance ratio and surrogate per variant\n  log_r = logp_theta - logp_old\n  if variant == GSPO:\n    seq_ratio = exp(masked_mean(log_r, dim=tokens))  // Sequence geometric mean\n    surr = min(seq_ratio * adv, clip(seq_ratio, 1 - eps_l, 1 + eps_h) * adv)\n    loss = -mean(surr)\n  elif variant == CISPO:\n    w = stop_grad(clip(exp(log_r), 1 - eps_l, 1 + eps_h))\n    loss = -sum(mask * w * adv * logp_theta) / sum(mask)\n  else: // GRPO (seq mean), Dr. GRPO (1/L_max), DAPO (token mean + Clip-Higher)\n    r = exp(log_r)\n    surr = min(r * adv, clip(r, 1 - eps_l, 1 + eps_h) * adv)\n    loss = -normalize(mask * surr, mode=variant)",
+    "code": "import torch\n\ndef rlvr_policy_loss(\n    logp_new: torch.Tensor,      # [B, G, T]\n    logp_old: torch.Tensor,      # [B, G, T]\n    rewards: torch.Tensor,       # [B, G]\n    resp_mask: torch.Tensor,     # [B, G, T] binary float mask\n    variant: str = \"dapo\",       # 'grpo' | 'dr_grpo' | 'dapo' | 'gspo' | 'cispo'\n    eps_low: float = 0.2,\n    eps_high: float = 0.28,\n    max_len: int = 4096,\n) -> tuple[torch.Tensor, dict[str, float]]:\n    eps_hi = eps_low if variant in {\"grpo\", \"dr_grpo\"} else eps_high\n    # Dynamic sampling mask: drop zero-variance groups (all-0 or all-1)\n    r_mean = rewards.mean(dim=-1, keepdim=True)\n    r_std = rewards.std(dim=-1, keepdim=True, unbiased=False)\n    active = (r_std > 1e-6).float() if variant in {\"dapo\", \"gspo\", \"cispo\"} else torch.ones_like(r_std)\n    mask = resp_mask * active.unsqueeze(-1)\n\n    # Advantage: Dr. GRPO drops 1/std(r) to avoid prompt-difficulty bias\n    if variant == \"dr_grpo\":\n        adv = (rewards - r_mean).unsqueeze(-1)\n    else:\n        adv = ((rewards - r_mean) / (r_std + 1e-6)).unsqueeze(-1)\n\n    log_ratio = (logp_new - logp_old.detach()).clamp(-20.0, 20.0)\n    tok_lens = mask.sum(dim=-1).clamp(min=1.0)\n    total_toks = mask.sum().clamp(min=1.0)\n\n    if variant == \"gspo\":\n        # Sequence-level geometric-mean ratio s_i(theta) stabilizes MoE routing shifts\n        seq_log_r = (log_ratio * mask).sum(dim=-1) / tok_lens\n        s_i = seq_log_r.exp()\n        adv_seq = adv.squeeze(-1)\n        surr = torch.minimum(s_i * adv_seq, s_i.clamp(1.0 - eps_low, 1.0 + eps_hi) * adv_seq)\n        seq_valid = (mask.sum(dim=-1) > 0).float()\n        loss = -(surr * seq_valid).sum() / seq_valid.sum().clamp(min=1.0)\n        clip_frac = ((s_i < 1.0 - eps_low) | (s_i > 1.0 + eps_hi)).float().mean().item()\n    elif variant == \"cispo\":\n        # Clipped IS weight inside stop-gradient: reflection tokens never get zero gradient\n        w_clipped = log_ratio.exp().clamp(1.0 - eps_low, 1.0 + eps_hi).detach()\n        loss = -(w_clipped * adv * logp_new * mask).sum() / total_toks\n        r = log_ratio.exp()\n        clip_frac = ((((r < 1.0 - eps_low) | (r > 1.0 + eps_hi)).float() * mask).sum() / total_toks).item()\n    else:\n        r = log_ratio.exp()\n        surr = torch.minimum(r * adv, r.clamp(1.0 - eps_low, 1.0 + eps_hi) * adv)\n        if variant == \"grpo\":\n            seq_loss = (surr * mask).sum(dim=-1) / tok_lens\n            loss = -seq_loss.mean()\n        elif variant == \"dr_grpo\":\n            loss = -(surr * mask).sum() / (rewards.numel() * float(max_len))\n        else:  # dapo token-level normalization\n            loss = -(surr * mask).sum() / total_toks\n        clip_frac = ((((r < 1.0 - eps_low) | (r > 1.0 + eps_hi)).float() * mask).sum() / total_toks).item()\n\n    return loss, {\"active_group_frac\": active.mean().item(), \"clip_frac\": clip_frac}",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Vanilla GRPO with symmetric ε = 0.2 clipping, per-sequence 1/|y_i| loss averaging, 1/std(r) advantage normalization, and unfiltered zero-variance prompt groups."
+      },
+      {
+        "stage": "2. Biases & entropy collapse",
+        "summary": "Dr. GRPO exposes and removes 1/|y_i| length bias (which rewards longer wrong answers) and 1/std(r) difficulty bias, while DAPO's Clip-Higher + Dynamic Sampling halt entropy collapse and dead batches."
+      },
+      {
+        "stage": "3. MoE routing & long-CoT limits",
+        "summary": "In sparse MoE models, token-level expert-routing shifts explode per-token importance ratios r_{i,t}; meanwhile, hard PPO clipping zeroes gradients on rare high-leverage reflection tokens ('Wait', 'Aha')."
+      },
+      {
+        "stage": "4. SOTA 2025–2026 recipe",
+        "summary": "Unbiased token/constant normalization + Dynamic Sampling + asymmetric Clip-Higher paired with GSPO sequence-level geometric-mean ratios (for MoE stability) or CISPO stop-gradient clipped IS weights (for long-CoT reflection preservation)."
+      }
+    ],
+    "follow": "Why does GSPO typically configure a much tighter clipping range (e.g., ε ≈ 3e-4 to 4e-4) than token-level GRPO/DAPO (ε ≈ 0.2)?",
+    "reply": "Because GSPO's sequence ratio s_i(θ) is the geometric mean across hundreds or thousands of tokens, its log-deviation (1/|y_i|) Σ_t log r_{i,t} averages out single-token noise and typically sits around 1e-4 to 1e-3—two orders of magnitude smaller than individual token ratios r_{i,t}. Reusing ε = 0.2 at the sequence level would almost never trigger clipping until the entire sequence distribution had catastrophically drifted.",
+    "rubric": [
+      "Derived Dr. GRPO's fixes for 1/|y_i| wrong-answer length inflation and 1/std(r) prompt-difficulty bias alongside DAPO's Clip-Higher and Dynamic Sampling",
+      "Explained MoE token-level routing ratio variance and derived GSPO's length-normalized sequence geometric-mean ratio s_i(θ)",
+      "Proved why PPO/GRPO min-clipping zeroes gradients on pivotal reflection tokens and derived CISPO's stop-gradient clipped IS weight objective"
+    ],
+    "ref": "DAPO · GSPO · MiniMax-M1 (CISPO) · Dr. GRPO",
+    "url": "https://arxiv.org/abs/2507.18071",
+    "quiz": {
+      "q": "How does CISPO (MiniMax-M1) prevent rare reflection tokens ('Wait', 'Aha', 'However') from losing gradient signal when their importance ratio exceeds 1 + ε_high?",
+      "options": [
+        "By removing clipping completely and relying solely on a large KL penalty",
+        "By applying clipping inside a stop-gradient weight sg(clip(r_t)) multiplied by Â_t · log π_θ(y_t), bounding step size without zeroing ∇_θ log π_θ",
+        "By multiplying each token's advantage by its inverse sequence length 1/|y_i|",
+        "By replacing the policy network with an explicit token-level value critic"
+      ],
+      "correct": 1,
+      "why": "Unlike PPO/GRPO's min(r_t Â_t, clip(r_t) Â_t)—which has identically zero derivative when clipped—CISPO detaches the clipped IS weight so every token still contributes a bounded non-zero log-policy gradient."
+    }
+  },
+  {
+    "id": "agentic-rl",
+    "title": "Multi-turn agentic RL: GRPO, GiGPO & SAO",
+    "category": "Research",
+    "difficulty": "Hard",
+    "minutes": 22,
+    "scenario": "Your agent post-training team is scaling RL across 15–40 turn coding and web-navigation trajectories (SWE-bench, ALFWorld, WebShop) inside Docker sandboxes. Applying single-turn GRPO stalls cluster utilization at 31% behind slow test-suite containers, leaks compiler stdout into policy losses, and blurs decisive early tool calls with late recovery hacks.",
+    "prompt": "Diagnose why single-turn GRPO breaks on multi-turn tool-using agents, derive GiGPO's critic-free anchor-state micro-advantages and SAO's single-rollout asynchronous skip-observation GAE, and implement both credit-assignment algorithms in PyTorch.",
+    "stages": [
+      {
+        "name": "Diagnose multi-turn GRPO failure modes",
+        "ask": "Why does naively porting single-turn math GRPO to 20-turn tool-using agents break credit assignment, loss computation, and cluster throughput?",
+        "context": "A multi-turn transcript interleaves policy-generated thoughts/tool calls with environment observations (shell stdout, pytest tracebacks, HTML snapshots), yields one sparse binary reward at episode end, and runs G = 8 rollouts per task synchronously.",
+        "task": "Analyze the three core breakdowns: sparse episode-only credit assignment, environment observation token leakage, and synchronous group-barrier straggler stalls.",
+        "hints": [
+          "Trace what uniform episode-level Â_i does across 25 turns: a wasted wrong grep on turn 3 and the exact bug-fixing edit on turn 18 receive the exact same advantage sign and magnitude.",
+          "Check which tokens were sampled from π_θ versus returned by the external sandbox: including observation tokens in the policy loss trains the model to increase/decrease likelihood of compiler output rather than its own actions.",
+          "Look at group synchronization across G = 8 containers: if 7 rollouts finish in 12 s and 1 hits a 120 s integration build, all 7 GPU slots idle behind the straggler before group advantage normalization can run."
+        ]
+      },
+      {
+        "name": "Critic-free step credit via anchor states (GiGPO)",
+        "ask": "How can you recover fine-grained step-level advantages across multi-turn trajectories without training a value critic or launching expensive extra tree-search rollouts?",
+        "context": "In structured multi-turn environments (ALFWorld, WebShop, deterministic repo navigation), multiple trajectories in the same prompt group frequently pass through identical intermediate environment states.",
+        "task": "Derive Group-in-Group Policy Optimization (GiGPO, Feng et al.): combine episode-level macro advantages with retroactive anchor-state micro-grouping across trajectories (Â_{i,t} = A^macro_i + ω A^micro_{i,t}).",
+        "hints": [
+          "Start by computing the standard group-normalized episode advantage A^macro_i across the G complete rollouts so global task success stays aligned.",
+          "Retroactively hash/match intermediate environment states across the already-sampled G trajectories: any state s visited by multiple (trajectory i, step t) pairs forms an Anchor State micro-group with zero extra environment calls.",
+          "Inside each anchor-state micro-group, normalize the downstream outcomes of the different actions taken from state s to get step-level A^micro_{i,t}, then combine Â_{i,t} = A^macro_i + ω A^micro_{i,t}."
+        ]
+      },
+      {
+        "name": "Eliminate stragglers asynchronously (SAO)",
+        "ask": "When long-horizon coding agents have extreme sandbox latency skew and unique trajectories with few repeated states, how does SAO eliminate group stalls while staying stable?",
+        "context": "In large-scale SWE-bench RL (e.g., GLM-5.2 SAO), container test times vary by 10–40× and trajectories diverge immediately after the first edit, so synchronous groups bottleneck GPUs and exact anchor-state collisions become sparse.",
+        "task": "Design Single-rollout Asynchronous Optimization (SAO): explain G = 1 streaming rollouts with a learned value critic, derive Skip-Observation GAE over masked action/observation streams, and specify double-sided clipping for off-policy staleness.",
+        "hints": [
+          "Dropping from G rollouts per prompt to G = 1 completely eliminates intra-group straggler barriers—completed trajectories stream straight to the learner while a learned critic V_φ replaces the group mean baseline.",
+          "In an interleaved token stream, observation tokens (mask = 0) are environment dynamics, not actions: Skip-Observation GAE computes TD residuals and λ-returns strictly across policy action tokens (mask = 1), skipping observation spans cleanly.",
+          "Because asynchronous rollouts arrive from lagged policy versions π_old, enforce strict double-sided token importance clipping (and staleness bounds) so off-policy trajectories cannot destabilize updates."
+        ]
+      }
+    ],
+    "solution": "Porting single-turn math GRPO straight into multi-turn tool-using agents fails along three axes: (1) Coarse credit assignment—a single binary episode reward broadcast across 15–40 turns gives identical credit to productive tool calls and lucky detours; (2) Observation token pollution—environment outputs (compiler stderr, search snippets, DOM text) are not sampled from π_θ, so failing to zero-mask them injects nonsensical gradients into policy optimization and value bootstrapping; and (3) Group-barrier stragglers—waiting for all G sandbox rollouts of a prompt before normalizing advantages leaves rollout and training GPUs idle whenever one container hits a slow build or timeout.\n\nGiGPO (Group-in-Group Policy Optimization, Feng et al., arXiv:2505.10978) solves step-level credit assignment while staying 100% critic-free and requiring zero extra rollouts. After collecting G trajectories for a prompt, GiGPO computes two hierarchical levels of advantage: first, the standard episode-level macro advantage A^macro_i comparing full-episode returns across the group; second, retroactive anchor-state grouping matches identical intermediate environment states s visited across different trajectories in the group. All steps departing from the same anchor state s form a local micro-group whose downstream discounted outcomes are normalized into a sharp step-level micro advantage A^micro_{i,t} (zero if a state is visited only once). Combining Â_{i,t} = A^macro_i + ω A^micro_{i,t} isolates exactly which action from a shared decision point drove success or failure.\n\nWhen environments have continuous, rapidly diverging states (like complex multi-file SWE-bench repositories) and severe container latency variance, SAO (Single-rollout Asynchronous Optimization, Tsinghua/Zhipu GLM-5.2) removes the group barrier altogether by sampling G = 1 rollout per prompt in an asynchronous streaming pipeline. Because there is no group baseline, SAO pairs the actor with a learned value critic V_φ and computes Skip-Observation GAE: environment observation tokens are masked out (m_t = 0) from both the policy loss and the GAE TD-bootstrapping chain, so value differences and (γλ) discounting flow cleanly across policy-generated action tokens (m_t = 1) without corrupting value estimates on deterministic stdout. Finally, because asynchronous rollouts arrive from older policy checkpoints, SAO enforces strict double-sided importance-ratio clipping (plus version-lag bounds) to remain stable under off-policy staleness.",
+    "math": "\\hat{A}_{i,t}^{\\text{GiGPO}} = A_i^{\\text{macro}} + \\omega\\,A_{i,t}^{\\text{micro}}(s_{i,t}),\\qquad \\delta_k = r_k + \\gamma V_\\phi(a_{k+1}) - V_\\phi(a_k),\\qquad \\hat{A}_k^{\\text{SAO}} = \\sum_{l \\ge 0}(\\gamma\\lambda)^l\\,\\delta_{k+l}",
+    "pseudocode": "ALGORITHM gigpo_hierarchical_advantages(trajectories, omega):\n  // Level 1: Episode-level macro advantage across G rollouts\n  R = [traj.episode_return for traj in trajectories]\n  A_macro = (R - mean(R)) / (std(R) + eps)\n\n  // Level 2: Retroactive Anchor-State micro-groups (zero extra rollouts)\n  buckets = defaultdict(list)\n  for i, traj in enumerate(trajectories):\n    for t, step in enumerate(traj.steps):\n      buckets[hash(step.env_state)].append((i, t, step.future_return))\n  for state_key, entries in buckets.items():\n    if len(entries) >= 2:\n      A_micro[entries] = normalize([ret for _, _, ret in entries])\n  return A_macro[i] + omega * A_micro[i, t]\n\nALGORITHM sao_async_update(stream_buffer, actor, critic):\n  traj = pop_completed_single_rollout(stream_buffer)  // G = 1, zero group wait\n  action_idx = [t for t in range(len(traj)) if traj.action_mask[t] == 1]\n  // Skip-Observation GAE over policy action tokens only\n  adv_actions = compute_gae(traj.rewards[action_idx], critic(traj)[action_idx])\n  r = exp(logp_actor[action_idx] - traj.old_logp[action_idx])\n  loss = -mean(min(r * adv_actions, clip(r, 1 - eps_l, 1 + eps_h) * adv_actions))",
+    "code": "from collections import defaultdict\nimport torch\n\ndef gigpo_advantages(\n    state_keys: list[list[str]],\n    step_returns: list[list[float]],\n    episode_returns: list[float],\n    omega: float = 1.0,\n    eps: float = 1e-6,\n) -> list[list[float]]:\n    \"\"\"Critic-free GiGPO: macro episode advantage + anchor-state micro advantage.\"\"\"\n    ep = torch.tensor(episode_returns, dtype=torch.float32)\n    macro = ((ep - ep.mean()) / (ep.std(unbiased=False) + eps)).tolist()\n\n    # Retroactively group identical intermediate states across the G trajectories\n    anchors: dict[str, list[tuple[int, int, float]]] = defaultdict(list)\n    for i, (keys, rets) in enumerate(zip(state_keys, step_returns)):\n        for t, (k, g_ret) in enumerate(zip(keys, rets)):\n            anchors[k].append((i, t, g_ret))\n\n    micro = [[0.0 for _ in keys] for keys in state_keys]\n    for entries in anchors.values():\n        if len(entries) < 2:\n            continue\n        vals = torch.tensor([e[2] for e in entries], dtype=torch.float32)\n        norm = ((vals - vals.mean()) / (vals.std(unbiased=False) + eps)).tolist()\n        for (i, t, _), a_m in zip(entries, norm):\n            micro[i][t] = a_m\n\n    return [\n        [macro[i] + omega * micro[i][t] for t in range(len(state_keys[i]))]\n        for i in range(len(state_keys))\n    ]\n\ndef skip_observation_gae(\n    rewards: torch.Tensor,      # [T] token-aligned rewards (usually sparse at end)\n    values: torch.Tensor,       # [T] critic predictions V_phi\n    action_mask: torch.Tensor,  # [T] 1 for policy action tokens, 0 for env observations\n    gamma: float = 1.0,\n    lam: float = 0.95,\n) -> tuple[torch.Tensor, torch.Tensor]:\n    \"\"\"SAO Skip-Observation GAE: bootstrap strictly across policy action tokens.\"\"\"\n    act_idx = torch.nonzero(action_mask.bool(), as_tuple=False).squeeze(-1)\n    adv_full = torch.zeros_like(values)\n    ret_full = torch.zeros_like(values)\n    if act_idx.numel() == 0:\n        return adv_full, ret_full\n\n    # Fold any observation-step reward onto the preceding action step\n    n = act_idx.numel()\n    r_act = torch.zeros(n, dtype=values.dtype, device=values.device)\n    for k in range(n):\n        start = int(act_idx[k].item())\n        end = int(act_idx[k + 1].item()) if k + 1 < n else int(rewards.numel())\n        r_act[k] = rewards[start:end].sum()\n    v_act = values[act_idx]\n\n    gae = torch.zeros((), dtype=values.dtype, device=values.device)\n    adv_act = torch.zeros_like(v_act)\n    for k in range(n - 1, -1, -1):\n        v_next = v_act[k + 1] if k + 1 < n else torch.zeros_like(v_act[k])\n        delta = r_act[k] + gamma * v_next - v_act[k]\n        gae = delta + gamma * lam * gae\n        adv_act[k] = gae\n\n    adv_full[act_idx] = adv_act\n    ret_full[act_idx] = adv_act + v_act\n    return adv_full, ret_full",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Single-turn episode GRPO applied directly to multi-turn transcripts with synchronous G-rollout barriers and uniform advantage broadcast over all tokens."
+      },
+      {
+        "stage": "2. Sparse credit & observation leakage",
+        "summary": "Binary episode rewards fail to separate good early tool calls from late errors, while unmasked sandbox stdout/HTML tokens inject invalid policy gradients."
+      },
+      {
+        "stage": "3. Async straggler & staleness wall",
+        "summary": "Synchronous G-way group waiting strands 50–70% of GPU compute behind slow Docker builds, yet naive async streaming introduces off-policy staleness drift."
+      },
+      {
+        "stage": "4. SOTA GiGPO / SAO agentic RL",
+        "summary": "Strict observation masking paired with critic-free GiGPO anchor-state micro-groups (where states recur) or SAO G = 1 async streaming + learned critic + skip-observation GAE + strict double-sided clipping."
+      }
+    ],
+    "follow": "In an SAO cluster, a slow SWE-bench repository causes rollout workers to stream trajectories generated 6 optimizer steps ago. What breaks first, and what two safeguards bound off-policy staleness?",
+    "reply": "High policy-version lag causes the importance ratio r_t = π_θ / π_old to diverge widely: most tokens hit the clip ceiling (wasting rollout compute with zero gradient) while unclipped critic/actor outliers trigger KL spikes and training collapse. Bound staleness with (1) a strict max policy-version lag cap (discarding or pausing rollouts beyond Δ_max steps via bounded replay backpressure) and (2) strict double-sided importance clipping paired with critic value clipping and periodic weight syncs.",
+    "rubric": [
+      "Diagnosed all three multi-turn GRPO failures: coarse episode credit, environment observation leakage, and synchronous group-barrier stragglers",
+      "Derived GiGPO's critic-free zero-extra-rollout two-level advantage (macro episode + retroactive anchor-state micro grouping)",
+      "Designed SAO's G = 1 asynchronous streaming architecture with value critic, skip-observation masked GAE, and double-sided off-policy clipping"
+    ],
+    "ref": "Feng et al. · Group-in-Group Policy Optimization (GiGPO)",
+    "url": "https://arxiv.org/abs/2505.10978",
+    "quiz": {
+      "q": "How does GiGPO (Group-in-Group Policy Optimization) obtain step-level credit assignment across multi-turn agent trajectories without training a value critic?",
+      "options": [
+        "By spawning a separate Monte Carlo tree search rollout at every single turn",
+        "By retroactively grouping identical intermediate environment anchor states across the existing G rollouts to compute local micro-advantages added to the macro episode advantage",
+        "By backpropagating policy gradients through environment stdout observation tokens",
+        "By dropping the group size to G = 1 and disabling advantage normalization"
+      ],
+      "correct": 1,
+      "why": "GiGPO reuses the already-collected G rollouts, matching repeated intermediate anchor states across trajectories to normalize local step outcomes (A^micro) alongside episode-level A^macro with zero critic and zero extra rollouts."
+    }
+  },
+  {
+    "id": "mopd-pipeline",
+    "title": "On-policy distillation & 3-stage MOPD (Kimi K3)",
+    "category": "Systems",
+    "difficulty": "Hard",
+    "minutes": 20,
+    "scenario": "Your post-training org has trained 9 elite specialist checkpoints across 3 domains (Math, Coding Agent, General Chat) × 3 reasoning-effort tiers. Joint multi-domain RL causes a severe cross-domain see-saw where coding gains erode math and chat, while naive off-policy SFT distillation loses 7 points on long-horizon reasoning benchmarks.",
+    "prompt": "Diagnose the multi-domain RL see-saw and off-policy exposure bias, architect the 3-stage SFT → Specialized RL → Multi-Teacher On-Policy Distillation (MOPD) pipeline, and design the reverse-KL update and prefill-only teacher scoring topology.",
+    "stages": [
+      {
+        "name": "Diagnose RL see-saw & exposure bias",
+        "ask": "Why do both monolithic joint multi-domain RL and offline SFT distillation fail to unify specialist capabilities into one deployment model?",
+        "context": "Math RL runs 32k-token binary verifiers, Coding Agents interact with slow Docker sandboxes, and General Chat uses continuous reward models on 1k-token replies. Meanwhile, offline SFT trains the student via teacher-forcing on static teacher transcripts.",
+        "task": "Contrast the optimization conflicts behind the cross-domain RL see-saw with the compounding train-test distribution shift (exposure bias) in off-policy SFT distillation.",
+        "hints": [
+          "Compare reward scales, rollout horizons (1k vs 32k tokens), entropy schedules, and verifier latencies across domains: joint RL forces one step size and KL budget over incompatible objectives, causing domains to trade off against each other.",
+          "In off-policy SFT distillation, the student only sees gold teacher prefixes y^teacher_{<t}; at inference it must continue from its own imperfect prefixes y^student_{<t}, where one early slip compounds into irrecoverable drift.",
+          "Compare signal density too: RLVR gives 1 scalar bit per 10,000 tokens, whereas a specialist teacher holds dense token-by-token log-probabilities for any prefix."
+        ]
+      },
+      {
+        "name": "Design 3-stage MOPD reverse-KL updates",
+        "ask": "How does the 3-stage frontier pipeline (SFT → Specialized RL → MOPD) consolidate 9 specialist teachers into one student with zero exposure bias?",
+        "context": "In Kimi K3's post-training recipe, Stage 1 builds an SFT cold-start checkpoint, Stage 2 runs isolated RL for each of 3 domains × 3 reasoning-effort tiers (9 specialists), and Stage 3 consolidates all 9 teachers via Multi-Teacher On-Policy Distillation (MOPD).",
+        "task": "Specify the MOPD on-policy rollout loop and derive the token-level reverse-KL distillation advantage Â_t = sg[log π_teacher(y_t|x,y_{<t}) - log π_student(y_t|x,y_{<t})] used in the clipped policy update.",
+        "hints": [
+          "Who generates the rollouts y in Stage 3 MOPD? The STUDENT π_student(·|x) generates on-policy rollouts conditioned on the prompt and effort tier, eliminating train-test prefix mismatch.",
+          "Each student rollout y is routed to its matching frozen specialist teacher π_teacher^(d) for a single scoring pass over the student's exact generated tokens.",
+          "Setting Â_t = sg[log π_teacher^(d)(y_t|x,y_{<t}) - log π_student(y_t|x,y_{<t})] yields a dense, per-token mode-seeking reverse-KL signal: reinforcing tokens the teacher prefers and suppressing tokens where the student drifts."
+        ]
+      },
+      {
+        "name": "Architect multi-teacher logprob serving",
+        "ask": "Scoring rollouts against 9 frozen frontier teachers threatens to exhaust HBM and network bandwidth. How do you architect the MOPD serving topology?",
+        "context": "A single 100B+ teacher needs ~200 GB BF16 weights; full vocabulary logits for a 128k vocab cost 256 KiB/token, whereas student rollouts span 3 domains × 3 effort tiers within every global batch.",
+        "task": "Design a decoupled prefill-only teacher scoring pool with domain-routed micro-batching, zero persistent teacher KV-cache overhead, and scalar sampled-token logprob transport.",
+        "hints": [
+          "Notice what teachers do NOT do in MOPD: teachers never run autoregressive decoding, never hold optimizer states, and never run backward passes—scoring a finished student rollout is a single compute-bound prefill forward pass!",
+          "Decouple frozen teachers onto dedicated prefill-only inference replicas (or domain-batched weight-swapped pools) so trainer GPUs store ZERO teacher weights in HBM.",
+          "Compute log_softmax(logits)[y_t] on the teacher GPU and stream back ONLY the scalar FP32 log-probability of the student's sampled token (4 bytes/token instead of 256 KiB/token full logits—a 65,536× bandwidth reduction!)."
+        ]
+      }
+    ],
+    "solution": "Consolidating frontier capabilities across math, coding agents, and general chat hits two classic walls. Monolithic joint RL suffers the cross-domain see-saw: domains differ drastically in rollout length (1k vs 32k tokens), reward density (binary verifiers vs pairwise judges), optimal KL tolerance, and sandbox latency, so optimizing them simultaneously induces gradient interference where one domain improves only by regressing another. Conversely, off-policy SFT distillation avoids RL orchestration but suffers severe exposure bias: because the student only trains on gold teacher prefixes (y^teacher_{<t}), it never learns how to recover once its own autoregressive prefixes drift at test time.\n\nFrontier post-training stacks such as Kimi K3 (arXiv:2607.24653) resolve both walls with a 3-stage pipeline:\n1. Stage 1 — SFT Cold-Start: Establish clean instruction following, tool formatting, and reasoning-effort control tags across domains.\n2. Stage 2 — Specialized Domain RL: Run isolated RL pipelines per domain and reasoning-effort tier (e.g., 3 domains × 3 effort tiers = 9 specialist teacher checkpoints). Each specialist optimizes its own reward verifiers, context length, and KL schedule with zero cross-domain interference.\n3. Stage 3 — MOPD (Multi-Teacher On-Policy Distillation): Consolidate all 9 specialists into one unified deployment student. On every step, the student generates on-policy rollouts y ~ π_student(·|x). Each rollout is routed to the matching frozen specialist teacher π_teacher^(d), which scores the student's exact prefix in one forward pass to produce dense token-level reverse-KL distillation advantages: Â_t = sg[log π_teacher^(d)(y_t|x,y_{<t}) - log π_student(y_t|x,y_{<t})]. Unlike sparse 1-bit episode rewards, MOPD delivers O(|y|) dense token-level supervision directly on the student's own state distribution, eliminating exposure bias while aligning all domains onto one unified policy.\n\nAt cluster scale, MOPD's serving topology exploits a key systems asymmetry: frozen teachers never decode autoregressively, never run backward passes, and never need persistent KV caches. Placing teachers on decoupled prefill-only scoring pools (grouped by domain/effort micro-batches) keeps trainer HBM 100% free of teacher weights and achieves high Tensor Core MFU. Crucially, each teacher extracts only the scalar FP32 log-probability of the exact token y_t sampled by the student—transmitting 4 bytes/token over RDMA instead of 256 KiB/token full-vocabulary logits (a 65,536× reduction).",
+    "math": "\\hat{A}_t^{\\text{MOPD}} = \\operatorname{sg}\\!\\left[\\log \\pi_{\\text{teacher}}^{(d)}(y_t \\mid x, y_{<t}) - \\log \\pi_{\\text{student}}(y_t \\mid x, y_{<t})\\right],\\qquad \\mathcal{L}_{\\text{MOPD}}(\\theta) = -\\mathbb{E}_{y \\sim \\pi_{\\text{old}}}\\!\\left[\\frac{1}{|y|}\\sum_{t=1}^{|y|}\\min\\!\\left(r_t\\hat{A}_t,\\;\\operatorname{clip}(r_t, 1-\\varepsilon_{\\text{low}}, 1+\\varepsilon_{\\text{high}})\\hat{A}_t\\right)\\right]",
+    "pseudocode": "PIPELINE three_stage_mopd(base_model, domains, effort_tiers):\n  // Stage 1: SFT cold-start across domains & effort tags\n  sft_ckpt = run_sft(base_model, cold_start_corpus)\n\n  // Stage 2: Isolated domain x effort RL -> 9 specialist teachers\n  teachers = {}\n  for d in domains:\n    for e in effort_tiers:\n      teachers[(d, e)] = run_domain_rl(sft_ckpt, verifier=d, effort=e)\n\n  // Stage 3: MOPD — on-policy student rollouts + prefill-only teacher scoring\n  student = clone(sft_ckpt)\n  FOR step = 1..S:\n    rollouts = sample_on_policy(student, mixed_domain_prompts)\n    // Route by (domain, effort) to decoupled prefill-only teacher pools (4 B/tok logp)\n    teacher_logp = score_prefill_only(teachers, rollouts)\n    adv = stop_grad(clamp(teacher_logp - rollouts.old_logp, -kl_clip, +kl_clip))\n    loss = clipped_policy_loss(student, rollouts, adv, eps_low=0.2, eps_high=0.28)\n    update(student, loss)",
+    "code": "import torch\n\ndef mopd_reverse_kl_loss(\n    student_logp: torch.Tensor,   # [B, T] current student log pi_theta(y_t | x, y_<t)\n    old_logp: torch.Tensor,       # [B, T] rollout student log pi_old(y_t | x, y_<t)\n    teacher_logp: torch.Tensor,   # [B, T] frozen domain teacher log pi_teacher(y_t | x, y_<t)\n    resp_mask: torch.Tensor,      # [B, T] 1 for generated response tokens, 0 for prompt/pad\n    eps_low: float = 0.2,\n    eps_high: float = 0.28,\n    adv_clip: float = 5.0,\n) -> tuple[torch.Tensor, dict[str, float]]:\n    \"\"\"Stage-3 MOPD token-level reverse-KL advantage & clipped on-policy update.\"\"\"\n    mask = resp_mask.float()\n    denom = mask.sum().clamp(min=1.0)\n\n    # Dense token-level reverse-KL advantage inside stop-gradient (zero exposure bias)\n    reverse_kl_tok = (old_logp - teacher_logp).detach()\n    adv = (-reverse_kl_tok).clamp(min=-adv_clip, max=adv_clip)\n\n    # Clipped on-policy surrogate (supports multi-step mini-batches safely)\n    log_ratio = (student_logp - old_logp.detach()).clamp(-20.0, 20.0)\n    ratio = log_ratio.exp()\n    surr1 = ratio * adv\n    surr2 = ratio.clamp(1.0 - eps_low, 1.0 + eps_high) * adv\n    loss = -(torch.minimum(surr1, surr2) * mask).sum() / denom\n\n    metrics = {\n        \"mean_rev_kl\": ((reverse_kl_tok * mask).sum() / denom).item(),\n        \"clip_frac\": ((((ratio < 1.0 - eps_low) | (ratio > 1.0 + eps_high)).float() * mask).sum() / denom).item(),\n        \"mean_abs_adv\": ((adv.abs() * mask).sum() / denom).item(),\n    }\n    return loss, metrics\n\ndef route_batch_to_teachers(\n    domain_ids: list[tuple[str, str]],\n) -> dict[tuple[str, str], list[int]]:\n    \"\"\"Group rollout indices by (domain, effort_tier) for prefill-only teacher pools.\"\"\"\n    buckets: dict[tuple[str, str], list[int]] = {}\n    for idx, key in enumerate(domain_ids):\n        buckets.setdefault(key, []).append(idx)\n    return buckets",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Off-policy SFT distillation training a single student via teacher-forcing on static transcripts generated by specialist models."
+      },
+      {
+        "stage": "2. Exposure bias & multi-domain RL see-saw",
+        "summary": "Off-policy SFT compounds errors on student-generated prefixes at test time, while joint multi-domain RL triggers conflicting reward scales, rollout horizons, and cross-domain regression."
+      },
+      {
+        "stage": "3. Multi-teacher inference & logprob memory wall",
+        "summary": "Co-locating 9 frozen frontier teachers on trainer GPUs exhausts HBM, and transferring full [T, V] vocab logit tensors (256 KiB/token) saturates cluster network bandwidth."
+      },
+      {
+        "stage": "4. SOTA 3-stage MOPD pipeline",
+        "summary": "Stage 1 SFT cold-start → Stage 2 isolated domain × effort RL teachers → Stage 3 MOPD with student on-policy rollouts routed to prefill-only teacher pools returning 4-byte sampled-token logprobs for dense reverse-KL updates."
+      }
+    ],
+    "follow": "Why does MOPD optimize mode-seeking reverse-KL on student rollouts instead of forward-KL on teacher rollouts, and what failure mode must you watch when pushing reverse-KL hard?",
+    "reply": "Reverse-KL evaluates log π_teacher - log π_student on the student's own trajectories, teaching the student to concentrate mass onto sharp high-reward teacher reasoning modes and recover from its own prefixes (zero exposure bias), whereas forward-KL on teacher rollouts can smear probability across incompatible modes while leaving student error recovery untrained. Pushing pure reverse-KL too hard can induce mode collapse (narrower response diversity), so production MOPD clips advantage magnitudes, covers diverse prompts/effort tiers, and tracks policy entropy.",
+    "rubric": [
+      "Explained both the cross-domain RL see-saw and why off-policy SFT distillation suffers compounding exposure bias",
+      "Architected the 3-stage pipeline (SFT → isolated domain × effort RL specialists → MOPD) and derived token-level reverse-KL advantage Â_t",
+      "Designed decoupled prefill-only teacher scoring pools transmitting only 4-byte sampled-token logprobs without persistent decode KV caches"
+    ],
+    "ref": "Moonshot AI · Kimi K3: Open Frontier Intelligence (MOPD)",
+    "url": "https://arxiv.org/abs/2607.24653",
+    "quiz": {
+      "q": "In Stage 3 Multi-Teacher On-Policy Distillation (MOPD), why does the student generate rollouts scored by frozen domain teachers instead of training via SFT on saved teacher outputs?",
+      "options": [
+        "Because frozen teachers cannot run autoregressive decoding during Stage 2",
+        "Because scoring student-generated rollouts with Â_t = sg[log π_teacher - log π_student] gives dense token-level reverse-KL supervision directly on the student's own prefix distribution, eliminating exposure bias",
+        "Because MOPD eliminates the need for Stage 2 specialist RL checkpoints",
+        "Because transmitting full [T, V] vocabulary logits is cheaper than storing text transcripts"
+      ],
+      "correct": 1,
+      "why": "On-policy rollouts expose the student to its own generated prefixes so it learns error recovery, while frozen domain teachers provide O(|y|) dense token-level reverse-KL advantages without cross-domain RL interference."
+    }
   }
 ]
