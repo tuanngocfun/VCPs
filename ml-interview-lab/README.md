@@ -1,5 +1,7 @@
 # MLQuest — Offline-First ML Interview Practice Lab
 
+**Live site:** [https://mlquest-lab.netlify.app/](https://mlquest-lab.netlify.app/)
+
 MLQuest is a self-contained, single-file HTML practice lab for machine learning research engineer, applied scientist, and ML systems interviews. Open `index.html` directly from disk (`file://`) with **zero network requests**, **zero model/GPU dependencies**, and full offline persistence in your browser.
 
 ## What’s Inside
@@ -37,6 +39,8 @@ The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz opti
 
 ## Deploying to Netlify (Optional Hosted Mode + Toggleable Weekly Emails)
 
+Live deployment: [https://mlquest-lab.netlify.app/](https://mlquest-lab.netlify.app/)
+
 MLQuest works completely offline as a single file, and can also be deployed on Netlify if you want browser access from anywhere and optional weekly email digests (e.g., to `josuangoc@gmail.com`).
 
 ### 1. Netlify Site Configuration
@@ -58,12 +62,13 @@ Set these environment variables in **Netlify Site Configuration → Environment 
 | `REMINDER_SECRET` | Yes (for cloud sync) | Passphrase you choose; checked via `crypto.timingSafeEqual` against the `X-Reminder-Secret` header before reading or updating cloud reminder settings. |
 | `RESEND_API_KEY` | Yes (to send emails) | API key from [Resend](https://resend.com). |
 | `FROM_EMAIL` | Optional | Verified sender address, e.g. `MLQuest <reminders@yourdomain.com>`. Defaults to `MLQuest <onboarding@resend.dev>` (Resend test mode only delivers to your own Resend account email until you verify a domain). |
+| `SITE_URL` | Optional | Canonical base URL for digest deep links and unsubscribe links, e.g. `https://mlquest-lab.netlify.app` (auto-detected from Netlify's `URL` env var if omitted). |
 
 ### 3. Turning Weekly Email Reminders ON or OFF
 
 Weekly reminders are **OFF by default** and are **never permanent**:
 
-1. Open your deployed site and go to **Weekly Plan (`/#weekly`)**.
+1. Open your deployed site and go to **Weekly Plan** ([https://mlquest-lab.netlify.app/#weekly](https://mlquest-lab.netlify.app/#weekly)).
 2. Toggle the **Weekly Email Reminder** switch **ON**, enter your recipient email (pre-filled with `josuangoc@gmail.com`, editable), choose your preferred day of week and UTC hour, and optionally select focus tracks.
 3. Enter your `REMINDER_SECRET` passphrase and click **Sync reminder to Netlify**.
 4. The scheduled function (`netlify/functions/weekly-digest.mjs`, running hourly at `0 * * * *`) checks Netlify Blobs. If reminders are **ON** and the current UTC day/hour matches your schedule (and this ISO week has not been sent yet), it sends a digest via Resend.
