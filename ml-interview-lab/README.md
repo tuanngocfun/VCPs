@@ -36,7 +36,7 @@ cd ml-interview-lab
 python3 -B build.py
 ```
 
-The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz options, 4-step progressions, >=30 field notes with valid `reportedDrills` links, and all 6 × 4 C4 system diagrams — and automatically regenerates `netlify/functions/catalog.generated.mjs` so scheduled weekly digest emails stay 100% in sync with the question and system design catalog.
+The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz options, 4-step progressions, >=30 field notes with valid `reportedDrills` links, and all 6 × 4 C4 system diagrams — and automatically regenerates `netlify/lib/catalog.mjs` so scheduled weekly digest emails stay 100% in sync with the question and system design catalog.
 
 ---
 
@@ -54,7 +54,7 @@ Connect this repository in Netlify with:
 - **Publish directory:** `.` (already configured in `netlify.toml`)
 - **Functions directory:** `netlify/functions` (already configured in `netlify.toml`)
 
-Netlify will install `@netlify/blobs` from `package.json` and bundle the ESM functions (`reminder-config.mjs`, `weekly-digest.mjs`, and the auto-generated `catalog.generated.mjs`).
+Netlify will install `@netlify/blobs` from `package.json` and bundle the ESM functions (`reminder-config.mjs` and `weekly-digest.mjs`, which imports the auto-generated `netlify/lib/catalog.mjs` helper).
 
 ### 2. Environment Variables (No Hardcoded Secrets)
 
@@ -74,7 +74,7 @@ Weekly reminders are **OFF by default** and are **never permanent**:
 1. Open your deployed site and go to **Weekly Plan** ([https://mlquest-lab.netlify.app/#weekly](https://mlquest-lab.netlify.app/#weekly)).
 2. Toggle the **Weekly Email Reminder** switch **ON**, enter your recipient email (pre-filled with `josuangoc@gmail.com`, editable), choose your preferred day of week and UTC hour, and optionally select focus tracks.
 3. Enter your `REMINDER_SECRET` passphrase and click **Sync reminder to Netlify**.
-4. The scheduled function (`netlify/functions/weekly-digest.mjs`, importing `catalog.generated.mjs` and running hourly at `0 * * * *`) checks Netlify Blobs. If reminders are **ON** and the current UTC day/hour matches your schedule (and this ISO week has not been sent yet), it sends a digest via Resend.
+4. The scheduled function (`netlify/functions/weekly-digest.mjs`, importing `../lib/catalog.mjs` and running hourly at `0 * * * *`) checks Netlify Blobs. If reminders are **ON** and the current UTC day/hour matches your schedule (and this ISO week has not been sent yet), it sends a digest via Resend.
 
 **How to turn reminders OFF anytime:**
 - **In the UI:** Toggle the switch to **OFF** and click **Sync reminder to Netlify** (or click **Turn OFF cloud reminders**).

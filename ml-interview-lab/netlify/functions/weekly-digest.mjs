@@ -1,5 +1,5 @@
 import { getStore } from '@netlify/blobs';
-import { ROUNDS_CATALOG, SYSTEMS_CATALOG } from './catalog.generated.mjs';
+import { ROUNDS_CATALOG, SYSTEMS_CATALOG } from '../lib/catalog.mjs';
 
 export const config = {
   schedule: '0 * * * *'
