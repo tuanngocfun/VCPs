@@ -1,0 +1,401 @@
+{
+  "round": {
+    "id": "compress",
+    "title": "Fit a model on device",
+    "category": "Systems",
+    "difficulty": "Hard",
+    "minutes": 35,
+    "scenario": "A warehouse tablet suggests the next checklist step while the loading bay is offline. The large teacher can run in the training lab. Operators need a small local model that preserves quantities, units and negations in every supported language.",
+    "prompt": "Design the training, packing and deployment path under a 512 MiB inference budget. Which artifact would you ship to a device without a fast 4-bit kernel? Show how you would detect a quality regression before release.",
+    "stages": [
+      {
+        "name": "Define a fair transfer",
+        "ask": "What can be trained centrally, and how does an operator use the result?",
+        "context": "A frozen 3B teacher and a 512M student share a tokenizer. Training uses approved examples centrally. The tablet handles one request at a time with no network calls. It needs a first token within 500 ms at p95 for a warm 128-token prompt and sustained decoding of at least 12 tokens/s.",
+        "task": "Propose a distillation loss and the control needed to tell whether teacher supervision actually helps. Explain what the teacher adds beyond a single target token.",
+        "hints": [
+          "Ask what the probability of the second-best word could tell the student.",
+          "Soften both models at the same temperature for the comparison. Which target should still use ordinary logits?",
+          "Compare two equally sized students on the same tokens and seeds. Account for the way temperature changes the scale of the soft loss gradient."
+        ]
+      },
+      {
+        "name": "Budget peak memory",
+        "ask": "Does the limit cover the file, the process or the inference allocations? What else stays resident?",
+        "context": "Reserve 512 MiB for inference, including 96 MiB of scratch space. All 512,000,000 weights use packed symmetric INT4 or INT8 and one FP16 scale per 64 weights. No zero points or padding. Cache BF16 keys and values for 16 layers with 4 KV heads and 64 values per head. Allow 2,048 total tokens. Use \\(1\\ \\mathrm{MiB}=2^{20}\\) bytes.",
+        "task": "Derive per-token and per-request cache sizes. Calculate headroom for each weight format. Predict which part changes if the next release doubles the context window.",
+        "hints": [
+          "Count scale groups before converting bytes to MiB. The scale tensor is separate from the packed values.",
+          "At one layer and one position, count keys and values separately. Use the number of stored KV heads.",
+          "Add scratch space once per active runtime. Check whether prompt prefill or model loading could allocate anything else."
+        ]
+      },
+      {
+        "name": "Gate each hardware path",
+        "ask": "Which kernels and smaller artifacts have been validated, and where can quality drop?",
+        "context": "Tablet A supports fused INT4 unpacking and BF16 activations. Tablet B only has a validated INT8 path. A 256M student can also be packed as INT8 with the same KV geometry. The release gate allows at most one percentage point of exact-match loss against the teacher overall and two per language. No new critical unit or negation errors are allowed on the release suite.",
+        "task": "Choose a candidate for each device and design a paired test that isolates student capacity, quantization, and kernel errors. Explain the offline fallback when no candidate passes.",
+        "hints": [
+          "A compressed file can still become a full floating-point matrix in memory. Inspect what the backend allocates.",
+          "Compare a full-precision student with its own quantized reference before blaming the target kernel.",
+          "Hold prompts, tokenization and decoding fixed. Count failures by language and error severity, then check cold starts and thermal throttling."
+        ]
+      }
+    ],
+    "solution": "I would first build a deterministic checklist lookup and a small student trained on the approved labels alone. Both establish how much additional quality justifies training and maintaining another model. The frozen teacher runs centrally. It scores the same prefixes and vocabulary as the student. A teacher that splits probability between “carton” and “box” gives more information than a single correct token.\n\nUse ordinary cross-entropy on the labeled next token and forward KL from softened teacher to softened student. Let \\(T\\) be the shared temperature and \\(\\lambda\\) the fraction assigned to distillation. The \\(T^2\\) multiplier compensates for the approximate shrinkage of the soft-target gradients at higher temperatures. Average only over valid answer positions. Freeze the teacher and start with \\(T=2\\) and \\(\\lambda=0.5\\) as development settings. Compare against the same student, token budget and seeds with \\(\\lambda=0\\). Report the extra teacher inference cost separately.\n\nAll counts below are exercise assumptions. For \\(P\\) weights at \\(b\\) bits each, \\(M_W\\) includes the two-byte scale for each group. Round up any partial byte. In \\(M_{\\rm KV}\\), \\(L\\) counts layers, \\(S\\) counts cached positions, \\(H_{\\rm KV}\\) counts KV heads, \\(d_h\\) is the head width and \\(b_{\\rm elem}\\) counts bytes per element. A 512M student needs 8,000,000 scale values, or 16,000,000 bytes. At four bits per weight the payload adds 256,000,000 bytes. Together these occupy \\(272{,}000{,}000/2^{20}\\approx259.40\\) MiB. The KV cache costs \\(2\\times16\\times4\\times64\\times2=16{,}384\\) bytes per token. The first factor counts keys and values. At 2,048 tokens the cache is 32 MiB. With the 96 MiB workspace, edge4 needs 387.40 MiB and leaves 124.60 MiB. Doubling context adds 32 MiB at fixed workspace. Verify prefill separately because scratch space may grow.\n\nFor edge8 the same scales accompany 512,000,000 bytes of weights. The total reaches 631.54 MiB, exceeding the cap by 119.54 MiB. Even an empty KV cache would leave this deployment over budget. On tablet B, small8 instead stores 256,000,000 bytes plus 8,000,000 bytes of scales. With the same KV geometry and workspace it needs 379.77 MiB and leaves 132.23 MiB. It trades capacity for a supported kernel. A smaller model still needs to pass the quality gate.\n\nOn tablet A, calibrate edge4 on representative, non-test prompts. Compare simple groupwise rounding with activation-aware scaling. A fused kernel can unpack small tiles near the multiply. A fallback that materializes all 512M weights in BF16 alone needs about 976.56 MiB. Inspect the actual operator trace and peak resident allocation during loading, prefill and decode. Benchmark first-token latency, sustained tokens per second and energy per completed task on warm and cold tablets after a thermal soak.\n\nOn held-out checklist families, compare teacher, floating-point student, dequantized reference and device implementation. Replay identical prefixes to locate the first divergent logit before comparing free-running outputs. Track exact match, critical errors and paired uncertainty by language. Reject underpowered or failing slices. Gate each device independently, retain the previous approved bundle on disk, and switch versions between sessions. If no approved bundle fits, offer local checklist lookup. Never rely on a cloud call.",
+    "math": "p_T=\\operatorname{softmax}(z_{\\rm teach}/T)\\qquad q_T=\\operatorname{softmax}(z_{\\rm stud}/T)\\qquad \\mathcal L=(1-\\lambda)\\operatorname{CE}(y,q_1)+\\lambda T^2D_{\\rm KL}(p_T\\Vert q_T)\\qquad M_W=\\frac{Pb}{8}+2\\left\\lceil\\frac{P}{64}\\right\\rceil\\qquad M_{\\rm KV}=2LSH_{\\rm KV}d_h\\,b_{\\rm elem}",
+    "code": "from math import exp, log\n\ndef log_softmax(z, temperature):\n    peak = max(z)\n    shifted = [(x - peak) / temperature for x in z]\n    log_sum = log(sum(exp(x) for x in shifted))\n    return [x - log_sum for x in shifted]\n\ndef token_loss(teacher, student, target, temperature=2.0, mix=0.5):\n    # Reference scalar loss for one valid next-token position.\n    assert len(teacher) == len(student) and temperature > 0\n    assert 0 <= target < len(student) and 0 <= mix <= 1\n    log_p = log_softmax(teacher, temperature)\n    log_q = log_softmax(student, temperature)\n    forward_kl = sum(exp(p) * (p - q) for p, q in zip(log_p, log_q))\n    hard = -log_softmax(student, 1.0)[target]\n    return (1 - mix) * hard + mix * temperature**2 * forward_kl\n\nMIB = 1 << 20\n\ndef plan(params, bits, tokens=2048):\n    assert params > 0 and bits in (4, 8) and tokens > 0\n    packed = (params * bits + 7) // 8\n    scales = 2 * ((params + 63) // 64)\n    cache = 2 * 16 * 4 * 64 * 2 * tokens\n    peak = packed + scales + cache + 96 * MIB\n    return peak / MIB, (512 * MIB - peak) / MIB\n\nassert abs(token_loss([1, 2], [1, 2], 1, mix=1)) < 1e-12\nassert round(plan(512_000_000, 4)[1], 2) == 124.60\nassert round(plan(512_000_000, 8)[1], 2) == -119.54\nassert round(plan(256_000_000, 8)[1], 2) == 132.23",
+    "pseudocode": "FOR each training batch of approved examples\n    score the valid prefixes once with the frozen teacher\n    align student logits and teacher logits at the same positions\n    combine labeled loss and temperature-scaled soft loss\n    update only the student\nFOR each student, bit width and target device\n    calibrate on a split reserved for packing\n    reject unsupported kernels and oversized plans before loading\n    measure peak memory, first token, sustained decode and energy\n    compare paired quality with the teacher on held-out tasks\n    approve only if every device and quality gate passes for that route\nAT launch choose an approved local package or the offline checklist",
+    "progression": [
+      {
+        "stage": "1. Establish the floor",
+        "summary": "Benchmark local checklist lookup and a labels-only student. Compare their failures with the teacher on the same held-out work orders."
+      },
+      {
+        "stage": "2. Separate capacity and precision",
+        "summary": "Distill 512M and 256M students, then compare each floating-point checkpoint with its own packed version. Reserve a calibration split and a separate evaluation split."
+      },
+      {
+        "stage": "3. Test executable plans",
+        "summary": "Check kernel support before allocation. The 512M INT8 candidate exceeds the illustrative budget even without a cache. Trace the actual backend for extra copies during loading."
+      },
+      {
+        "stage": "4. Roll out by device",
+        "summary": "Ship only validated routes, compare paired regressions per language, measure latency after thermal soak and keep a local rollback path that survives loss of connectivity."
+      }
+    ],
+    "follow": "The overall exact-match gap is 0.4 percentage points. In one language the teacher solves 184 of 200 tasks and the device solves 178. Both meet the speed target. Would you release?",
+    "reply": "Hold this route. The language gap is six tasks out of 200, or three percentage points, above the two-point cap. Inspect paired failures and new critical errors. The two aggregate counts alone cannot estimate paired uncertainty. Compare the floating student, dequantized reference and device on identical prefixes to locate the loss. Expand the independent language slice if needed and retain the last approved local route.",
+    "rubric": [
+      "Separated teacher transfer from packing and device errors",
+      "Counted scale bytes, both KV tensors, workspace and headroom",
+      "Specified a measured device gate and an offline fallback"
+    ],
+    "ref": "Lin et al. · AWQ and the TinyChat runtime",
+    "url": "https://arxiv.org/html/2306.00978v5",
+    "quiz": {
+      "q": "At the same context length and KV geometry, how much additional KV storage does a second independent 2,048-token session require?",
+      "options": [
+        "16 MiB",
+        "32 MiB",
+        "64 MiB",
+        "259.40 MiB"
+      ],
+      "correct": 1,
+      "why": "The second session adds \\(2{,}048\\times16{,}384=33{,}554{,}432\\) bytes, or 32 MiB. The process can share the weights. The question excludes additional scratch space."
+    }
+  },
+  "system": {
+    "id": "compress",
+    "title": "Fit a model on device",
+    "brief": "A multilingual assistant suggests the next step from a warehouse work order. Tablets operate offline for a shift. A central pipeline distills, packs and qualifies models for each hardware family before devices leave the dock.",
+    "constraints": [
+      "512 MiB · 2,048 tokens",
+      "Warm TTFT p95 ≤ 500 ms",
+      "Sustained ≥ 12 tokens/s"
+    ],
+    "interview": "For one request, test 128-token prompts and sustained performance after thermal soak. Allow at most 1 percentage point of exact-match loss overall and 2 per language against the teacher, with no new critical unit or negation errors. The dock has one 512M model available in two precisions. Can one package cover both tablets? Trace a request on a tablet without a fused INT4 kernel and justify each allocation before loading any weights.",
+    "tradeoff": "A 512M INT4 student preserves more parameters per byte but depends on efficient unpacking. A 256M INT8 student fits on the second tablet with a supported kernel. It may lose rare terminology. Compare paired task accuracy and joules per completed task before choosing either route.",
+    "incident": "After a driver update the model still fits on disk. On startup, a backend silently expands the 512M weights to BF16. The temporary copy alone needs about 976.56 MiB. The tablet kills the process before it emits a token.",
+    "mitigation": "Qualify exact backend and device combinations. Validate the compiled operator plan before mapping the model and remeasure loader, prefill and decode peaks after every driver change. Switch to a compatible approved bundle between requests, or show the local checklist. Keep the prior version on disk until the new one passes a startup test.",
+    "refs": [
+      {
+        "name": "Hinton et al. · Distillation and temperature",
+        "url": "https://arxiv.org/abs/1503.02531"
+      },
+      {
+        "name": "Lin et al. · AWQ and fused dequantization",
+        "url": "https://arxiv.org/html/2306.00978v5"
+      },
+      {
+        "name": "Ainslie et al. · Grouped-query attention",
+        "url": "https://arxiv.org/abs/2305.13245"
+      }
+    ],
+    "levels": [
+      {
+        "scope": "Offline assistant",
+        "summary": "Only the tablet participates in a live request. Work orders, model approvals and package transfers cross the system boundary while docked. All figures are illustrative design targets.",
+        "nodes": [
+          {
+            "name": "Operator",
+            "type": "Person",
+            "detail": "Reads an approved checklist and asks which step comes next. The operator confirms the action. A generated suggestion never updates a work order by itself."
+          },
+          {
+            "name": "Offline assistant",
+            "type": "Software system",
+            "detail": "Owns the training and delivery workflow as well as local inference. The tablet retains both an approved package and a deterministic checklist lookup."
+          },
+          {
+            "name": "Work orders",
+            "type": "External system",
+            "detail": "Owns multilingual checklist versions, units and approved actions. Supplies a local snapshot for each shift and separate approved examples for training."
+          },
+          {
+            "name": "Package registry",
+            "type": "External system",
+            "detail": "Stores immutable candidates and approval records keyed by package, tablet family and runtime version. Only approved combinations may be installed."
+          },
+          {
+            "name": "Device lab",
+            "type": "External system",
+            "detail": "Runs paired quality tests and measures loading, warm prefill, sustained decode and energy on real tablets. Reports failing language slices separately."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Asks next step",
+            "A request names a cached work order and locale. Its content stays local."
+          ],
+          [
+            1,
+            2,
+            "Syncs at dock",
+            "Fetch the shift snapshot before departure. A missing order requires manual lookup."
+          ],
+          [
+            1,
+            3,
+            "Stages packages",
+            "Publish the packed tensors, tokenizer and kernel requirements. Tablets later fetch only approved artifacts at the dock."
+          ],
+          [
+            3,
+            4,
+            "Offers builds",
+            "Run each candidate against its own floating-point student and a dequantized reference."
+          ],
+          [
+            4,
+            3,
+            "Records verdict",
+            "Approve by device and software version. Hold release when any mandatory slice lacks sufficient evidence."
+          ]
+        ],
+        "quiz": "A driver upgrade arrives mid-shift. Can the assistant trust last week’s device approval?",
+        "answer": "Only if the current runtime, driver and operator plan were qualified together. Otherwise use an approved compatible route or the local checklist until the combination is retested."
+      },
+      {
+        "scope": "Offline assistant",
+        "summary": "Teacher scoring happens centrally. The release job crosses the network boundary only while the tablet is docked. Runtime inference reads from local storage.",
+        "nodes": [
+          {
+            "name": "Student trainer",
+            "type": "Container · GPU",
+            "detail": "Train 512M and 256M students on labeled examples and soft targets from a frozen 3B teacher. Keep a labels-only control for each size with the same vocabulary and training budget."
+          },
+          {
+            "name": "Model packer",
+            "type": "Container · Python",
+            "detail": "Calibrate on a separate development split. Compare rounding with activation-aware scaling. Export packed groups of 64 weights, an FP16 scale per group and expected kernel layouts."
+          },
+          {
+            "name": "Release job",
+            "type": "Container · Batch",
+            "detail": "Publish candidates to the registry, collect independent device verdicts and transfer the approved subset at the dock. Track training GPU-hours and package transfer size per version."
+          },
+          {
+            "name": "Local bundle",
+            "type": "Container · Files",
+            "detail": "Store a compatible model, tokenizer, device manifest, prior release and checklist snapshot on disk. An atomic pointer selects one version for each session."
+          },
+          {
+            "name": "Device runtime",
+            "type": "Container · Native",
+            "detail": "Use one request at a time. Reserve capacity for prompt and generated tokens before execution. On failure, read the local checklist without allocating model tensors."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Exports students",
+            "Save each floating-point checkpoint and its tokenizer alongside development metrics."
+          ],
+          [
+            1,
+            2,
+            "Stages candidates",
+            "Describe each packing layout and link it to its reference checkpoint so a mismatch can be reproduced."
+          ],
+          [
+            2,
+            3,
+            "Installs at dock",
+            "Stage only approved device routes, validate package integrity and activate after a startup check."
+          ],
+          [
+            4,
+            3,
+            "Reads locally",
+            "Resolve one local version per session. A disconnected request has no dependency on training or delivery services."
+          ]
+        ],
+        "quiz": "A language loses three percentage points on the floating-point student. Would changing the INT4 kernel be the first experiment?",
+        "answer": "The loss appears before packing. Compare the labels-only student with its distilled peer on paired examples. Check token alignment, data coverage and capacity before testing quantization."
+      },
+      {
+        "scope": "Device runtime",
+        "summary": "Inspect the executable plan before committing memory. The 512M INT8 model fails the budget. A separately qualified 256M INT8 model is a candidate for tablet B.",
+        "nodes": [
+          {
+            "name": "Request guard",
+            "type": "Component",
+            "detail": "Resolve the order, locale and tokenizer. Count input and reserved output together. Reject requests exceeding 2,048 tokens or missing required checklist context."
+          },
+          {
+            "name": "Backend probe",
+            "type": "Component",
+            "detail": "Read the device and driver identity. Inspect compiled operations for group size, supported activation format and any full-weight materialization."
+          },
+          {
+            "name": "Plan selector",
+            "type": "Component",
+            "detail": "Intersect compatible plans with the approved local manifest. Check predicted and measured peak allocations. Return a concrete route or a checklist decision."
+          },
+          {
+            "name": "Token engine",
+            "type": "Component",
+            "detail": "Open the selected package, reserve one KV cache, prefill the prompt and decode within the reserved length. Stop on allocation failure or an unexpected kernel path."
+          },
+          {
+            "name": "Checklist view",
+            "type": "Component",
+            "detail": "Display the source step beside the suggestion. Reject unsupported actions and mismatched quantities. Keep the original checklist available when generation is disabled."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Passes limits",
+            "Propagate the total session cap and requested input length without sending text off device."
+          ],
+          [
+            1,
+            2,
+            "Reports kernels",
+            "Tablet B has a qualified INT8 path. Skip routes requiring fused INT4 kernels."
+          ],
+          [
+            2,
+            3,
+            "Reserves route",
+            "Use the 256M INT8 student only if its approval record includes this backend and locale."
+          ],
+          [
+            3,
+            4,
+            "Returns step",
+            "Show the step identifier, source text and local suggestion. Any execution error chooses the source alone."
+          ],
+          [
+            2,
+            4,
+            "Falls back",
+            "When no candidate qualifies, bypass the engine and open the cached work order directly."
+          ]
+        ],
+        "quiz": "Which allocation changes if the total token limit doubles and the weight format stays fixed?",
+        "answer": "The BF16 KV reservation grows from 32 to 64 MiB for the same single session. The packed weights and scales stay fixed. Remeasure prefill workspace and requalify the longer context before enabling it."
+      },
+      {
+        "scope": "Plan selector",
+        "summary": "Make a decision from small metadata records before touching tensor data. Use byte counts for comparisons and round only for display. Each branch below represents a possible selection outcome.",
+        "nodes": [
+          {
+            "name": "PlanInput",
+            "type": "Record",
+            "detail": "Carries the device tuple, locale, release verdicts, candidate metadata and 536,870,912-byte cap. A measured peak belongs to a particular runtime, model and context limit."
+          },
+          {
+            "name": "checkKernel",
+            "type": "Function",
+            "detail": "Verify the bit width, group layout, activation type, backend and approved kernel plan. Reject silent full-matrix expansion even when a file is small."
+          },
+          {
+            "name": "estimatePeak",
+            "type": "Function",
+            "detail": "Add packed payload, two bytes per group of 64, both KV tensors and 96 MiB of workspace. Use 16 layers, four KV heads, width 64 and two bytes per cache element."
+          },
+          {
+            "name": "checkRelease",
+            "type": "Function",
+            "detail": "Require paired quality evidence, critical-error checks and device latency results for this exact route. Reject a missing profile or a measured peak above the cap."
+          },
+          {
+            "name": "choosePlan",
+            "type": "Function",
+            "detail": "Filter by all checks, then use the release manifest’s validated priority order. Return a local checklist decision if the candidate set is empty."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Checks layout",
+            "Inspect metadata for the candidate on the current tablet without mapping its weights."
+          ],
+          [
+            1,
+            2,
+            "Counts bytes",
+            "Both INT8 candidates can use the supported kernel on tablet B. Test their different payload sizes."
+          ],
+          [
+            0,
+            3,
+            "Checks evidence",
+            "Read the release verdict for the current locale and device version. Require complete measurement coverage."
+          ],
+          [
+            2,
+            4,
+            "Passes estimate",
+            "The 512M INT8 candidate costs 631.54 MiB. Only the 256M INT8 option remains under this tablet’s cap."
+          ],
+          [
+            3,
+            4,
+            "Applies gates",
+            "Choose small8 only if measured peak, accuracy, speed and kernel checks all pass. Otherwise use local lookup."
+          ]
+        ],
+        "quiz": "The predicted peak is 379.77 MiB and the measured peak is 525 MiB. Which number controls admission?",
+        "answer": "Reject the route. The observed peak exceeds 512 MiB even though the estimate fits. Inspect transient allocations and retained buffers by phase, then repeat the device test before updating the approval record."
+      }
+    ]
+  },
+  "packets": [
+    [
+      "order=W42 · step=7 · locale=vi · offline=true",
+      "dock=3 · shift=08 · checklist=v12 · order=W42",
+      "release=v7 · candidates=edge4, edge8, small8",
+      "v7 · tablet=B · driver=d6 · max_tokens=2048",
+      "v7 · B/d6 · small8=pass · edge8=over_budget"
+    ],
+    [
+      "teacher=3B · students=512M,256M · T=2 · mix=0.5",
+      "v7 · group=64 · scale=FP16 · bits=4,8",
+      "dock=3 · tablet=B · package=v7/small8 · list=v12",
+      "open(v7/small8) · local=true · sessions=1"
+    ],
+    [
+      "W42 · prompt=128 · output_cap=1920 · batch=1",
+      "B/d6 · int8=true · fused_int4=false · group=64",
+      "v7/small8 · KV=32 MiB · workspace=96 MiB",
+      "order=W42 · step=8 · locale=vi · source=v12",
+      "if no route · W42 · mode=local_checklist"
+    ],
+    [
+      "tablet=B · driver=d6 · locale=vi · cap=536870912",
+      "INT8 · edge8=512M · small8=256M · group=64",
+      "approval(v7, B/d6, small8, vi) · status=pass",
+      "edge8=631.54 MiB · small8=379.77 MiB",
+      "v7/small8 · eligible=true · free=132.23 MiB"
+    ]
+  ]
+}

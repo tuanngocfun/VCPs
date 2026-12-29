@@ -1,0 +1,398 @@
+{
+  "round": {
+    "id": "self-improve",
+    "title": "Can a tutor improve itself?",
+    "category": "Systems",
+    "difficulty": "Hard",
+    "minutes": 25,
+    "scenario": "A school wants an offline arithmetic tutor that can use its own worked examples to train the next version. Last month it gave the right number after an invalid intermediate step. The curriculum lead wants to know what students can safely learn from the next release.",
+    "prompt": "Design two bounded rounds of verified self-training. Show exactly what feeds back, how you would distinguish a better tutor from an easier test, and when to revert. What would count as evidence of recursive improvement?",
+    "stages": [
+      {
+        "name": "Close the feedback loop",
+        "ask": "Who supplies the ground truth, and can the model change how it is graded?",
+        "context": "Teachers provide a fixed training bank with gold integer answers and a small set of demonstrations. The generator sees the question and demonstrations. An external verifier sees the gold answer. The tutor can change its weights through training, but never the verifier or the data split.",
+        "task": "For training item q17, \\(6\\times7\\), four explanations end in \\(42,40,42,44\\). The third says \\(6\\times5=31\\) before reaching 42. Decide what enters the next training set. Draw the path from the original tutor through both rounds.",
+        "hints": [
+          "A final number and the explanation that supports it are two different claims.",
+          "Decide how to represent arithmetic steps so a trusted checker can replay them. What happens to an unsupported explanation?",
+          "Separate the model that writes new examples from the checkpoint used to initialize each training job."
+        ]
+      },
+      {
+        "name": "Cap the experiment",
+        "ask": "What is the compute budget and which metric decides whether another round is worth funding?",
+        "context": "Each round has 1,000 training prompts, four samples each and a cap of 256 new tokens per sample. Allow two rounds at most and 500 optimizer steps per round. Serving permits one answer. A separate development split is available.",
+        "task": "Bound the rollout and update costs. Choose a comparison that distinguishes the value of generating fresh teaching examples from simply training longer. Decide when to stop.",
+        "hints": [
+          "Charge for every sample, including rejected explanations and duplicates.",
+          "Match both arms on data access, sampling budget, update count and serving policy. What single difference should remain?",
+          "Use development results to choose a candidate. Decide in advance what happens if one topic improves while another regresses."
+        ]
+      },
+      {
+        "name": "Audit the gain",
+        "ask": "Were the same independent problem families used for both tutors? Who can see their scores?",
+        "context": "A separate reviewer evaluates one question per unseen family, once per model. Among 500 pairs, 300 both pass, 40 improve, 10 regress and 150 both fail. After scoring, the reviewer discovers 20 improvements share templates with training.",
+        "task": "Compute the paired difference and uncertainty assuming the original independence claim. Then revisit the conclusion after the leak. Explain the release decision to a teacher.",
+        "hints": [
+          "Which pairs contribute a nonzero difference to accuracy?",
+          "Write one signed variable per family. Its squared value is one exactly on disagreements.",
+          "Excluding leaked items is useful for diagnosis. Consider whether it restores the original evaluation protocol."
+        ]
+      }
+    ],
+    "solution": "I would make recursion explicit. A tutor generates candidate teaching examples. An independent checker determines which examples become supervision. The resulting checkpoint writes the next batch. Teachers still control the questions, grading rules, compute budget and release decision.\n\nI would adapt STaR’s loop without answer hints. The original model \\(T_0\\) generates the first pool. Each accepted record contains the question, verified steps and final answer. Fit a fresh copy of \\(T_0\\) on that pool to obtain \\(T_1\\). Use \\(T_1\\) to generate the second pool and fit another fresh copy of \\(T_0\\) to obtain \\(T_2\\). Keeping the initialization fixed isolates the change in training data. Self-Refine instead revises an answer during inference without updating weights.\n\nFor q17, the final-answer check admits samples 1 and 3. Restrict explanations to a small expression grammar and replay every step from the problem. Reject sample 3 because \\(6\\times5=30\\). If sample 1 shows \\(6\\times5+6\\times2=30+12=42\\), keep it. Quarantine ambiguous parses and keep at most one passing trace per question using a predeclared order. Monitor acceptance by topic so easy templates cannot quietly take over the curriculum.\n\nThe rollout ceiling is \\(1{,}000\\times4\\times256=1{,}024{,}000\\) generated tokens per round, or \\(2{,}048{,}000\\) across both. Cap updates at 1,000 in total. Input tokens, grading, training batch size and independent evaluation cost extra. Charge retries against the same cap. Reject a candidate if its development score stalls, an explanation audit fails or a protected topic falls below its preset floor.\n\nCompare the loop with a separately budgeted control that still generates fresh examples in round two but always samples from \\(T_0\\). Match accepted training counts by topic when possible, update budgets and decoding settings. A paired comparison of \\(T_0\\) with \\(T_2\\) alone measures the overall change. Establishing that recursion helped requires the fixed-generator control.\n\nFreeze the candidate before opening the blind test. The original tutor passes 310 of 500 questions and the candidate passes 340. Score each pair as \\(D_i=+1\\) for a gain, \\(-1\\) for a loss and zero for a tie. The mean is \\(0.06\\). Under independent representative families, the paired standard error is about \\(0.0139\\), giving an approximate 95% interval from 3.3 to 8.7 percentage points. This interval captures family sampling variation for these two checkpoints. It does not capture training-seed variation.\n\nA shared training template invalidates the unseen-family claim. Dropping the 20 flagged gains leaves \\((20-10)/480\\), about 2.08 percentage points, as a sensitivity check only. Keep or restore \\(T_0\\), quarantine affected data and descendants, repair the family split, and repeat on a newly sealed test. Even a clean gain would only support better arithmetic tutoring under these conditions. It would not establish general intelligence, autonomous research ability or indefinite progress.",
+    "math": "\\begin{aligned}\nN&=500,\\quad g=40,\\quad l=10\\\\\n\\bar D&=\\frac{g-l}{N}=0.06\\\\\n\\operatorname{SE}(\\bar D)\n&=\\sqrt{\\frac{(g+l)/N-\\bar D^2}{N-1}}\\\\\n&\\approx 0.0139\n\\end{aligned}",
+    "pseudocode": "lock gold answers, split by template family, seal final test\nteacher = original tutor T0\nfor at most two rounds:\n    sample four traces per training question from teacher\n    charge all draws, stop at the token or time limit\n    keep at most one gold-correct, step-verified trace per question\n    train a fresh copy of T0 for at most 500 steps\n    if development or explanation checks fail: stop\n    teacher = accepted development checkpoint\n\nfreeze candidate and compare with T0 on identical blind questions\nif contamination or a release gate fails: retain T0\notherwise submit paired scores and audits for teacher approval",
+    "code": "from math import sqrt\n\ndef paired_report(both_pass, gains, losses, both_fail):\n    counts = both_pass, gains, losses, both_fail\n    if any(type(c) is not int or c < 0 for c in counts):\n        raise ValueError(\"need nonnegative integer counts\")\n    n = sum(counts)\n    if n < 2:\n        raise ValueError(\"need at least two independent pairs\")\n    delta = (gains - losses) / n\n    # The squared paired difference is 1 iff the grades disagree.\n    se = sqrt(((gains + losses) / n - delta**2) / (n - 1))\n    return {\n        \"baseline\": (both_pass + losses) / n,\n        \"candidate\": (both_pass + gains) / n,\n        \"gain_pp\": 100 * delta,\n        \"approx_95_pp\": (100 * (delta - 1.96 * se),\n                         100 * (delta + 1.96 * se)),\n    }\n\n# Illustrative assumptions: independent families and a sealed test.\nreport = paired_report(300, 40, 10, 150)\nassert report[\"gain_pp\"] == 6\n# A leak invalidates the release test. Inspect sensitivity only.\ndiagnostic = paired_report(300, 20, 10, 150)\nassert round(diagnostic[\"gain_pp\"], 2) == 2.08",
+    "progression": [
+      {
+        "stage": "Measure the starting tutor",
+        "summary": "Freeze the baseline, tokenizer and one-attempt decoding policy. Separate arithmetic families before generating examples."
+      },
+      {
+        "stage": "Check each lesson",
+        "summary": "Compare final-answer filtering with step replay. Log how many explanations and topics survive at the same sampling cost."
+      },
+      {
+        "stage": "Test the feedback link",
+        "summary": "Compare a second pool generated by the improved tutor with an equally budgeted pool from the original tutor. Reinitialize both learners from the same base."
+      },
+      {
+        "stage": "Protect the decision",
+        "summary": "Freeze one candidate, run a blinded paired evaluation and preserve a rollback checkpoint. Ask whether gains survive independent splits and training seeds."
+      }
+    ],
+    "follow": "The second tutor beats the original by six points on a clean test. A control trained with fresh examples from the original tutor also gains six points. Did recursion help?",
+    "reply": "The full training pipeline helped relative to the original checkpoint in this example. There is no observed incremental advantage from changing the example generator. Compare the two trained candidates on the same blind items and across seeds. Equal totals can hide different successes and failures. Prefer the simpler pipeline if the extra round brings no reliable benefit at matched cost.",
+    "rubric": [
+      "Separated the generator, immutable verifier, training initialization and release authority",
+      "Counted rejected samples and proposed a matched fixed-generator control",
+      "Computed the paired gain, identified compromised evidence and specified rollback"
+    ],
+    "ref": "Zelikman et al. · STaR, Algorithm 1",
+    "url": "https://arxiv.org/pdf/2203.14465#page=4",
+    "quiz": {
+      "q": "Which comparison most directly tests whether the feedback loop itself helps the second tutor?",
+      "options": [
+        "Compare four attempts from the new tutor with one attempt from the original",
+        "Give both arms the same budget and initialization, changing only which checkpoint generates the second pool",
+        "Grade the candidate using its own confidence on accepted training examples",
+        "Select whichever checkpoint maximizes the final test score after every update"
+      ],
+      "correct": 1,
+      "why": "Hold the learner and budget fixed. Comparing a new generator against a frozen one isolates the feedback link. Keep development and blind evaluation separate."
+    }
+  },
+  "system": {
+    "id": "self-improve",
+    "title": "Can a tutor improve itself?",
+    "brief": "A school wants its arithmetic tutor to learn from its own checked explanations. Design a two-round offline experiment whose evaluator can reject a higher-scoring model when the evidence is compromised.",
+    "constraints": [
+      "2 training rounds",
+      "2,048,000 rollout tokens",
+      "500 blind pairs"
+    ],
+    "interview": "Ask whether the school wants higher single-attempt accuracy, better explanations or both. Fix one attempt per question, require independently valid working and define a minimum acceptable result for each topic. Decide who can stop training and who authorizes a release.",
+    "tradeoff": "Inference-time revision spends extra passes on each student question. Verified self-training moves that work into an offline job, but the student must still benefit from one attempt. Compare against a fixed generator at equal cost. For a pilot, freeze the base and fit a fresh small adapter each round. It reduces trainable state and makes rollback simple. Only test full fine-tuning if adapter capacity limits independent development results.",
+    "incident": "The new tutor improves on 40 problems and regresses on 10. Of its 40 improvements, 20 are paraphrases of training templates. The classroom pilot starts tomorrow. Which checkpoint should open the first lesson?",
+    "mitigation": "Retain the original tutor or restore its pinned release. The residual gain of about 2.08 percentage points is diagnostic because the evaluation protocol was broken. Trace affected templates through both training pools, invalidate derived checkpoints, and repeat with a fresh independently curated test. Even clean results would only support this bounded tutoring task.",
+    "refs": [
+      {
+        "name": "Zelikman et al. · STaR, Algorithm 1",
+        "url": "https://arxiv.org/pdf/2203.14465#page=4"
+      },
+      {
+        "name": "Madaan et al. · Self-Refine, Algorithm 1",
+        "url": "https://arxiv.org/pdf/2303.17651#page=3"
+      },
+      {
+        "name": "Huang et al. · Self-correction without external feedback",
+        "url": "https://arxiv.org/abs/2310.01798"
+      },
+      {
+        "name": "C4 model · Diagram levels",
+        "url": "https://c4model.com/diagrams"
+      }
+    ],
+    "levels": [
+      {
+        "scope": "Tutor lab",
+        "summary": "The teaching team controls the curriculum. A separate review service owns the blind evaluation and can block release.",
+        "nodes": [
+          {
+            "name": "Teacher",
+            "type": "Person",
+            "detail": "Defines a correct worked example, signs the test protocol and reviews proposed releases. Students only receive an approved version."
+          },
+          {
+            "name": "Tutor lab",
+            "type": "Software system",
+            "detail": "Generates candidate lessons from a training split and fits offline candidate tutors. It cannot inspect the blind questions or change the answer key."
+          },
+          {
+            "name": "Curriculum bank",
+            "type": "External system",
+            "detail": "Maintains distinct training, development and sealed evaluation families. Gives the verifier access to training answers without exposing them in generator prompts."
+          },
+          {
+            "name": "Blind reviewer",
+            "type": "External system",
+            "detail": "Runs frozen versions on the same hidden questions. Scores both correctness and explanation validity using an independent key and checks template provenance."
+          },
+          {
+            "name": "Release registry",
+            "type": "External system",
+            "detail": "Tracks the active tutor, candidate hashes, verifier versions and signed decisions. Preserves the old release for rollback."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Authorizes pilot",
+            "Record a two-round cap, one-attempt serving policy and minimum per-topic development scores."
+          ],
+          [
+            2,
+            1,
+            "Supplies train split",
+            "Issue training questions and an answer-key handle restricted to verification. The blind test stays outside the training boundary."
+          ],
+          [
+            1,
+            3,
+            "Submits candidate",
+            "Freeze the candidate, decoding settings and original checkpoint before the reviewer opens its test."
+          ],
+          [
+            3,
+            4,
+            "Reports audit",
+            "Provide paired counts and a contamination decision. A failed audit blocks promotion even when the raw score rises."
+          ],
+          [
+            4,
+            0,
+            "Confirms release",
+            "Show the teacher which checkpoint remains active and why. Approving a new release requires clean evidence and human sign-off."
+          ]
+        ],
+        "quiz": "Why give an independent reviewer control of the test if the training verifier already knows arithmetic?",
+        "answer": "A model can exploit weaknesses in a grading rule or memorize template families. A separate key, independent step checks and withheld questions distinguish those failures from genuine progress on unseen arithmetic."
+      },
+      {
+        "scope": "Tutor lab",
+        "summary": "Generate with the latest development-approved tutor. Train each new learner from the same original checkpoint to isolate the effect of better examples.",
+        "nodes": [
+          {
+            "name": "Budget scheduler",
+            "type": "Container · Python",
+            "detail": "Locks the run configuration, reserves each draw against a generation budget, and permits another round only after development checks."
+          },
+          {
+            "name": "Sampler",
+            "type": "Container · Inference",
+            "detail": "For each problem, record the generator version, prompt family, seed, output tokens and stop reason for four candidate lessons."
+          },
+          {
+            "name": "Verifier",
+            "type": "Container · CPU",
+            "detail": "Checks split membership, exact final answers, step validity and duplicates. Keeps at most one explanation per question."
+          },
+          {
+            "name": "Trainer",
+            "type": "Container · PyTorch",
+            "detail": "Fits a fresh adapter on the original base using the retained set. Stops after 500 update steps or an earlier development failure."
+          },
+          {
+            "name": "Run ledger",
+            "type": "Container · Database",
+            "detail": "Links every candidate to an immutable base, generated data manifest and development report. Supplies rollback and audit history."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Reserves draws",
+            "Allocate the first generation at most 4,000 draws of 256 new tokens. Every retry consumes the same budget."
+          ],
+          [
+            1,
+            2,
+            "Sends candidate set",
+            "Send four traces for q17 with their generator revision, lengths and source family. Candidate three has an invalid step."
+          ],
+          [
+            2,
+            3,
+            "Releases examples",
+            "Release one replayable example for q17, along with the accepted records for other questions. Track rejected examples separately."
+          ],
+          [
+            3,
+            4,
+            "Records learner",
+            "Write the adapter, its fixed base and the development result. Fail closed on missing topic coverage."
+          ],
+          [
+            4,
+            0,
+            "Returns decision",
+            "If T1 passed development, let T1 generate the next lessons. The next learner again starts from T0. Never schedule a third round."
+          ]
+        ],
+        "quiz": "Would a second training run on the same pool prove that recursively generating lessons improves the tutor?",
+        "answer": "It would confound more optimization with better data. Give a control the same second-round budget but generate its new examples with T0. Compare it with the T1-generated arm under identical initialization and decoding."
+      },
+      {
+        "scope": "Verifier",
+        "summary": "A correct final answer is only the first gate. For q17, two samples reach 42, but one relies on a false equality.",
+        "nodes": [
+          {
+            "name": "Batch reader",
+            "type": "Component",
+            "detail": "Validates the trace envelope, input question ID, generator version, sample order and completion status."
+          },
+          {
+            "name": "Split guard",
+            "type": "Component",
+            "detail": "Checks the immutable training manifest and known family IDs. A successful ID check cannot rule out a previously missed paraphrase."
+          },
+          {
+            "name": "Gold check",
+            "type": "Component",
+            "detail": "Parses exactly one integer result from each trace and compares it with the independently supplied training key."
+          },
+          {
+            "name": "Step replay",
+            "type": "Component",
+            "detail": "Validates the expression tree against the original arithmetic problem and replays each permitted operation. Sends unsupported forms for human review."
+          },
+          {
+            "name": "Example picker",
+            "type": "Component",
+            "detail": "Selects the first valid distinct trace in a fixed order. Emits one lesson, or a recorded rejection if no trace passed."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Checks provenance",
+            "Bind the four drafts to the same question and declared template family. Reject missing or conflicting IDs."
+          ],
+          [
+            1,
+            2,
+            "Checks answers",
+            "Grade the four final integers against the frozen teacher answer. Retain the first and third drafts for step replay."
+          ],
+          [
+            2,
+            3,
+            "Forwards matches",
+            "Replay the two traces with matching final answers. In draft three, six times five was written as 31."
+          ],
+          [
+            3,
+            4,
+            "Selects one",
+            "Only draft one supplies a valid decomposition of six times seven. Log the failed arithmetic in draft three."
+          ]
+        ],
+        "quiz": "How can a family leak pass the split guard?",
+        "answer": "Two IDs can refer to the same underlying template. Canonicalize expression structures and audit sampled near-duplicates across splits before training. Keep a fresh independent assessment available if the original split fails."
+      },
+      {
+        "scope": "Step replay",
+        "summary": "Replay a typed arithmetic trace. Each accepted rewrite must preserve the original expression and every arithmetic claim must hold.",
+        "nodes": [
+          {
+            "name": "Trace",
+            "type": "Record",
+            "detail": "Carries the prompt expression, a sequence of typed rewrites and intermediate values, and one final integer."
+          },
+          {
+            "name": "parseSteps",
+            "type": "Function",
+            "detail": "Admits a short list of arithmetic operations with bounded depth. Refuses ambiguous notation or unsupported syntax."
+          },
+          {
+            "name": "checkRewrite",
+            "type": "Function",
+            "detail": "Confirms the requested rewrite is valid. In this lesson the shared factor is six and the two new factors must sum to seven."
+          },
+          {
+            "name": "checkValues",
+            "type": "Function",
+            "detail": "Recomputes each product and sum using integer arithmetic. Returns the index and expected value of the first mismatch."
+          },
+          {
+            "name": "verdict",
+            "type": "Function",
+            "detail": "Accepts a trace only when every check passes and the final value agrees with the independently verified answer. Records a precise reason on failure."
+          }
+        ],
+        "edges": [
+          [
+            0,
+            1,
+            "Reads draft",
+            "Inspect draft three, which ended in the correct answer but used questionable working."
+          ],
+          [
+            1,
+            2,
+            "Builds tree",
+            "Represent the proposed split as two multiplications and an addition."
+          ],
+          [
+            2,
+            3,
+            "Replays steps",
+            "The split is valid because five plus two equals seven. The claimed intermediate values require their own check."
+          ],
+          [
+            3,
+            4,
+            "Rejects mismatch",
+            "The first product equals 30. Record that discrepancy even though the final field contains 42."
+          ]
+        ],
+        "quiz": "Why reject a trace if every arithmetic statement in it is true but unrelated to the question?",
+        "answer": "True statements can still explain a different problem. Require a derivation rooted in the original expression, with each rewrite justified and the last evaluated node connected to the submitted result."
+      }
+    ]
+  },
+  "packets": [
+    [
+      "pilot=m2 · max_rounds=2 · attempts=1 · base=T0",
+      "train=v4 · prompts=1000 · key_scope=train_only",
+      "pair(T0, T2) · blind=v7 · families=500 · attempts=1",
+      "both=300 · gain=40 · loss=10 · neither=150 · leaks=20",
+      "hold(candidate=T2, reason=family_overlap) → active=T0"
+    ],
+    [
+      "round=1 · generator=T0 · draws=4000 · cap=1024000",
+      "q17 · 6×7 · drafts=[42,40,42,44] · generator=T0",
+      "q17 · keep=d1 · 6×5+6×2=30+12=42 · gold=v4",
+      "adapter=T1 · base=T0 · steps=500 · dev=pass",
+      "round=2 · generator=T1 · init=T0 · remaining=1024000"
+    ],
+    [
+      "q17 · family=mul07 · drafts=d1,d2,d3,d4 · train=v4",
+      "grade(q17, [42,40,42,44], gold=42) → [1,0,1,0]",
+      "replay(q17, candidates=[d1,d3], rules=v2)",
+      "q17 · d1=pass · d3=bad_product · keep=d1"
+    ],
+    [
+      "draft=d3 · q17 · root=6×7 · final=42",
+      "split(6×7) → add(mul(6,5), mul(6,2))",
+      "rewrite=pass · factors=[5,2] · claims=[31,12]",
+      "reject(d3, step=1, expected=30, observed=31)"
+    ]
+  ]
+}

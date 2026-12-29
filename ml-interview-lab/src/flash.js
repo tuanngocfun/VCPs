@@ -65,9 +65,18 @@ function flashLab(host) {
           ${[2048,4096,8192,16384].map(n=>`<button type="button" data-n="${n}" aria-label="${n} tokens">${n/1024}k</button>`).join('')}
         </div>
       </div>
-      <div id="fa-bars"></div>
+      <div class="fa-model">
+        <label>Query rows per block
+          <select id="fa-block">${[32,64,128].map(v=>`<option ${v===128?'selected':''}>${v}</option>`).join('')}</select>
+        </label>
+        <label>Assumed HBM bandwidth
+          <select id="fa-bandwidth">${[1,2,3].map(v=>`<option value="${v}" ${v===2?'selected':''}>${v} TB/s</option>`).join('')}</select>
+        </label>
+      </div>
+      <div id="fa-bars" aria-live="polite"></div>
+      <div id="fa-cost"></div>
       <details><summary>How these estimates work</summary>
-        <p>This separate full-attention model uses ${math`d=128`}, ${math`B_r=128`} query rows per block and two bytes per element. It counts reads and writes, ignoring cache reuse, mask traffic and saved row statistics. These estimates measure data movement, not runtime.</p>
+        <p>This separate full-attention model uses ${math`d=128`}, the selected ${math`B_r`} query rows per block and two bytes per element. It counts reads and writes, ignoring cache reuse, mask traffic and saved row statistics. Transfer time uses ${math`T_{\text{IO}}=\text{bytes}/\text{bandwidth}`} assuming one head gets the full stated bandwidth. This idealized estimate excludes compute, stalls and overlap. Cache hits can reduce actual HBM traffic.</p>
         <div class="fa-estimate"><b>Materialized</b>${math`4Nd+4N^2`} elements</div>
         <p>Read ${math`Q,K,V`} once and write ${math`O`} once. Write and reread both the full score matrix and the probability matrix.</p>
         <div class="fa-estimate"><b>Tiled</b>${math`2Nd\bigl(1+\lceil N/B_r\rceil\bigr)`} elements</div>
@@ -107,13 +116,21 @@ function flashLab(host) {
     sel('.fa-caption').classList.toggle('fa-done',complete);
     if(!quiet())sel('.fa-tile').animate([{boxShadow:'0 0 0 3px #e5ab43'},{boxShadow:'0 0 0 0 transparent'}],{duration:430});
   }
+  let length=4096;
   function traffic(n){
-    const d=128, block=128;
+    length=n;
+    const d=128, block=+sel('#fa-block').value, rate=+sel('#fa-bandwidth').value;
+    const time=size=>(size*2**20/(rate*1e6)).toFixed(1);
     const baseline=2*(4*n*d+4*n*n)/2**20;
     const tiled=2*(2*n*d*(1+Math.ceil(n/block)))/2**20;
     host.querySelectorAll('[data-n]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.n===n)));
-    sel('#fa-bars').innerHTML=[['Materialized',baseline],['Tiled',tiled]].map(([name,size])=>`<div class="fa-bar"><span>${name}</span><div><i style="width:${100*size/baseline}%"></i></div><b>${size.toLocaleString('en-US')} MiB</b></div>`).join('')+
-      `<small>At ${n.toLocaleString('en-US')} tokens, tiling moves ${((1-tiled/baseline)*100).toFixed(1)}% fewer bytes in this model.</small>`;
+    const axis=Math.max(baseline,tiled);
+    sel('#fa-bars').innerHTML=[['Materialized',baseline],['Tiled',tiled]].map(([name,size])=>`<div class="fa-bar"><span>${name}</span><div><i style="width:${100*size/axis}%"></i></div><b>${size.toLocaleString('en-US')} MiB</b></div>`).join('')+
+      `<small>At ${n.toLocaleString('en-US')} tokens, the tiled kernel streams the keys and values ${Math.ceil(n/block)} times per head. It moves ${Math.abs((1-tiled/baseline)*100).toFixed(1)}% ${tiled>baseline?'more':'fewer'} bytes in this model.${tiled>baseline?' With small blocks, repeated reads cost more than the intermediate writes saved.':''}</small>`;
+    sel('#fa-cost').innerHTML=`<div><span>Ideal transfer · materialized</span><b>${time(baseline)} µs</b></div>
+      <div><span>Ideal transfer · tiled</span><b>${time(tiled)} µs</b></div>
+      <div><span>Query tile · ${block} × ${d}</span><b>${block*d*2/1024} KiB</b></div>
+      <p>Larger query blocks reuse each key and value across more rows. They also need more on-chip space for queries and accumulators. The tile size shown counts only the queries. Check register pressure and occupancy before predicting a speedup.</p>`;
   }
   const play=sel('#fa-play');
   function pause(){clearInterval(timer);timer=0;play.textContent='Play'}
@@ -136,5 +153,6 @@ function flashLab(host) {
   host.querySelectorAll('[data-fkv]').forEach(b=>b.onclick=()=>jump(Math.floor(step/T)*T + +b.dataset.fkv));
   host.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>traffic(+b.dataset.n));
   cleanups.push(pause);
-  frame(0);traffic(4096);
+  sel('#fa-block').onchange=sel('#fa-bandwidth').onchange=()=>traffic(length);
+  frame(0);traffic(length);
 }

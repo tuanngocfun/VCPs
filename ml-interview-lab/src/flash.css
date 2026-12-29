@@ -31,6 +31,16 @@
 .fa-lab .fa-caption.fa-done{background:#e8f9f4;border-color:#139884}
 .fa-lab .fa-caption div:first-child{flex-basis:100%;font-weight:650}
 .fa-lab .fa-caption div:last-child{margin-left:auto}
+.fa-model,.fa-model label{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.fa-model{margin:8px 0 18px}
+.fa-model label{font-size:14px;font-weight:650;gap:7px}
+.fa-model select{padding:6px;border-radius:8px;font-size:14px;width:auto;cursor:pointer}
+.fa-lab #fa-cost{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:15px}
+@media(max-width:710px){.fa-lab #fa-cost{grid-template-columns:1fr}}
+.fa-lab #fa-cost>div{background:#f3f5fc;border:1px solid var(--line);padding:12px;border-radius:11px}
+.fa-lab #fa-cost b{display:block;font-size:20px;color:#5036ba}
+.fa-lab #fa-cost span{font-size:13px;font-weight:650;color:#545b78}
+.fa-lab #fa-cost p{grid-column:1/-1;margin:0;font-size:14px}
 .fa-lab .fa-traffic{border-top:1px solid var(--line);padding-top:20px;margin-top:20px}
 .fa-lab .fa-traffic-head{justify-content:space-between;margin-bottom:15px}
 .fa-lab #fa-n-seg{display:flex;gap:3px;background:#f0effb;padding:3px;border-radius:10px}

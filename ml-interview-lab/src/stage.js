@@ -87,11 +87,13 @@ function mountStage(q,host){
   function stop(){cancelAnimationFrame(raf);raf=0;buttonState()}
   function tick(now){
     if(!host.isConnected)return stop();
-    const dt=Math.min(50,now-last);last=now;
+    // The first frame timestamp can predate the click that started this beat.
+    const dt=V.clamp(now-last,0,50);last=now;
     if(hold>0)hold-=dt;
     else{
-      const next=Math.floor(T+1e-6)+1;
+      const next=Math.min(until,Math.floor(T)+1);
       T=Math.min(next,T+dt/MOVE);
+      if(next-T<1e-6) T=next;
       draw();
       if(T>=next){T=next;if(T>=until)return stop();hold=HOLD}
     }

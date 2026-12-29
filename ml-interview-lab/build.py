@@ -26,6 +26,8 @@ def datasets():
         if name == 'frontier' and not path.exists():
             continue
         questions.extend(json.loads(path.read_text(encoding="utf-8")))
+    cases = [json.loads(read(f'{name}.json')) for name in ('compress', 'self-improve')]
+    questions.extend(c['round'] for c in cases)
     assert len({r['id'] for r in questions}) == len(questions)
 
     enrich_path = SRC / 'enrichments.json'
@@ -65,6 +67,11 @@ def datasets():
     missing_drills = [d for d in drills if d not in q_ids]
     assert not missing_drills, f"reportedDrills references unknown IDs: {missing_drills}"
     packets = json.loads(read('packets.json'))
+    for case in cases:
+        case_id = case['system']['id']
+        assert case_id == case['round']['id'] and case_id not in packets
+        systems.append(case['system'])
+        packets[case_id] = case['packets']
     for system in systems:
         assert system['id'] in q_ids
         assert len(system['levels']) == 4
@@ -73,6 +80,7 @@ def datasets():
         for level, examples in zip(system['levels'], messages):
             assert len(examples) == len(level['edges']) and all(examples)
             level['examples'] = examples
+            assert len(level['nodes']) == 5
             assert all(0 <= i < len(level['nodes']) for e in level['edges'] for i in e[:2])
     print(f"{len(questions)} questions, {len(reports)} reports, {len(systems)} systems")
     return dict(rounds=questions, reports=reports, systems=systems)
@@ -104,13 +112,13 @@ def build():
     css = re.sub(r'src:url\((fonts/[^)]+.woff2)\)[^}]+',
                  lambda m: 'src:url('+uri('katex/'+m[1])+') format("woff2")',
                  (vendor / 'katex.min.css').read_text())
-    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage'])
+    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage','design-lab'])
     css = re.sub(r'asset\(([\w.-]+)\)',lambda m: 'url('+uri(m[1])+')',css)
     ds = datasets()
     write_netlify_catalog(ds)
     data = json.dumps(ds, ensure_ascii=False, separators=(',',':')).replace('<',r'\u003c')
-    js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','round','game','weekly','design',
-            'trace-math','trace-reasoning','trace-systems','trace-rl','trace-figures','cache-volume','trace','stage','stage-math','stage-systems','stage-rl','stage-people'])
+    js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','round','game','weekly','design-lab','design',
+            'trace-math','trace-reasoning','trace-systems','trace-rl','trace-frontier','trace-figures','cache-volume','trace','stage','stage-math','stage-systems','stage-rl','stage-people','stage-mechanisms','stage-frontier'])
     html = read('shell.tpl').replace('/*CSS*/',css).replace('/*VENDOR*/',(vendor/'katex.min.js').read_text())
     html = html.replace('/*DATA*/',data).replace('/*SCRIPT*/',js)
     licenses = '\n'.join(p.read_text() for p in sorted(ASSETS.rglob('*LICENSE.txt')))

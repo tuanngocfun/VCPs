@@ -3,7 +3,6 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL = Path(__file__).with_name('index.html').resolve().as_uri()
-KEEP = {'flash-attn', 'grpo-variants'}  # Their labs already show the mechanism.
 
 LAYOUT = """() => {
   const bad=[];
@@ -31,7 +30,7 @@ LAYOUT = """() => {
 def check_layout(page, width):
     page.set_viewport_size({'width': width, 'height': 900})
     ids = page.evaluate('Object.keys(scenes)')
-    assert set(ids) == set(page.evaluate('rounds.map(r=>r.id)')) - KEEP
+    assert set(ids) == set(page.evaluate('rounds.map(r=>r.id)'))
     problems, frames = [], 0
     for qid in ids:
         page.goto(URL + '#round/' + qid)
@@ -56,7 +55,11 @@ def check_facts(page):
       near(Math.max(...[0,3,6,9].map(n=>scenes.rope.score(0,n)))>1,true,0,'additive score moves');
       near(scenes.eta.read(4,1)[0].startsWith('6 late'),true,0,'P90 leaves 6 of 60 late');
       near(scenes.experiment.count(4,0),10,0,'peeking'); near(scenes.experiment.count(4,1),2,0,'fixed horizon');
-      const need=[['llm-serving',4,1,'step 13'],['llm-serving',4,0,'step 20'],['spec-decode',3,1,'9 tokens'],['spec-decode',3,0,'2 tokens'],
+      const need=[['flash-attn',5,0,'4.255'],['flash-attn',5,1,'4.255'],
+        ['grpo-variants',4,0,'receives zero'],['grpo-variants',4,1,'1/3'],
+        ['compress',4,0,'631.54'],['compress',4,1,'387.40'],
+        ['self-improve',4,0,'2.08'],['self-improve',4,1,'6.00'],
+        ['llm-serving',4,1,'step 13'],['llm-serving',4,0,'step 20'],['spec-decode',3,1,'9 tokens'],['spec-decode',3,0,'2 tokens'],
         ['cache',4,0,'14 of 32'],['cache',4,1,'32 of 32'],['ddp',4,1,'1.5'],['batchnorm',4,1,'8'],['workers',4,1,'2.3']];
       for(const [id,t,s,v] of need)if(!read(id,t,s).includes(v))throw Error(id+' reads '+read(id,t,s));
       const over=scenes.regularization, a=/validation ([\\d.]+)/.exec(over.read(1,0)[0])[1], b=/validation ([\\d.]+)/.exec(over.read(3,0)[0])[1];

@@ -1,5 +1,5 @@
 // Interactive 5-Stage Training Pipeline Comparator for GRPO, Dr. GRPO, DAPO, GSPO, and CISPO.
-// Paper-faithful formulas & defaults:
+// Objective terms for one group. Illustrative choices and omitted training details are labeled below.
 // - GRPO:     Shao et al., arXiv:2402.03300 (Eq. 3)
 // - Dr. GRPO: Liu et al.,  arXiv:2503.20783
 // - DAPO:     Yu et al.,   arXiv:2503.14476 (Eq. 8)
@@ -46,8 +46,7 @@ function grpoVariantsLab(host) {
       isSeq: false,
       isDetached: false,
       modified: new Set(),
-      tagline: 'Critic-free baseline: group z-score advantage, token-level PPO clipping, and per-response average reduction.',
-      problem: 'Baseline (suffers difficulty bias, length bias, tie waste, token clip saturation, and MoE routing noise)'
+      tagline: 'GRPO standardizes rewards within a group, clips each token separately and gives each response an equal share of the objective.',
     },
     dr_grpo: {
       id: 'dr_grpo',
@@ -59,8 +58,7 @@ function grpoVariantsLab(host) {
       isSeq: false,
       isDetached: false,
       modified: new Set([2, 5]),
-      tagline: 'Fixes two systematic GRPO biases: removes \\(1/\\sigma_r\\) difficulty scaling in Stage 2 and replaces \\(1/|y_i|\\) with fixed \\(1/L_{\\max}\\) in Stage 5.',
-      problem: 'Removes difficulty reweighting and response-length bias'
+      tagline: 'Dr. GRPO centers rewards without dividing by their spread. Every token gets the same fixed normalization factor, even when response lengths change.',
     },
     dapo: {
       id: 'dapo',
@@ -72,8 +70,7 @@ function grpoVariantsLab(host) {
       isSeq: false,
       isDetached: false,
       modified: new Set([1, 4, 5]),
-      tagline: 'Modifies Stages 1, 4, and 5: drops zero-variance groups (Dynamic Sampling), widens upper clip to \\(\\epsilon_{\\text{high}}=0.28\\) (Clip-Higher), and normalizes per token.',
-      problem: 'Stops entropy collapse (Clip-Higher), tie waste (Dynamic Sampling), and long-CoT dilution'
+      tagline: 'DAPO filters tied groups, raises the upper clipping threshold and averages over all sampled tokens. Try a ratio of 1.24 with positive advantage.',
     },
     gspo: {
       id: 'gspo',
@@ -85,21 +82,19 @@ function grpoVariantsLab(host) {
       isSeq: true,
       isDetached: false,
       modified: new Set([3, 4]),
-      tagline: 'Aligns importance ratio with reward granularity: replaces token ratios with length-normalized sequence ratio \\(s_i(\\theta)\\) and clips entire responses at \\(3\\!\\times\\!10^{-4}/4\\!\\times\\!10^{-4}\\).',
-      problem: 'Stabilizes MoE & long-horizon RL via sequence-level geometric-mean ratio and response clipping'
+      tagline: 'GSPO makes one clipping decision per response. The geometric mean combines token ratios before clipping, so an individual spike may have little effect.',
     },
     cispo: {
       id: 'cispo',
       name: 'CISPO',
       short: 'CISPO',
       paper: 'MiniMax-M1 (2506.13585)',
-      epsLow: 1.00, // No positive lower floor in MiniMax-M1 Eq. 4: clip(r, 0, 1 + eps_high)
-      epsHigh: 0.28,
+      epsLow: 1.00, // Positive ratios have no effective lower floor (MiniMax-M1, after Eq. 5).
+      epsHigh: 0.28, // Illustrative cap for comparison with DAPO.
       isSeq: false,
       isDetached: true,
       modified: new Set([4, 5]),
-      tagline: 'Clips the detached importance weight instead of the surrogate branch, so \\(\\nabla_\\theta \\log \\pi_\\theta\\) never zeroes out on rare reflection tokens — plus token-level reduction.',
-      problem: 'Preserves non-zero gradient on high-leverage low-prob tokens ("Wait", "Aha") while capping IS weight'
+      tagline: 'CISPO caps a detached weight. The log probability still receives a signal when the advantage is nonzero and the weight is positive. The upper margin of 0.28 here is illustrative.',
     }
   };
 
@@ -178,7 +173,7 @@ function grpoVariantsLab(host) {
     const hi = 1 + v.epsHigh;
     const clippedRatio = clamp(ratio, lo, hi);
 
-    // Stage 4: Clipping Mechanism & Pre-Reduction Derivative w.r.t. log pi_theta(y_{i,t})
+    // Stage 4: coefficient before reduction, with GSPO’s log-mean chain factor applied below.
     let preDeriv = 0;
     let status = 'active'; // 'dropped' | 'tie' | 'saturated' | 'capped-active' | 'active'
     let statusLabel = 'Active gradient';
@@ -204,7 +199,6 @@ function grpoVariantsLab(host) {
     } else {
       // PPO-style min(u*A, clip(u)*A) — applies to both token ratio r and GSPO sequence ratio s_i
       const rawBranch = ratio * A;
-      const clipBranch = clippedRatio * A;
       // Saturated iff the constant clipped branch is strictly smaller than the raw branch
       const isSaturated = (A > 0 && ratio > hi) || (A < 0 && ratio < lo);
       if (isSaturated) {
@@ -217,7 +211,6 @@ function grpoVariantsLab(host) {
         statusLabel = outOtherSide ? 'Raw branch active (unclipped side)' : 'Active inside band';
         preDeriv = rawBranch; // d/d(log pi) of r*A is r*A; for GSPO d(s_i)/d(ell_{i,t}) = s_i / L_i handled below
       }
-      void clipBranch;
     }
 
     // Stage 5: Loss Reduction multiplier on d/d(ell_{i,t})
@@ -240,7 +233,7 @@ function grpoVariantsLab(host) {
     // For GSPO, pre-reduction derivative w.r.t. single token log-prob is (s_i * A / L_i) when active
     const singleTokenPreDeriv = v.isSeq ? (preDeriv / L_i) : preDeriv;
 
-    // Length-bias ratio between L+ and L- (at ratio = 1, comparing per-token weight magnitudes on pos vs neg)
+    // Compare only the length multipliers, independent of advantage, ratio and clipping.
     let lenBiasRatio = 1;
     if (variantId === 'grpo' || variantId === 'gspo') {
       lenBiasRatio = state.lenNeg / state.lenPos;
@@ -288,12 +281,12 @@ function grpoVariantsLab(host) {
     if (v.id === 'dapo') {
       s1Formula = math`0 < \sum_{i=1}^G r_i < G`;
       s1Detail = ev.dropped
-        ? `Tie group ${esc(ev.preset.label)} is <b>dropped &amp; refilled</b> — zero wasted gradient step.`
+        ? `Drop tie ${esc(ev.preset.label)} and sample a replacement. The discarded rollouts still cost compute.`
         : `Mixed group ${esc(ev.preset.label)} passes Dynamic Sampling (${ev.gs.G} kept).`;
     } else {
       s1Formula = math`\text{Keep all } G=${ev.gs.G}`;
       s1Detail = ev.gs.isTie
-        ? `Tie group ${esc(ev.preset.label)} is kept even though ${math`\hat A_i=0`} (wasted rollout compute).`
+        ? `All rewards match. This group contributes no policy gradient.`
         : `All ${ev.gs.G} sampled responses kept in batch.`;
     }
 
@@ -317,7 +310,7 @@ function grpoVariantsLab(host) {
     let s3Formula, s3Detail;
     if (v.id === 'gspo') {
       s3Formula = math`s_i(\theta)=\exp\!\Bigl(\frac{1}{|y_i|}\sum_t \log r_{i,t}\Bigr)`;
-      s3Detail = `Sequence geometric mean ${math`s_i=${fmt(ev.ratio, 4)}`} — cancels per-token routing jitter across ${math`|y_i|=${ev.L_i}`}.`;
+      s3Detail = `One ratio ${math`s_i=${fmt(ev.ratio, 4)}`} for ${ev.L_i} tokens. Opposite log shifts cancel. Aligned shifts accumulate in the sum.`;
     } else {
       s3Formula = math`r_{i,t}(\theta)=\frac{\pi_\theta(y_{i,t}\mid x,y_{i,<t})}{\pi_{\text{old}}(y_{i,t}\mid x,y_{i,<t})}`;
       s3Detail = `Per-token ratio ${math`r_{i,t}=${fmt(ev.ratio, 2)}`} evaluated independently at each token.`;
@@ -327,7 +320,7 @@ function grpoVariantsLab(host) {
     let s4Formula, s4Detail;
     if (v.id === 'cispo') {
       s4Formula = math`\operatorname{sg}\!\bigl(c(r_{i,t})\bigr)\hat A_i \log\pi_\theta`;
-      s4Detail = `Detached weight ${math`c\in[0,\ ${fmt(ev.hi, 2)}]`} (${math`\epsilon_{\text{high}}=0.28`}); gradient ${math`\nabla_\theta\log\pi_\theta`} is <b>never zeroed</b>.`;
+      s4Detail = `Stop the gradient through the weight ${math`c(r)=\min(r,1.28)`}. Here ${math`\epsilon_{\rm high}=0.28`} is illustrative.`;
     } else if (v.id === 'gspo') {
       s4Formula = math`\min\!\bigl(s_i\hat A_i,\; c(s_i)\hat A_i\bigr)`;
       s4Detail = `Response-level clip at §5.1 band ${math`[${fmt(ev.lo, 4)},\ ${fmt(ev.hi, 4)}]`} (${math`3\!\times\!10^{-4}\!/4\!\times\!10^{-4}`}).`;
@@ -342,17 +335,17 @@ function grpoVariantsLab(host) {
     // Stage 5 content
     let s5Formula, s5Detail;
     if (v.id === 'dr_grpo') {
-      s5Formula = math`\frac{1}{G\,L_{\max}}\sum_{i=1}^G\sum_{t=1}^{|y_i|}`;
-      s5Detail = `Fixed denominator ${math`G L_{\max}=${ev.gs.G * L_MAX}`} removes ${math`1/|y_i|`} length bias completely.`;
+      s5Formula = math`w_{i,t}=\frac{1}{G\,L_{\max}}`;
+      s5Detail = `Divide each token term by ${math`G L_{\max}=${ev.gs.G * L_MAX}`} regardless of its response length.`;
     } else if (v.id === 'dapo' || v.id === 'cispo') {
-      s5Formula = math`\frac{1}{\sum_{j=1}^G |y_j|}\sum_{i=1}^G\sum_{t=1}^{|y_i|}`;
-      s5Detail = `Token-level average over ${math`\sum_j |y_j|=${ev.gs.totalTokens}`} valid tokens (equal weight per token).`;
+      s5Formula = math`w_{i,t}=\frac{1}{\sum_{j=1}^G |y_j|}`;
+      s5Detail = `All ${ev.gs.totalTokens} tokens share the same divisor. Longer responses supply more terms.`;
     } else if (v.id === 'gspo') {
-      s5Formula = math`\frac{1}{G}\sum_{i=1}^G f(s_i,\hat A_i)`;
-      s5Detail = `Group mean over ${math`G=${ev.gs.G}`} sequences; ${math`\partial s_i/\partial \ell_{i,t}=s_i/|y_i|`} spreads ${math`1/|y_i|`} across tokens.`;
+      s5Formula = math`J=\frac{1}{G}\sum_{i=1}^G f_i`;
+      s5Detail = `Average the ${ev.gs.G} stage 4 gains ${math`f_i`}. Each token adds a chain factor ${math`\partial s_i/\partial\ell_{i,t}=s_i/|y_i|`}.`;
     } else {
-      s5Formula = math`\frac{1}{G}\sum_{i=1}^G \frac{1}{|y_i|}\sum_{t=1}^{|y_i|}`;
-      s5Detail = `Per-response mean: ${math`1/(G|y_i|)=1/${ev.gs.G * ev.L_i}`} (${fmt(ev.lenBiasRatio, 2)}× length ratio ${math`L^-/L^+`}).`;
+      s5Formula = math`w_{i,t}=\frac{1}{G|y_i|}`;
+      s5Detail = `Weight each token by ${math`1/${ev.gs.G * ev.L_i}`} so every response has the same total weight.`;
     }
 
     const stages = [
@@ -370,8 +363,7 @@ function grpoVariantsLab(host) {
             <span class="grpo-stage-title">${esc(st.title)}</span>
             ${badge(st.num)}
           </div>
-          <div class="grpo-stage-eq">${st.formula}</div>
-          <p class="grpo-stage-desc">${st.detail}</p>
+          ${ev.dropped && st.num > 1 ? '<p class="grpo-stage-desc">Skipped for this group</p>' : `<div class="grpo-stage-eq">${st.formula}</div><p class="grpo-stage-desc">${st.detail}</p>`}
         </div>
         ${idx < stages.length - 1 ? `<div class="grpo-arrow" aria-hidden="true">${icon('arrow', 18)}</div>` : ''}
       `).join('')}
@@ -387,10 +379,9 @@ function grpoVariantsLab(host) {
 
     const xMin = v.isSeq ? 0.9990 : 0.50;
     const xMax = v.isSeq ? 1.0012 : 1.80;
-    const signNum = ev.gs.isTie ? (state.sign === 'pos' ? 1 : -1) : (ev.A >= 0 ? 1 : -1);
-    const A_plot = ev.gs.isTie ? signNum : ev.A; // unit advantage fallback on tie so curve shape stays visible
+    const A_plot = ev.A;
     const baseEv = evaluateVariant('grpo', ev.sign, ev.ratio);
-    const A_base = ev.gs.isTie ? signNum : baseEv.A;
+    const A_base = baseEv.A;
     const yAbsMax = Math.max(2.0, Math.max(Math.abs(A_plot), Math.abs(A_base)) * xMax * 1.08);
     const yMin = -yAbsMax;
     const yMax = yAbsMax;
@@ -428,7 +419,7 @@ function grpoVariantsLab(host) {
     };
 
     const activeSegs = makeSegments(v.id, A_plot);
-    const baseSegs = (!v.isSeq && v.id !== 'grpo') ? makeSegments('grpo', A_base) : [];
+    const baseSegs = (!ev.gs.isTie && !v.isSeq && v.id !== 'grpo') ? makeSegments('grpo', A_base) : [];
 
     const bandLeft = sx(clamp(ev.lo, xMin, xMax));
     const bandRight = sx(clamp(ev.hi, xMin, xMax));
@@ -457,7 +448,7 @@ function grpoVariantsLab(host) {
       ${activeSegs.map(pts => `<polyline points="${pts.join(' ')}" fill="none" stroke="${strokeCol}" stroke-width="2.8" stroke-linecap="round"/>`).join('')}
       <line x1="${curX.toFixed(1)}" y1="${padT}" x2="${curX.toFixed(1)}" y2="${H - padB}" stroke="${strokeCol}" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/>
       <circle cx="${curX.toFixed(1)}" cy="${curY.toFixed(1)}" r="5.5" fill="${strokeCol}" stroke="#fff" stroke-width="2"/>
-      <text x="${padL}" y="14" font-size="10.5" font-weight="750" fill="#464d6b">∂(obj)/∂(log π)  ${ev.gs.isTie ? '(shape at unit A; actual tie = 0)' : ''}</text>
+      <text x="${padL}" y="14" font-size="10.5" font-weight="750" fill="#464d6b">${v.isSeq ? '∂gain / ∂log sᵢ' : '∂gain / ∂log π'} = ${fmtSigned(curYVal, 4)}</text>
       <text x="${W - padR}" y="14" text-anchor="end" font-size="10" font-weight="700" fill="${strokeCol}">${esc(v.short)}${baseSegs.length ? ' (solid) vs GRPO (dashed)' : ''}</text>
       <text x="${padL - 7}" y="${(yZero + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#5e6584">0</text>
       <text x="${padL - 7}" y="${(padT + 8).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#5e6584">+${yAbsMax.toFixed(1)}</text>
@@ -473,31 +464,28 @@ function grpoVariantsLab(host) {
   }
 
   function renderMoePanel(ev) {
-    const v = ev.variant;
-    const lo = 1 - v.epsLow, hi = 1 + v.epsHigh;
-    const grpoLo = 0.80, grpoHi = 1.20;
-    const isPos = ev.gs.isTie ? (state.sign === 'pos') : (ev.A >= 0);
+    // This controlled example always compares GRPO token decisions with GSPO sequence decisions.
+    const grpoLo = 1 - VARIANTS.grpo.epsLow, grpoHi = 1 + VARIANTS.grpo.epsHigh;
+    const isPos = ev.A > 0;
 
     const bars = ev.moeTokens.map(tk => {
-      const pct = clamp(((tk.ratio - 0.4) / 1.8) * 100, 6, 100);
+      const pct = clamp(tk.ratio / 2 * 100, 0, 100);
       const tokenClipped = isPos ? tk.ratio > grpoHi : tk.ratio < grpoLo;
       const cls = tokenClipped ? 'is-spike' : 'is-calm';
       return `<div class="grpo-moe-row">
         <span class="grpo-moe-tok">${esc(tk.token)}</span>
         <div class="grpo-moe-track"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></div>
         <span class="grpo-moe-num">${math`${fmt(tk.ratio, 3)}`}</span>
-        <span class="grpo-moe-flag ${cls}">${tokenClipped ? 'Token clipped' : 'Inside band'}</span>
+        <span class="grpo-moe-flag ${cls}">${tokenClipped ? 'GRPO clips' : 'GRPO active'}</span>
       </div>`;
     }).join('');
 
-    const seqClipped = isPos ? ev.moeGeomMean > (1 + VARIANTS.gspo.epsHigh) : ev.moeGeomMean < (1 - VARIANTS.gspo.epsLow);
-    const activeNote = v.isSeq
-      ? `GSPO collapses all 5 jittered token ratios into one sequence ratio ${math`s_i(\theta)=${fmt(ev.moeGeomMean, 4)}`} (${seqClipped ? 'whole response clipped coherently' : `inside §5.1 band ${math`[${fmt(lo, 4)}, ${fmt(hi, 4)}]`}`}).`
-      : `Under token-level ${esc(v.short)}, MoE expert-routing switches push individual tokens far outside ${math`[0.80, 1.20]`} even when the response's geometric mean stays at ${math`s_i=${fmt(ev.moeGeomMean, 4)}`}.`;
+    const seqClipped = isPos ? ev.moeGeomMean > 1 + VARIANTS.gspo.epsHigh + 1e-12 : ev.moeGeomMean < 1 - VARIANTS.gspo.epsLow - 1e-12;
+    const activeNote = `Here the five log offsets sum to zero. GSPO ${seqClipped ? 'clips the whole response' : 'keeps the whole response active'} at ${math`s_i=${fmt(ev.moeGeomMean, 4)}`}. This separate example uses the GSPO slider and the selected advantage sign.`;
 
     return `<section class="grpo-moe-box" aria-label="MoE expert-routing jitter breakdown">
       <div class="grpo-moe-head">
-        <strong>MoE Expert-Routing Jitter (5-token rollout slice)</strong>
+        <strong>Simulated routing jitter · GRPO vs GSPO</strong>
         <span class="grpo-moe-summary">Geometric mean ${math`s_i(\theta)=\exp\!\bigl(\tfrac{1}{5}\sum_t\log r_t\bigr)=${fmt(ev.moeGeomMean, 4)}`}</span>
       </div>
       <div class="grpo-moe-bars">${bars}</div>
@@ -506,6 +494,7 @@ function grpoVariantsLab(host) {
   }
 
   function renderSignContrast(ev) {
+    if (ev.gs.isTie) return `<p class="grpo-contrast-note">${ev.dropped ? 'The rejected group contributes nothing. Replacement samples are outside this example.' : 'Equal rewards give no advantage signal. Select a mixed group to compare both signs.'}</p>`;
     const v = ev.variant;
     const posEv = evaluateVariant(v.id, 'pos', ev.ratio);
     const negEv = evaluateVariant(v.id, 'neg', ev.ratio);
@@ -516,8 +505,8 @@ function grpoVariantsLab(host) {
       const gNeg = evaluateVariant('grpo', 'neg', ev.ratio);
       return `<div class="grpo-contrast-note">
         <b>CISPO vs PPO/GRPO at ${math`r_{i,t}=${fmt(ev.ratio, 2)}`}:</b>
-        For ${math`\hat A_i>0`}, GRPO gives ${math`${fmtSigned(gPos.preDeriv, 3)}`} vs CISPO ${math`${fmtSigned(posEv.preDeriv, 3)}`} (never zeroes gradient on rare reflection tokens).
-        For ${math`\hat A_i<0`}, GRPO gives ${math`${fmtSigned(gNeg.preDeriv, 3)}`} vs CISPO ${math`${fmtSigned(negEv.preDeriv, 3)}`} (caps upside weight at ${math`1+\epsilon_{\text{high}}=${fmt(v.epsHigh + 1, 2)}`}).
+        For ${math`\hat A_i>0`}, GRPO gives ${math`${fmtSigned(gPos.preDeriv, 3)}`} vs CISPO ${math`${fmtSigned(posEv.preDeriv, 3)}`} before normalization.
+        For ${math`\hat A_i<0`}, GRPO gives ${math`${fmtSigned(gNeg.preDeriv, 3)}`} vs CISPO ${math`${fmtSigned(negEv.preDeriv, 3)}`}.
       </div>`;
     })() : '';
 
@@ -545,7 +534,7 @@ function grpoVariantsLab(host) {
         </div>
       </div>
     </div>
-    ${extraCispo || `<div class="grpo-contrast-note">Comparing both advantage signs at ${math`${ratioSym}`} with lengths ${math`L^+=${state.lenPos}`} vs ${math`L^-=${state.lenNeg}`}. Reduction ratio ${math`w_{\text{red}}^+/w_{\text{red}}^- = ${fmt(ev.lenBiasRatio, 2)}\times`}.</div>`}`;
+    ${extraCispo || `<div class="grpo-contrast-note">At ${math`${ratioSym}`}, the ratio of length factors is ${math`w^+/w^-=${fmt(ev.lenBiasRatio, 2)}`}. This excludes the advantage and clipping decision.</div>`}`;
   }
 
   function renderCompareAll() {
@@ -564,10 +553,10 @@ function grpoVariantsLab(host) {
         : vid === 'dr_grpo' ? `Min-clip<br>${math`[0.80,1.20]`}`
         : vid === 'dapo' ? `Clip-Higher<br>${math`[0.80,1.28]`}`
         : vid === 'gspo' ? `Seq clip (§5.1)<br>${math`[0.9997,1.0004]`}`
-        : `Detached IS<br>${math`\operatorname{sg}(c)\,\hat A\,\ell`}`;
+        : `Detached weight<br>${math`[0,1.28]`} (example)`;
       const s5 = vid === 'grpo' ? math`\frac{1}{G|y_i|}`
         : vid === 'dr_grpo' ? math`\frac{1}{G L_{\max}}`
-        : vid === 'gspo' ? math`\frac{1}{G}\sum_i f(s_i)`
+        : vid === 'gspo' ? math`\frac{1}{G|y_i|}`
         : math`\frac{1}{\sum_j |y_j|}`;
 
       const liveGrad = ev.dropped
@@ -587,8 +576,8 @@ function grpoVariantsLab(host) {
 
     return `<section class="grpo-compare" aria-label="Side-by-side comparison of all 5 GRPO variants">
       <div class="grpo-compare-banner">
-        <strong>All 5 variants on identical rollouts:</strong>
-        <span>Rewards ${esc(preset.label)} (${math`G=${gs.G}`}), ${math`L^+=${state.lenPos}`}, ${math`L^-=${state.lenNeg}`}, token ${math`r_{i,t}=${fmt(state.tokRatio, 2)}`}, sequence ${math`s_i=${fmt(state.seqRatio, 4)}`}, inspecting ${state.sign === 'pos' ? math`\hat A_i > 0` : math`\hat A_i < 0`}. Highlighted cells mark stages modified relative to Vanilla GRPO.</span>
+        <strong>Same rewards and lengths, separate token and sequence ratios</strong>
+        <span>Rewards ${esc(preset.label)} (${math`G=${gs.G}`}), ${math`L^+=${state.lenPos}`}, ${math`L^-=${state.lenNeg}`}, token ${math`r_{i,t}=${fmt(state.tokRatio, 2)}`}, sequence ${math`s_i=${fmt(state.seqRatio, 4)}`}, inspecting ${gs.isTie ? 'a tie' : state.sign === 'pos' ? math`\hat A_i > 0` : math`\hat A_i < 0`}. Highlighted cells mark stages modified relative to Vanilla GRPO.</span>
       </div>
       <div class="grpo-table-wrap">
         <table class="grpo-table">
@@ -599,14 +588,14 @@ function grpoVariantsLab(host) {
               <th scope="col">2. Advantage</th>
               <th scope="col">3. Policy Ratio</th>
               <th scope="col">4. Clipping</th>
-              <th scope="col">5. Reduction</th>
+              <th scope="col">5. Token factor</th>
               <th scope="col">Live ${math`\partial J/\partial \ell_{i,t}`}</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
-      <p class="grpo-compare-hint">Click any variant name in the left column to inspect its 5-stage pipeline diagram and clipping curve in detail.</p>
+      <p class="grpo-compare-hint">GSPO averages over sequences. Its token factor includes the derivative of the mean log ratio. Change the sequence ratio in the GSPO tab. Select a method to inspect its stages.</p>
     </section>`;
   }
 
@@ -614,7 +603,11 @@ function grpoVariantsLab(host) {
   host.innerHTML = `<section class="grpo-lab panel" aria-label="Interactive GRPO variants 5-stage pipeline comparator">
     <div class="eyebrow">RLVR lab · 5-Stage Training Pipeline Comparator</div>
     <h3>Five GRPO variants, five different pipeline edits</h3>
-    <p>Each method modifies a distinct subset of the reward-to-gradient pipeline. Toggle variants and perturb rewards, lengths, importance ratios, and MoE routing jitter to see why GSPO and CISPO solve completely different failure modes.</p>
+    <p>Trace one group from reward to the gradient of the policy gain. Change a ratio, then flip the advantage sign to see which tokens still contribute.</p>
+    <details class="grpo-assumptions"><summary>How to read the numbers</summary>
+      <p>We use binary rewards, population standard deviation and one group. We omit KL and length penalties. Here ${math`\ell_{i,t}=\log\pi_\theta(y_{i,t}\mid x,y_{i,<t})`}. The coefficient ${math`\partial J/\partial\ell_{i,t}`} multiplies the token’s log-probability gradient when maximizing the gain. At a clip boundary we use the raw branch.</p>
+      <p>GRPO and Dr. GRPO use an illustrative symmetric 20% margin. DAPO and GSPO use their papers’ reported bands. We isolate the CISPO objective (MiniMax-M1, Eqs. 4–5) with an illustrative 28% upper margin and no positive floor. MiniMax also used dynamic sampling during training.</p>
+    </details>
 
     <div class="grpo-tabs" role="tablist" aria-label="GRPO variant selector">
       ${VARIANT_ORDER.map(vid => `<button type="button" role="tab" data-tab="${vid}" aria-selected="${vid === state.tab}">${esc(VARIANTS[vid].name)}</button>`).join('')}
@@ -700,7 +693,7 @@ function grpoVariantsLab(host) {
       const bandHint = state.tab === 'dapo'
         ? `DAPO ${math`[0.80, 1.28]`}`
         : state.tab === 'cispo'
-          ? `CISPO ${math`[0, 1.28]`}`
+          ? `CISPO example ${math`[0, 1.28]`}`
           : `GRPO ${math`[0.80, 1.20]`}`;
       ratioLabel.innerHTML = `Token ratio ${math`r_{i,t}(\theta) = ${state.tokRatio.toFixed(2)}`} <small>(${bandHint})</small>`;
       const chips = [
@@ -722,13 +715,16 @@ function grpoVariantsLab(host) {
     host.querySelectorAll('[data-preset]').forEach(b => {
       b.setAttribute('aria-pressed', String(b.dataset.preset === state.preset));
     });
+    const tied = computeGroupStats(getPreset().rewards).isTie;
     host.querySelectorAll('[data-sign]').forEach(b => {
-      b.setAttribute('aria-pressed', String(b.dataset.sign === state.sign));
+      b.disabled = tied;
+      b.setAttribute('aria-pressed', String(!b.disabled && b.dataset.sign === state.sign));
     });
     sel('#grpo-lpos-val').textContent = String(state.lenPos);
     sel('#grpo-lneg-val').textContent = String(state.lenNeg);
-    moeBtn.setAttribute('aria-pressed', String(state.moeJitter));
-    moeBtn.textContent = `MoE routing jitter: ${state.moeJitter ? 'ON' : 'OFF'}`;
+    moeBtn.disabled = state.tab === 'compare' || tied;
+    moeBtn.setAttribute('aria-pressed', String(!moeBtn.disabled && state.moeJitter));
+    moeBtn.textContent = `MoE routing jitter: ${!moeBtn.disabled && state.moeJitter ? 'ON' : 'OFF'}`;
     syncRatioControl();
 
     if (state.tab === 'compare') {
@@ -746,9 +742,6 @@ function grpoVariantsLab(host) {
       ? `Baseline reference across all 5 stages (${esc(v.paper)})`
       : `Modifies ${modCount} of 5 stages: Stage${modCount > 1 ? 's' : ''} ${[...v.modified].join(' & ')} (${esc(v.paper)})`;
 
-    const tieWarning = (!ev.signAvailable && !ev.dropped)
-      ? ` — tie preset ${esc(ev.preset.label)} has no ${state.sign === 'pos' ? 'passing' : 'failing'} response, so ${math`\hat A_i=0`}.`
-      : '';
 
     stageView.innerHTML = `
       <div class="grpo-variant-banner">
@@ -761,12 +754,12 @@ function grpoVariantsLab(host) {
 
       ${renderStageCards(ev)}
 
-      ${state.moeJitter ? renderMoePanel(ev) : ''}
+      ${state.moeJitter && !tied ? renderMoePanel(ev) : ''}
 
       <div class="grpo-bottom-grid">
         <section class="grpo-readout" aria-label="Exact numeric readout">
           <div class="grpo-readout-head">
-            <h4>Live exact readout</h4>
+            <h4>Token contribution</h4>
             <span class="grpo-status is-${ev.status}">${esc(ev.statusLabel)}</span>
           </div>
           <div class="grpo-kpis">
@@ -780,10 +773,10 @@ function grpoVariantsLab(host) {
             </div>
             <div class="grpo-kpi">
               <span>${v.isSeq ? `Seq ratio ${math`s_i`}` : `Token ratio ${math`r_{i,t}`}`}</span>
-              <b>${math`${fmt(ev.ratio, v.isSeq ? 4 : 2)}`} <small>(clip ${math`${fmt(ev.clippedRatio, v.isSeq ? 4 : 2)}`})</small></b>
+              <b>${ev.dropped ? '—' : math`${fmt(ev.ratio, v.isSeq ? 4 : 2)}`}</b>
             </div>
             <div class="grpo-kpi">
-              <span>Reduction factor</span>
+              <span>${v.isSeq ? 'Group × chain factor' : 'Token weight'}</span>
               <b>${ev.dropped ? '0' : math`${fmt(ev.redFactor, 6)}`}</b>
             </div>
             <div class="grpo-kpi is-wide">
@@ -792,19 +785,18 @@ function grpoVariantsLab(host) {
             </div>
           </div>
           ${renderSignContrast(ev)}
-          ${tieWarning ? `<p class="grpo-tie-note">Note${tieWarning}</p>` : ''}
         </section>
 
         <section class="grpo-chart-card" aria-label="Clipping derivative curve">
-          <h4>Gradient vs ratio curve <small>${v.isSeq ? 'GSPO sequence scale' : 'Token ratio scale'}</small></h4>
+          <h4>Clipping before normalization <small>${v.isSeq ? 'Sequence log ratio' : 'Token log probability'}</small></h4>
           ${renderClipCurveSvg(ev)}
-          <p class="grpo-chart-note">${v.id === 'cispo'
-            ? `CISPO detaches ${math`c(r_{i,t})`} so the derivative plateaus at ${math`(1+\epsilon_{\text{high}})\hat A_i`} instead of collapsing to zero like PPO/GRPO.`
+          <p class="grpo-chart-note">${ev.gs.isTie ? 'The group contributes zero at every ratio.' : v.id === 'cispo'
+            ? `Above the illustrative cap of ${math`1.28`}, the detached weight stays fixed. The coefficient is ${math`1.28\hat A_i`} for either sign.`
             : v.id === 'gspo'
-              ? `GSPO averages log ratios over ${math`|y_i|=${ev.L_i}`} tokens, shrinking variance so §5.1 clips at ${math`3\!\times\!10^{-4}\!/4\!\times\!10^{-4}`} (vs GRPO's ${math`0.20/0.27`}).`
+              ? `The curve shows the slope with respect to ${math`\log s_i`}. Divide by ${math`|y_i|=${ev.L_i}`} for a single token, then by ${math`G=${ev.gs.G}`} for the group mean.`
               : v.id === 'dapo'
                 ? `DAPO raises ${math`\epsilon_{\text{high}}`} from ${math`0.20`} to ${math`0.28`}, keeping positive updates active across ${math`r_{i,t}\in(1.20, 1.28]`}.`
-                : `PPO-style min-clip zeros the derivative when ${math`\hat A_i>0`} exceeds ${math`1+\epsilon_{\text{high}}`} or ${math`\hat A_i<0`} falls below ${math`1-\epsilon_{\text{low}}`}.`
+                : `A positive advantage loses its signal above a ratio of ${math`1.20`}. A negative advantage loses it below ${math`0.80`}. On the other side the raw branch stays active.`
           }</p>
         </section>
       </div>

@@ -1,6 +1,6 @@
 
 // One player drives the example, diagram, inspection panel and optional 3D scene.
-const traces = {...mathTraces,...systemsTraces,...reasoningTraces,...rlTraces};
+const traces = {...mathTraces,...systemsTraces,...reasoningTraces,...rlTraces,...frontierTraces};
 function mountTrace(q, host) {
   const variants = [false,true].map(alt=>traces[q.id](alt));
   const talking = q.category==='Behavioral';

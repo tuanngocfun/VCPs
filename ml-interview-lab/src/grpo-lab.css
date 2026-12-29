@@ -142,3 +142,8 @@
   .grpo-lab h3{font-size:21px}
   .grpo-lab .grpo-tabs button{padding:7px 10px;font-size:13px}
 }
+
+.grpo-lab .grpo-assumptions{margin:8px 0 12px;padding:9px 13px;background:#f6f7fc;border-radius:10px;font-size:13px;line-height:1.5;color:#4b5270}
+.grpo-lab .grpo-assumptions summary{cursor:pointer;color:#5541b4;font-weight:750}
+.grpo-lab .grpo-assumptions p{margin:8px 0 0;font:inherit;color:inherit}
+.grpo-lab .grpo-controls button:disabled{opacity:.55;cursor:default}

@@ -13,7 +13,7 @@
 .c4-heading,.c4-brief div,.c4-transport,.c4-route,.c4-references div{display:flex;align-items:center;gap:10px}
 .c4-heading{justify-content:space-between;flex-wrap:wrap}
 .c4-cases,.c4-depths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:21px 0 16px}
-.c4-cases{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:741px) and (max-width:930px){.c4-cases{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .c4 .c4-cases button,.c4 .c4-depths button{display:flex;justify-content:center;align-items:center;gap:9px;color:var(--c4-muted);font-size:15px;line-height:1.2;font-weight:700;min-height:50px;padding:10px;border-radius:13px;border:1px solid var(--c4-border);background:#fff;transition:background .18s,border-color .18s;scroll-margin-top:90px}
 .c4 .c4-cases svg{flex-shrink:0;color:var(--c4-purple)}
 .c4 .c4-cases button:hover,.c4 .c4-depths button:hover{background:#faf9ff;border-color:#b7a6fe}

@@ -1,5 +1,5 @@
 // C4 workshop. The route remembers the case, scope and highlighted relationship.
-function design(id = 'music', level = '0', step = '0') {
+function design(id = 'music', level = '0', step = '0', mode = 'flow') {
   const study = systems.find(s => s.id === id) || systems[0];
   const depth = Number.isInteger(+level) && study.levels[+level] ? +level : 0;
   const view = study.levels[depth];
@@ -9,6 +9,8 @@ function design(id = 'music', level = '0', step = '0') {
   let selected = -1;
   let timer = 0;
   const glyphs = {
+    compress:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4M8 7l4 4 4-4m-8 5 4 3 4-3"/>',
+    'self-improve':'<path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6m-5 5a8 8 0 0 0 14 4l3-3m0 6v-6h-6M9 12l2 2 4-4"/>',
     music: '<path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/>',
     grpo: '<rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>',
     eta: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12L3 7m9 5 9-5m-4.5 2.5-9-5"/>',
@@ -44,13 +46,21 @@ function design(id = 'music', level = '0', step = '0') {
         <div><strong>Assumptions</strong>${study.constraints.map(c=>`<span>${esc(c)}</span>`).join('')}</div>
       </div>
     </div>
+    <div class="dx-nav">
+      <div role="group" aria-label="Design activity">
+        <button data-view="flow">${symbol('layers',17)}Architecture</button>
+        <button data-view="test"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 5h5m4 0h7M2 15h9m4 0h3"/><circle cx="9" cy="5" r="2"/><circle cx="13" cy="15" r="2"/></svg>Stress test</button>
+      </div>
+      <button class="dx-scenario" data-view="test">${esc(designExperiments[study.id].title)} ${icon('arrow',16)}</button>
+    </div>
+    <section class="dx-lab panel" hidden aria-label="Stress test"></section>
     <div class="c4-workshop panel">
       <nav class="c4-depths" aria-label="C4 diagram level">
         ${labels.map((l,i)=>`<button data-depth="${i}" aria-pressed="${depth===i}"><span>C${i+1}</span>${l}</button>`).join('')}
       </nav>
       <div class="c4-board">
         <section class="c4-scope" aria-label="Interactive architecture diagram">
-          <div class="c4-caption"><h2>${esc(view.scope)}</h2><p>${richText(view.summary)}</p></div>
+          <div class="c4-caption"><div class="dx-focus"><h2>${esc(view.scope)}</h2>${depth<3?`<button data-depth="${depth+1}">Inside ${esc(zoomTarget)} ${icon('arrow',15)}</button>`:''}</div><p>${richText(view.summary)}</p></div>
           <div class="c4-scene">
             <svg class="c4-wires" aria-hidden="true"></svg>
             ${nodes.map((n,i)=>`<button class="c4-node" data-node="${i}" aria-label="Inspect ${esc(n.name)}, ${esc(n.type)}" aria-pressed="false">
@@ -104,6 +114,10 @@ function design(id = 'music', level = '0', step = '0') {
   // Five-node layouts keep edges clear of the cards. Transpose to two columns
   // on narrow screens, then clip each ray against the actual card boundaries.
   const layouts = {
+    compress0: [[0,0],[.5,0],[1,0],[.5,1],[1,1]],
+    compress2: [[0,0],[.5,0],[1,0],[1,1],[.5,1]],
+    compress3: [[0,0],[.5,0],[1,0],[.25,1],[.75,1]],
+    'self-improve0': [[0,0],[.5,0],[1,0],[.5,1],[0,1]],
     music0: [[0,0],[.5,0],[.5,1],[0,1],[1,.5]],
     music1: [[0,0],[.5,0],[1,.5],[.5,1],[0,1]],
     grpo0: [[0,0],[.5,0],[1,.5],[.5,1],[0,1]],
@@ -142,8 +156,11 @@ function design(id = 'music', level = '0', step = '0') {
       const distance = Math.hypot(dx,dy);
       const f = Math.min(boxWidth/Math.abs(dx), boxHeight/Math.abs(dy)) / 2;
       const start = f + 1/distance, end = 1 - f - 3/distance;
-      numbers[i].style.cssText = `left:${(from.x+to.x)/2}px;top:${(from.y+to.y)/2}px`;
-      const path = `M ${from.x+start*dx} ${from.y+start*dy} L ${from.x+end*dx} ${from.y+end*dy}`;
+      // Separate the request and return lanes when both directions are present.
+      const offset=edges.some(([u,v])=>u===b && v===a)?21/distance:0;
+      const ox=-dy*offset,oy=dx*offset;
+      numbers[i].style.cssText = `left:${(from.x+to.x)/2+ox}px;top:${(from.y+to.y)/2+oy}px`;
+      const path = `M ${from.x+start*dx+ox} ${from.y+start*dy+oy} L ${from.x+end*dx+ox} ${from.y+end*dy+oy}`;
       return `<g data-wire="${i}"><path d="${path}"/><path class="c4-signal" d="${path}" pathLength="100"/></g>`;
     });
     const markers = ['#a7abc9','#6745ed','#168878'].map((c,i)=>`<marker id="c4-end-${i}" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="8.5" refY="5" orient="auto"><path fill="${c}" d="M0 0L9 5L0 10L2 5Z"/></marker>`).join('');
@@ -226,14 +243,41 @@ function design(id = 'music', level = '0', step = '0') {
     },5200);
     updatePlayback();
   }
+  const lab=$('.dx-lab');
+  function switchMode(next,updateHash){
+    mode=next==='test'?'test':'flow';
+    const testing=mode==='test';
+    if(testing && !lab.childElementCount)mountExperiment(lab,study);
+    $('.c4-workshop').hidden=testing;
+    $('.dx-scenario').hidden=testing;
+    $('.c4-drills').hidden=testing;
+    lab.hidden=!testing;
+    $$('.dx-nav div button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===mode)));
+    if(updateHash){
+      history.replaceState(null,'',`#design/${study.id}/${depth}/${index}${testing?'/test':''}`);
+      $('.dx-nav [aria-pressed=true]').focus({preventScroll:true});
+    }
+    if(!testing)draw();
+    updatePlayback();
+  }
   root.addEventListener('click', evt=>{
     const b = evt.target.closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset;
     if ('play' in d) return playback();
     stop();
+    if ('view' in d) return switchMode(d.view,true);
+    if ('inspectPlan' in d) {
+      const [level,edge]=designExperiments[study.id].owner;
+      remember(level,edge);
+      design(study.id,level,edge);
+      const link=app.querySelector('.c4-sequence [aria-pressed=true]');
+      link.focus({preventScroll:true});
+      app.querySelector('.c4-workshop').scrollIntoView({block:'nearest'});
+      return;
+    }
     if ('practice' in d) return go('round/'+study.id);
-    if ('case' in d) return go('design/'+d.case+'/0/0');
+    if ('case' in d) return go('design/'+d.case+'/0/0'+(mode==='test'?'/test':''));
     if ('depth' in d) {
       remember(+d.depth,0);
       design(study.id,d.depth,'0');
@@ -264,7 +308,7 @@ function design(id = 'music', level = '0', step = '0') {
     cleanup.disconnect();
   });
   cleanup.observe(app,{childList:true});
-  draw();
+  switchMode(mode,false);
   renderInspect();
 }
 

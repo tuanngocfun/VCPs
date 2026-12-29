@@ -103,10 +103,11 @@ function triggerDownload(filename,content,mime){
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function exportNotes(){
+ const decisions=systems.filter(s=>state.designNotes?.[s.id]).map(s=>`## ${s.title} · Stress test\n\n${state.designNotes[s.id]}`);
  const notes=rounds.filter(q=>state.work[q.id]).map(q=>{
   const w=state.work[q.id]; return `## ${q.title}\n\n${q.prompt}\n\n`+q.stages.map((s,i)=>`### ${s.name}\n\n${w.notes[i]||''}\n\n`).join('')+`### Follow-up\n\n${w.final||''}\n\n[Reference](${q.url})`;
  });
- triggerDownload('mlquest-notes.md','# MLQuest practice notes\n\n'+notes.join('\n\n'),'text/markdown;charset=utf-8');
+ triggerDownload('mlquest-notes.md','# MLQuest practice notes\n\n'+[...notes,...decisions].join('\n\n'),'text/markdown;charset=utf-8');
  toast('Downloaded mlquest-notes.md');
 }
 function exportProgress(){
@@ -137,6 +138,12 @@ function importProgress(input){
     }
    }
    state.work=nextWork;
+   for(const {id} of systems){
+    if(typeof src.designNotes?.[id]==='string'){
+     state.designNotes??={};
+     state.designNotes[id]=src.designNotes[id];
+    }
+   }
    state.saved=Array.from(new Set([...state.saved,...src.saved.filter(x=>typeof x==='string')]));
    state.wins={...state.wins,...src.wins};
    state.days=Array.from(new Set([...state.days,...src.days.filter(d=>typeof d==='number'&&Number.isFinite(d))])).sort((a,b)=>a-b);
@@ -301,9 +308,9 @@ function listBank(){
  const list=rounds.filter(q=>(!d||q.difficulty===d)&&(!t||q.category===tracks[t][0])&&(!f||({saved:state.saved.includes(q.id),started:state.work[q.id]&&!done(q),complete:done(q),new:!state.work[q.id]})[f])&&[q.prompt,q.title,q.scenario,q.category].join(' ').toLowerCase().includes(s));
  $('#results').innerHTML=`<p class="muted" role="status">${list.length} question${list.length===1?'':'s'}${list.length?'':' match these filters. Try another track or status.'}</p>`+list.map(q=>`<div class="qrow row panel"><button class="row" onclick="go('round/${q.id}')">${art(trackIndex(q.category),56)}<span><b>${esc(q.title)}</b><small>${esc(q.category)}${done(q)?' · Completed':state.work[q.id]?' · In progress':''}</small></span>${meta(q)}</button>${bookmark(q)}</div>`).join('')
 }
-const reportedDrills=['workers','leakage','cache','threshold','nucleus','packing','music','workers','grpo','experiment','pairs','disagreement','kmeans','experiment','rag','clone','music','pairs','ddp','regularization','ddp','clone','kmeans','nan','disagreement','eta','clone','eta','cache','music'];
+const reportedDrills=['workers','leakage','cache','threshold','nucleus','packing','music','workers','grpo','experiment','pairs','disagreement','kmeans','experiment','rag','clone','music','pairs','ddp','regularization','ddp','clone','kmeans','nan','disagreement','eta','clone','eta','cache','music','self-improve','compress','eval-awareness'];
 function notes(){
- app.innerHTML=`<div class="eyebrow">Interview research</div><h1>Field notes</h1><p class="intro">Firsthand accounts and hiring guides. Outcomes are self-reported. Years and locations describe each account or search. Expand a story to try an original exercise.</p>
+ app.innerHTML=`<div class="eyebrow">Interview research</div><h1>Field notes</h1><p class="intro">Firsthand accounts, hiring guides and practitioner advice. Outcomes are self-reported. Years and locations describe each account or search. Expand a story to try an original exercise.</p>
  <div class="row filters">${search('Search companies, people or topics','showNotes()')}<select aria-label="Source type" id="kind" onchange="showNotes()"><option value="">All sources</option><option value="Interview">Interviews</option><option value="Guide">Guides</option></select>
  <select id="outcome" aria-label="Outcome" onchange="showNotes()"><option value="">All outcomes</option><option value="yes">Offer or joined</option><option value="no">No offer</option><option value="other">Undisclosed</option></select></div><div id="results"></div>`;showNotes()
 }

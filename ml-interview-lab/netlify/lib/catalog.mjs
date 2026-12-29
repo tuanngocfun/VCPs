@@ -257,6 +257,18 @@ export const ROUNDS_CATALOG = [
     "title": "On-policy distillation & 3-stage MOPD (Kimi K3)",
     "category": "Systems",
     "difficulty": "Hard"
+  },
+  {
+    "id": "compress",
+    "title": "Fit a model on device",
+    "category": "Systems",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "self-improve",
+    "title": "Can a tutor improve itself?",
+    "category": "Systems",
+    "difficulty": "Hard"
   }
 ];
 
@@ -284,5 +296,13 @@ export const SYSTEMS_CATALOG = [
   {
     "id": "agent-eval",
     "title": "Agentic tool & eval harness"
+  },
+  {
+    "id": "compress",
+    "title": "Fit a model on device"
+  },
+  {
+    "id": "self-improve",
+    "title": "Can a tutor improve itself?"
   }
 ];

@@ -538,5 +538,59 @@
       "System design",
       "Reliability"
     ]
+  },
+  {
+    "company": "Anthropic",
+    "author": "Fail. Learn. Repeat.",
+    "year": "2025",
+    "location": "Virtual",
+    "role": "Fellows Program applicant",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "Two research questions in fifteen minutes",
+    "story": "After a coding assessment with four unlockable levels and a live problem, the applicant faced two open research prompts. Most of the short call went to the first question. The applicant reports being rejected after that conversation. A longer take-home and presentation were described as later steps that the applicant did not reach.",
+    "lesson": "Run a fifteen-minute brainstorm. Use six minutes to propose a test for tutor contamination, six to design a fixed-teacher control and three to name the results that would change your decision.",
+    "url": "https://faillearnrepeat.net/blog/i-failed-my-anthropic-interview-and-came-to-tell-you-all-about-it-so-you-dont-have-to/",
+    "topics": [
+      "Timed brainstorm",
+      "Fellowship",
+      "Research design"
+    ]
+  },
+  {
+    "company": "Hugging Face · Amazon Robotics & AI · Boston Dynamics · NNAISENSE",
+    "author": "Nathan Lambert",
+    "year": "2022",
+    "location": "Multiple teams",
+    "role": "AI PhD job search",
+    "kind": "Interview",
+    "outcome": "4 offers",
+    "title": "How a research talk changes for a product team",
+    "story": "Lambert reports six virtual onsites and four offers across his search. He distinguishes publication-focused teams interested in a research direction from teams that mixed the research narrative with practical engineering choices. He recommends iterating on a job talk with feedback.",
+    "lesson": "Give a two-minute case for a smaller on-device student. Repeat it for an engineer owning the tablet fleet. Keep the same evidence but change the opening, the success metric and the experiment you would run next.",
+    "url": "https://natolambert.com/writing/ai-phd-job-hunt",
+    "topics": [
+      "Research talk",
+      "Product engineering",
+      "Robotics"
+    ]
+  },
+  {
+    "company": "AI safety · cross-lab",
+    "author": "Yong and jdw-1",
+    "year": "2026",
+    "location": "Multiple organizations",
+    "role": "Technical interview guide",
+    "kind": "Guide",
+    "outcome": "Guide",
+    "title": "Defending a research hypothesis under follow-up",
+    "story": "The authors describe several possible interview formats, including discussions of research judgment and scrutiny of past work. They recommend asking the team what to prepare and rehearsing how evidence could overturn a conclusion. The guide offers practitioner advice across organizations.",
+    "lesson": "A model changes its behavior when the prompt suggests a test. Give two competing explanations and a control for each. Identify the result that would make you withdraw your favored explanation.",
+    "url": "https://www.lesswrong.com/posts/dvsFfGuXXyHYkyifp/tips-for-cracking-the-ai-safety-technical-interview-1",
+    "topics": [
+      "Research defense",
+      "Evaluation",
+      "AI safety"
+    ]
   }
 ]
