@@ -1,0 +1,699 @@
+{
+  "nucleus": {
+    "pseudocode": "FUNCTION nucleus_sample(logits[0..V-1], p):\n    ASSERT 0 < p <= 1 AND V >= 1 AND exists finite logit AND no NaN/+inf\n    peak <- max(logits)\n    order <- argsort_descending(logits)          // stable tie order\n    weights[j] <- exp(logits[order[j]] - peak)   // shift for overflow safety\n    total <- compensated_sum(weights)            // e.g. Kahan / FP32 sum\n    IF p == 1.0:\n        RETURN categorical_sample(order, weights)\n\n    target <- p * total\n    prefix_mass <- 0.0\n    FOR k FROM 0 TO V - 1:\n        prefix_mass <- prefix_mass + weights[k]  // keep crossing token!\n        IF prefix_mass >= target:\n            RETURN categorical_sample(order[0..k], weights[0..k])\n    RETURN categorical_sample(order, weights)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Compute full softmax in FP32, sort all V logits (e.g., V = 128k) descending on CPU/GPU, build a cumulative sum, keep the shortest prefix crossing p (including the crossing token), renormalize, and draw via inverse-CDF sampling."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Sorting costs O(V log V) per token per sequence; for large vocabularies (128k–256k) and batch sizes B = 64–256, radix/bitonic sort and multiple global-memory passes over [B, V] logits can rival an entire transformer layer's latency during decode."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Sampling is strictly HBM-bandwidth bound on GPUs (3.35 TB/s on H100): reading/writing 128k × 4B = 512 KB per row across separate softmax, sort, cumsum, and multinomial kernels stalls SMs and causes host-device syncs if prefix lengths are copied back to CPU."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use fused single-pass GPU sampling kernels (FlashInfer / vLLM / TensorRT-LLM): dual-pivot rejection sampling avoids sorting altogether by binary-searching a probability threshold in registers/SMEM with Gumbel-max or parallel top-p rejection, keeping [B, V] logits in one HBM read with zero CPU sync."
+      }
+    ]
+  },
+  "kmeans": {
+    "pseudocode": "FUNCTION lloyd_kmeans(points[0..N-1], init_centers[0..K-1], max_iters):\n    centers <- copy(init_centers)\n    FOR iter FROM 1 TO max_iters:\n        sums[0..K-1] <- zero_vector(D); counts[0..K-1] <- 0\n        FOR EACH x IN points:\n            // deterministic tie-break: smallest index j minimizing ||x - centers[j]||^2\n            j <- argmin_j squared_l2(x, centers[j])\n            sums[j] <- sums[j] + x\n            counts[j] <- counts[j] + 1\n        new_centers <- [sums[j] / counts[j] IF counts[j] > 0 ELSE centers[j] FOR j IN 0..K-1]\n        IF new_centers == centers:\n            BREAK\n        centers <- new_centers\n    labels <- [argmin_j squared_l2(x, centers[j]) FOR x IN points]\n    RETURN centers, labels",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Randomly seed K centers and alternate exact all-pairs squared Euclidean assignment and mean recomputation in nested loops, costing O(N·K·D) FLOPs per iteration and risking bad local minima from poor initial seeds."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Naive Python loops cannot saturate SIMD/caches, random seeds yield high variance and empty clusters, and at million-scale N with high D (e.g., 10M × 128-d vectors, K = 4096 for IVF indexes) exact all-pairs distance computation becomes prohibitively slow."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Explicitly forming the N × K distance matrix explodes memory (O(NK)) and overflows L2/L3 cache or GPU HBM. Rewriting ||x − μ||² = ||x||² + ||μ||² − 2xᵀμ turns assignment into a dense GEMM, shifting from memory-bound scalar loops toward compute-bound BLAS/Tensor Cores (while needing FP32 accumulation to avoid cancellation)."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Initialize with k-means++ (or scalable k-means||), tile the GEMM distance matrix inside SRAM/L2 cache (FAISS GPU / cuML), prune redundant distance checks via triangle inequality (Elkan/Hamerly) on CPU, or use mini-batch / hierarchical k-means for billion-scale vector quantization."
+      }
+    ]
+  },
+  "uniform": {
+    "pseudocode": "FUNCTION triangular_sum_uniform(s):\n    // Exact PDF and CDF for S = X + Y with X, Y ~ Uniform(0, 1) independent\n    IF s < 0:\n        RETURN pdf = 0.0, cdf = 0.0\n    ELSE IF s <= 1:\n        // Lower-left right triangle with legs s\n        RETURN pdf = s, cdf = 0.5 * s * s\n    ELSE IF s <= 2:\n        // Unit square minus upper-right triangle with legs (2 - s)\n        rem <- 2.0 - s\n        RETURN pdf = rem, cdf = 1.0 - 0.5 * rem * rem\n    ELSE:\n        RETURN pdf = 0.0, cdf = 1.0\n\nFUNCTION verify_tail(threshold, n_samples):\n    X, Y <- draw_iid_uniform(0, 1, size=n_samples)\n    p_emp <- mean((X + Y) > threshold)\n    p_exact <- 1.0 - triangular_sum_uniform(threshold).cdf\n    ASSERT abs(p_emp - p_exact) < 4 * sqrt(p_exact * (1 - p_exact) / n_samples)",
+    "code": "import numpy as np\n\ndef sum_two_uniforms(s: float) -> tuple[float, float]:\n    \"\"\"Return exact (pdf, cdf) of S = X + Y for i.i.d. X, Y ~ U(0, 1).\"\"\"\n    if s < 0.0:\n        return 0.0, 0.0\n    if s <= 1.0:\n        return s, 0.5 * s * s\n    if s <= 2.0:\n        rem = 2.0 - s\n        return rem, 1.0 - 0.5 * rem * rem\n    return 0.0, 1.0\n\ndef tail_prob_gt(s: float) -> float:\n    return 1.0 - sum_two_uniforms(s)[1]\n\ndef mc_check(s: float = 1.5, n: int = 200_000, seed: int = 0) -> dict[str, float]:\n    rng = np.random.default_rng(seed)\n    x = rng.random(n)\n    y = rng.random(n)\n    return {\n        \"exact_iid\": tail_prob_gt(s),               # 0.125 at s=1.5\n        \"mc_iid\": float(np.mean((x + y) > s)),\n        \"mc_identical_phase\": float(np.mean((2.0 * x) > s)),  # 0.25 at s=1.5\n    }\n\nassert abs(tail_prob_gt(1.5) - 0.125) < 1e-12\nassert abs(sum_two_uniforms(1.5)[0] - 0.5) < 1e-12",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Estimate P(X + Y > 1.5) via naive Monte Carlo simulation or grid discretization of the unit square, which converges slowly at O(1/√N) and obscures the exact piecewise geometry and phase-dependence sensitivity."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Analytical convolution generalizes cleanly to n i.i.d. uniforms (Irwin-Hall distribution), but breaks down rapidly when real polling services have non-uniform latencies, phase correlation (S = 2X doubles the 1.5s tail from 0.125 to 0.25), or heavy-tailed retries."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Computing exact high-order convolutions over discretized empirical latency histograms with M bins costs O(M²) per stage directly, whereas FFT convolution drops cost to O(M log M); at extreme tail quantiles (p99.99), brute-force Monte Carlo requires millions of draws per query unless variance-reduced."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Combine exact analytical/FFT characteristic-function convolution for independent stages with importance sampling or copula/trace-driven replay for correlated timers, paired with HDR/DDSketch streaming quantiles in observability pipelines to monitor real tail SLOs without assuming independence."
+      }
+    ]
+  },
+  "rlvr": {
+    "pseudocode": "FUNCTION rlvr_step(policy, prompts, verifier, baseline_fn):\n    total_loss <- 0.0\n    FOR EACH prompt x IN prompts:\n        // 1. Autoregressive rollout until EOS or max_tokens\n        completion y <- sample_rollout(policy, x, max_tokens=256)\n        // 2. Deterministic terminal binary reward (0 on intermediate tokens)\n        R <- verifier(x, y)   // in {0, 1}\n        // 3. State-only baseline b(s_t) (detached, independent of action a_t)\n        b <- detach(baseline_fn(x, y))\n        // 4. Score-function gradient (gamma = 1 over bounded episode)\n        log_probs <- token_log_probs(policy, x, y)\n        total_loss <- total_loss - sum_t((R - b_t) * log_probs[t])\n    loss <- total_loss / total_valid_tokens\n    backprop_and_update(policy, loss)",
+    "code": "import torch\nimport torch.nn.functional as F\n\ndef rlvr_policy_loss(\n    logits: torch.Tensor,      # [B, T, V] shifted logits for completion tokens\n    actions: torch.Tensor,     # [B, T] sampled completion token IDs\n    mask: torch.Tensor,        # [B, T] 1.0 for valid completion tokens, 0.0 for pad/prompt\n    rewards: torch.Tensor,     # [B] terminal binary verifier outcome in {0, 1}\n    baseline: torch.Tensor,    # [B] or [B, T] state-only baseline (never action-dependent)\n) -> torch.Tensor:\n    log_probs = F.log_softmax(logits.float(), dim=-1)\n    chosen_logp = log_probs.gather(-1, actions.unsqueeze(-1)).squeeze(-1)\n    base = baseline.detach().float()\n    if base.ndim == 1:\n        base = base.unsqueeze(-1)\n    adv = rewards.float().unsqueeze(-1) - base\n    token_obj = adv * chosen_logp * mask.float()\n    return -token_obj.sum() / mask.float().sum().clamp_min(1.0)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Run vanilla on-policy REINFORCE with terminal binary reward R ∈ {0, 1}, discount γ = 1, and no baseline; every sampled token in a lucky completion receives identical positive reinforcement."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "A single sparse terminal bit produces massive gradient variance and poor token-level credit assignment across 256+ tokens; unnormalized rewards shift policy entropy erratically and sample efficiency is too low for large LLMs."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Autoregressive rollouts are HBM-bandwidth bound during decode (~1–32 FLOPs/byte vs H100's ~295 FLOPs/byte BF16 ridge point), consuming 70–85% of wall-clock time while learner GPUs sit idle waiting for the longest sequence and CPU verifier sandboxes."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Replace raw REINFORCE with variance-reduced group baselines (GRPO/RLOO), clipped surrogate updates with reference KL regularization, disaggregated vLLM/SGLang continuous-batching rollout engines with NCCL weight sync, and parallel sandboxed verifiers (DeepSeek-R1 / OpenAI o-series style RLVR)."
+      }
+    ]
+  },
+  "ppo": {
+    "pseudocode": "FUNCTION grpo_vs_ppo_update(policy, ref_policy, prompt_batch, G, eps=0.2, beta=0.04):\n    // Sample G completions per prompt under behavior policy pi_old\n    rollouts, logp_old <- generate_groups(policy_old, prompt_batch, group_size=G)\n    rewards <- verifier(rollouts)                       // shape [B, G]\n\n    // Group-relative advantage (replaces learned critic + GAE in PPO)\n    FOR EACH group r[0..G-1]:\n        mu <- mean(r); sigma <- population_std(r)\n        IF sigma == 0: adv <- zeros(G)                  // flat group: zero policy grad\n        ELSE:          adv <- (r - mu) / (sigma + 1e-8)\n\n    // Reused mini-epochs over frozen rollout tokens with clipped ratio\n    FOR epoch FROM 1 TO K_epochs:\n        logp_cur <- token_log_probs(policy, rollouts)\n        logp_ref <- no_grad(token_log_probs(ref_policy, rollouts))\n        ratio <- exp(logp_cur - logp_old)\n        surr  <- min(ratio * adv, clip(ratio, 1 - eps, 1 + eps) * adv)\n        kl    <- exp(logp_ref - logp_cur) - (logp_ref - logp_cur) - 1\n        loss  <- -masked_mean(surr - beta * kl)\n        optimizer_step(policy, loss)",
+    "code": "import torch\n\ndef grpo_clipped_loss(\n    logp_cur: torch.Tensor,   # [B, G, T] current policy token log-probs\n    logp_old: torch.Tensor,   # [B, G, T] rollout behavior policy log-probs\n    logp_ref: torch.Tensor,   # [B, G, T] frozen reference policy log-probs\n    rewards: torch.Tensor,    # [B, G] scalar outcome rewards\n    mask: torch.Tensor,       # [B, G, T] 1.0 on valid completion tokens\n    clip_eps: float = 0.2,\n    beta_kl: float = 0.04,\n) -> torch.Tensor:\n    mean = rewards.mean(dim=-1, keepdim=True)\n    std = rewards.std(dim=-1, unbiased=False, keepdim=True)\n    adv = torch.where(std > 0, (rewards - mean) / (std + 1e-8), torch.zeros_like(rewards))\n    adv = adv.unsqueeze(-1)\n\n    ratio = torch.exp(logp_cur - logp_old.detach())\n    unclipped = ratio * adv\n    clipped = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * adv\n    surr = torch.minimum(unclipped, clipped)\n\n    log_r = logp_ref.detach() - logp_cur\n    kl = torch.exp(log_r) - log_r - 1.0  # nonnegative Schulman k3 estimator\n    m = mask.float()\n    return -((surr - beta_kl * kl) * m).sum() / m.sum().clamp_min(1.0)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Standard PPO-RLHF co-locating four full model copies (actor, critic, reference, reward model) with per-token GAE; critic warmup is fragile when rewards only arrive at the final token."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Training a full-size critic doubles trainable weights, gradients, and AdamW states (~16 B/param), shrinking batch size; removing the critic via GRPO saves ~40–50% training memory but shifts cost to generating G completions per prompt and loses gradient signal on all-0 or all-1 groups."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "For a 70B model in BF16/FP32 AdamW, actor + critic alone require >2.2 TB of HBM before KV cache and activations (exceeding 28× 80 GB H100s), whereas GRPO frees HBM for larger rollout batches—shifting the bottleneck to decode HBM bandwidth and straggler tail lengths across the G rollouts."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use hybrid RL frameworks (verl / OpenRLHF / DeepSeek-R1) combining critic-free GRPO/DAPO (asymmetric clip-higher, dynamic filtering of zero-variance groups, token-level normalization without response-length bias) with FSDP2/Megatron training and disaggregated FP8 rollout engines."
+      }
+    ]
+  },
+  "rope": {
+    "pseudocode": "FUNCTION apply_rope(x[B, H, T, D], pos[T], base=10000.0):\n    // Pairwise 2D rotations on (x_{2i}, x_{2i+1}) with geometric frequencies\n    FOR i FROM 0 TO D/2 - 1:\n        inv_freq[i] <- base ** (-2 * i / D)\n    FOR t FROM 0 TO T - 1:\n        FOR i FROM 0 TO D/2 - 1:\n            theta <- pos[t] * inv_freq[i]\n            c <- cos(theta); s <- sin(theta)\n            x_even <- x[..., t, 2*i]\n            x_odd  <- x[..., t, 2*i + 1]\n            out[..., t, 2*i]     <- x_even * c - x_odd * s\n            out[..., t, 2*i + 1] <- x_even * s + x_odd * c\n    // Property: (R_{m*theta} q)^T (R_{n*theta} k) = q^T R_{(n-m)*theta} k\n    RETURN out",
+    "code": "import torch\n\ndef apply_rope(\n    x: torch.Tensor,          # [..., T, D] with even head dim D\n    positions: torch.Tensor,  # [T] or [B, T] integer token positions\n    base: float = 10000.0,\n) -> torch.Tensor:\n    d = x.size(-1)\n    assert d % 2 == 0, \"RoPE requires even head dimension\"\n    inv_freq = 1.0 / (base ** (torch.arange(0, d, 2, device=x.device, dtype=torch.float32) / d))\n    angles = positions.to(torch.float32).unsqueeze(-1) * inv_freq  # [..., T, D/2]\n    cos, sin = angles.cos(), angles.sin()\n    dim_ins = 0 if positions.ndim == 1 else -3\n    while cos.ndim < x.ndim:\n        cos, sin = cos.unsqueeze(dim_ins), sin.unsqueeze(dim_ins)\n\n    xf = x.to(torch.float32)\n    x_even, x_odd = xf[..., 0::2], xf[..., 1::2]\n    out_even = x_even * cos - x_odd * sin\n    out_odd = x_even * sin + x_odd * cos\n    return torch.stack((out_even, out_odd), dim=-1).flatten(-2).to(x.dtype)\n\n# Verify exact relative-position invariance under a +7 shift\nq, k = torch.randn(1, 1, 2, 8), torch.randn(1, 1, 2, 8)\np0, p1 = torch.tensor([3, 11]), torch.tensor([10, 18])\ndot0 = (apply_rope(q, p0)[0, 0, 0] * apply_rope(k, p0)[0, 0, 1]).sum()\ndot1 = (apply_rope(q, p1)[0, 0, 0] * apply_rope(k, p1)[0, 0, 1]).sum()\nassert torch.allclose(dot0, dot1, atol=1e-5)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Add learned absolute positional embeddings to token embeddings (or explicit O(T²) relative bias tables), which cannot extrapolate past max trained length and either break translation invariance or bloat attention memory."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Standard RoPE encodes exact relative displacement n − m in QKᵀ with zero extra parameters, but evaluating raw RoPE beyond trained context (e.g., 4k → 16k) pushes low-frequency rotation pairs into unseen phase regimes, degrading long-range retrieval."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Unfused Python/PyTorch RoPE performs multiple elementwise HBM round-trips on Q and K (memory-bandwidth bound); computing cos/sin in BF16 loses phase precision at positions >16k, and un-offset KV cache positions silently corrupt decoded attention."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Fuse FP32-angle RoPE directly into QKV projection or FlashAttention kernels (Triton/CUDA, split-half layout for coalesced loads), extend context to 128k–1M via YaRN / NTK-aware base scaling (e.g., base 500k–10M) with short long-context continual training, and test needle-in-a-haystack + short-context retention."
+      }
+    ]
+  },
+  "batchnorm": {
+    "pseudocode": "FUNCTION sync_batch_norm_forward(x[N_local, C, H, W], gamma[C], beta[C], eps):\n    // Pass 1: count-weighted global mean in FP32 across all W ranks\n    n_local <- float32(N_local * H * W)\n    sum_local[c] <- sum_{n,h,w} float32(x[n, c, h, w])\n    n_global <- all_reduce_sum(n_local)\n    sum_global <- all_reduce_sum(sum_local)\n    mu <- sum_global / n_global\n\n    // Pass 2: centered global population variance (avoids E[X^2] - E[X]^2 cancellation)\n    sq_local[c] <- sum_{n,h,w} (float32(x[n, c, h, w]) - mu[c]) ** 2\n    var <- all_reduce_sum(sq_local) / n_global\n\n    // Alternative single-collective merge (Chan's parallel variance):\n    // var = sum_j n_j * (var_j + (mu_j - mu)^2) / sum_j n_j\n    x_hat <- (x - mu) / sqrt(var + eps)\n    RETURN gamma * x_hat + beta",
+    "code": "import torch\nimport torch.distributed as dist\n\ndef sync_batch_norm_stats(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:\n    \"\"\"Compute exact count-weighted global (mean, var) across DDP ranks in FP32.\"\"\"\n    xf = x.float()\n    n_local = torch.tensor([xf.size(0) * xf.size(2) * xf.size(3)], device=x.device, dtype=torch.float32)\n    sum_local = xf.sum(dim=(0, 2, 3))\n    if dist.is_available() and dist.is_initialized():\n        dist.all_reduce(n_local, op=dist.ReduceOp.SUM)\n        dist.all_reduce(sum_local, op=dist.ReduceOp.SUM)\n    mean = sum_local / n_local.clamp_min(1.0)\n    sq_local = ((xf - mean.view(1, -1, 1, 1)) ** 2).sum(dim=(0, 2, 3))\n    if dist.is_available() and dist.is_initialized():\n        dist.all_reduce(sq_local, op=dist.ReduceOp.SUM)\n    var = sq_local / n_local.clamp_min(1.0)\n    return mean, var\n\ndef merge_shard_moments(counts: list[int], means: list[float], vars_: list[float]) -> tuple[float, float]:\n    total = sum(counts)\n    mu = sum(n * m for n, m in zip(counts, means)) / total\n    var = sum(n * (v + (m - mu) ** 2) for n, m, v in zip(counts, means, vars_)) / total\n    return mu, var\n\n# Device A: [0, 0] (n=2, mu=0, v=0); Device B: [6] (n=1, mu=6, v=0) -> mu=2, var=8\nassert merge_shard_moments([2, 1], [0.0, 6.0], [0.0, 0.0]) == (2.0, 8.0)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Use local per-GPU BatchNorm (or naively average local means and variances across ranks), which breaks under small or heterogeneous microbatches because unweighted averages drop both count weights and the between-shard variance term (μ_j − μ)²."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Single-pass E[X²] − E[X]² across ranks suffers catastrophic FP16/FP32 cancellation when channel means are large; exact SyncBatchNorm requires syncing both forward moments and backward gradient reductions (∂L/∂x_hat, ∂L/∂γ, ∂L/∂β) at every single BN layer."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Every SyncBatchNorm layer injects two blocking NCCL collectives into the forward/backward critical path; on multi-node clusters over InfiniBand (microsecond latency per collective × 50–100 BN layers) latency-bound tiny collectives shatter GPU pipeline utilization and cannot be overlapped like DDP gradient buckets."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Restrict SyncBatchNorm to intra-node NVLink process groups (900 GB/s, sub-10μs latency) with fused Welford/Chan FP32 kernels, or eliminate cross-batch synchronization altogether by switching to sample-independent GroupNorm / LayerNorm / RMSNorm for large-scale vision and transformer backbones."
+      }
+    ]
+  },
+  "regularization": {
+    "pseudocode": "FUNCTION train_with_decoupled_adamw(model, train_loader, val_stores, lr, wd):\n    best_store_err <- +inf; best_ckpt <- None\n    FOR epoch FROM 1 TO max_epochs:\n        FOR EACH (images, labels) IN train_loader:\n            // Label-preserving augmentations only (mild perspective/lighting, NO 180-deg flip for 6/9)\n            aug_images <- perspective_and_light_jitter(images)\n            grads <- backward(cross_entropy(model(aug_images), labels))\n            FOR EACH param p, grad g IN model:\n                // 1. Update adaptive moments on data gradient ONLY (no wd*p inside m, v)\n                m <- beta1 * m + (1 - beta1) * g\n                v <- beta2 * v + (1 - beta2) * g * g\n                u <- m_hat / (sqrt(v_hat) + eps)\n                // 2. Decoupled weight decay (skip 1D biases and norm scales)\n                IF p.ndim >= 2: p <- p * (1 - lr * wd)\n                p <- p - lr * u\n        // Equal-weight per-store validation error for early stopping\n        store_err <- mean([error_rate(model, s) FOR s IN val_stores])\n        IF store_err < best_store_err:\n            best_store_err <- store_err; best_ckpt <- copy(model)\n    RETURN best_ckpt",
+    "code": "import torch\n\n@torch.no_grad()\ndef adamw_step(\n    params: list[torch.Tensor],\n    m: list[torch.Tensor],\n    v: list[torch.Tensor],\n    step: int,\n    lr: float = 1e-3,\n    wd: float = 1e-2,\n    beta1: float = 0.9,\n    beta2: float = 0.999,\n    eps: float = 1e-8,\n) -> None:\n    \"\"\"Decoupled AdamW: decay weights directly instead of adding wd*p to g.\"\"\"\n    bc1 = 1.0 - beta1 ** step\n    bc2 = 1.0 - beta2 ** step\n    for p, mi, vi in zip(params, m, v):\n        if p.grad is None:\n            continue\n        g = p.grad\n        mi.mul_(beta1).add_(g, alpha=1.0 - beta1)\n        vi.mul_(beta2).addcmul_(g, g, value=1.0 - beta2)\n        if p.ndim >= 2:  # skip biases and LayerNorm/BatchNorm scales\n            p.mul_(1.0 - lr * wd)\n        denom = (vi / bc2).sqrt().add_(eps)\n        p.addcdiv_(mi / bc1, denom, value=-lr)\n\ndef select_best_checkpoint(val_store_errors: dict[int, list[float]]) -> int:\n    \"\"\"Pick epoch minimizing equal-weight mean error across validation stores.\"\"\"\n    return min(val_store_errors, key=lambda ep: sum(val_store_errors[ep]) / len(val_store_errors[ep]))\n\nassert select_best_checkpoint({5: [0.04, 0.08], 6: [0.03, 0.11]}) == 5",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Train with default Adam + L2 penalty in the loss and standard random flips/rotations, picking the epoch with lowest pooled validation loss."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Coupled L2 inside Adam distorts effective weight decay by coordinate-wise 1/√v_t, 180° flips corrupt 6↔9 labels, and pooled validation hides store-level camera domain shift."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Unfused Python-loop AdamW launches multiple small memory-bound kernels per parameter tensor (reading/writing p, g, m, v = 16 B/param in FP32), while heavy CPU image augmentations can starve GPU data loaders when CPU cores saturate."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use fused multi-tensor `AdamW(..., fused=True)` with decoupled decay (excluding 1D biases/norms), GPU-accelerated label-preserving augmentations (DALI/Kornia) matched to real camera physics, store-grouped splits, cosine LR with early stopping, and multi-seed ablations locked before a single untouched test-store evaluation."
+      }
+    ]
+  },
+  "nan": {
+    "pseudocode": "FUNCTION safe_distributed_token_loss(logits[B, T, V], targets[B, T], ignore_id=-100):\n    // 1. Check inputs/logits for non-finite values before reduction (diagnostic hook)\n    ASSERT is_finite(logits)\n\n    // 2. Count global valid targets across ALL ranks\n    local_valid <- count(targets != ignore_id)\n    global_valid <- all_reduce_sum(local_valid)\n\n    // 3. Globally empty batch: EVERY rank skips backward + optimizer + scheduler\n    IF global_valid == 0:\n        log_alert(\"globally empty batch - skipping step cleanly\")\n        RETURN None\n\n    // 4. Locally empty rank still participates in backward with differentiable 0 sum\n    local_sum <- cross_entropy_sum(float32(logits), targets, ignore_index=ignore_id)\n    // Multiply by world_size so DDP's default 1/W gradient average yields exact global mean\n    RETURN local_sum * world_size / global_valid",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Blindly halve the learning rate or wrap loss in `nan_to_num` / `eps = 1e-6`, which masks malformed all-padding batches, silently skews gradients, and lets AdamW momentum/decay drift weights on zero-gradient steps."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Skipping backward on only the single rank that saw an all-padding batch deadlocks DDP's collective AllReduce; conversely, running `torch.autograd.detect_anomaly()` continuously adds 5–10× slowdown across an entire multi-day run."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "FP16's narrow exponent range (max 65,504, min normal 6.1e-5) overflows in attention/softmax/loss reductions without dynamic loss scaling, whereas BF16 matches FP32 exponent range (up to ~3.4e38) at lower mantissa precision; unscaling before norm clipping is mandatory so clip thresholds stay in real gradient units."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Persist deterministic replay bundles (weights, optimizer, scaler, RNG, exact per-rank batch IDs), compute loss/norm reductions in FP32 with global valid-token denominators, handle all-empty steps collectively across ranks, use BF16 + QK-Norm / z-loss to bound logit growth, and run automated finite-value sentinel hooks on anomaly replay."
+      }
+    ]
+  },
+  "leakage": {
+    "pseudocode": "FUNCTION causal_lm_loss(model, window[B, T+1]):\n    // Shift exactly ONCE: input positions 0..T-1 predict targets 1..T\n    x <- window[:, 0..T-1]\n    y <- window[:, 1..T]\n    logits <- model(x)                       // [B, T, V]\n    RETURN cross_entropy(logits.reshape(B*T, V), y.reshape(B*T))\n\nFUNCTION causal_attention(Q, K, V):\n    scores <- (Q @ transpose(K)) / sqrt(d_head)\n    // Mask strictly future keys (j > i) to -inf BEFORE softmax over key axis\n    FOR i, j WHERE j > i:\n        scores[..., i, j] <- -inf\n    RETURN softmax(scores, dim=-1) @ V\n\nFUNCTION test_strict_causality(model, x, vocab):\n    set_eval_no_dropout(model)\n    base_logits <- model(x)\n    FOR cut FROM 1 TO T - 1:\n        x_mut <- copy(x); x_mut[:, cut:] <- (x_mut[:, cut:] + 1) % vocab\n        ASSERT allclose(model(x_mut)[:, :cut], base_logits[:, :cut])",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Materialize an explicit B × H × T × T float/boolean causal mask in PyTorch, call `masked_fill(~tril, -inf)` before softmax, and rely on manual visual inspection of shifted slices."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Zeroing probabilities *after* softmax leaks future keys through the partition denominator, unshifted targets teach identity copying, and both bugs still pass a naive tiny-batch overfit sanity test because leaking makes training loss drop effortlessly to zero."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Materializing a dense T × T causal mask and score matrix wastes O(T²) HBM capacity and performs 2× unnecessary FLOPs on the upper triangle that is guaranteed to be masked out."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use hardware-fused `F.scaled_dot_product_attention(..., is_causal=True)` / FlashAttention-2/3 which skips upper-triangular tiles completely (~2× speedup, O(T) memory), paired with automated CI unit tests for suffix-perturbation causality, explicit single-shift alignment, and full-prefix vs KV-cache parity."
+      }
+    ]
+  },
+  "contrastive": {
+    "pseudocode": "FUNCTION symmetric_clip_loss(img_emb[B, D], txt_emb[B, D], tau, exhibit_ids=None):\n    u <- l2_normalize(float32(img_emb), dim=-1)\n    v <- l2_normalize(float32(txt_emb), dim=-1)\n    logits <- (u @ transpose(v)) / tau          // [B, B] cosine similarity / tau\n\n    IF exhibit_ids IS None:\n        // Unique 1-to-1 positive pairs on the diagonal\n        labels <- [0, 1, ..., B - 1]\n        RETURN 0.5 * (CE(logits, labels) + CE(transpose(logits), labels))\n    ELSE:\n        // Multi-positive loss when several rows share an exhibit_id\n        pos_mask[i, j] <- (exhibit_ids[i] == exhibit_ids[j])\n        loss_i2t <- -mean_i(logsumexp(logits[i, pos_mask[i]]) - logsumexp(logits[i, :]))\n        loss_t2i <- -mean_j(logsumexp(logits[pos_mask[:, j], j]) - logsumexp(logits[:, j]))\n        RETURN 0.5 * (loss_i2t + loss_t2i)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Compute per-GPU local B × B cosine logits with diagonal cross-entropy; small local batch sizes (e.g., B = 32) provide weak in-batch negatives, and duplicate exhibits become false negatives that fight optimization."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Contrastive quality scales strongly with global negative count (B = 16k–64k), but gathering all embeddings across GPUs and materializing a global B × B matrix requires O(B²) memory (at B = 32k in FP32, 4 GB per GPU just for logits!) and risks gradient-dropping if `all_gather` isn't differentiable on the local shard."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Global AllGather of [B_global, D] embeddings over InfiniBand scales linearly in B_global × D, while the B_global × B_global softmax stalls HBM bandwidth and creates an O(N_gpus) memory bottleneck unless sharded."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use chunked/ring-exchanged local-vs-remote contrastive loss (OpenCLIP `--local-loss` + gradient caching) or pairwise Sigmoid loss (SigLIP, eliminating global softmax normalization across ranks), handle multi-positive IDs explicitly, and precompute normalized image vectors into an HNSW/IVF-PQ index for millisecond online text search."
+      }
+    ]
+  },
+  "packing": {
+    "pseudocode": "FUNCTION pack_ffd_with_masks(sequences[0..N-1], capacity):\n    order <- argsort_descending([len(s) FOR s IN sequences])\n    bins <- []; remaining <- []\n    FOR EACH idx IN order:\n        L <- len(sequences[idx])\n        ASSERT 1 <= L <= capacity\n        placed <- False\n        FOR b FROM 0 TO len(bins) - 1:\n            IF remaining[b] >= L:\n                bins[b].append(idx); remaining[b] -= L; placed <- True; BREAK\n        IF NOT placed:\n            bins.append([idx]); remaining.append(capacity - L)\n\n    // Build per-row token IDs, local position_ids, segment_ids, and masked labels\n    FOR EACH bin IN bins:\n        // Reset position_ids to 0..L-1 per segment; mask last token of each segment from target loss\n        // Allow attention(i, j) iff segment_id[i] == segment_id[j] AND j <= i\n    RETURN bins, cu_seqlens",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Pad every sequence in a minibatch up to the longest sample (or fixed max length), wasting 50–80% of GPU FLOPs and HBM bandwidth computing activations on padding tokens that get masked out at the loss."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Naively concatenating sequences into fixed rows without resetting position IDs, isolating segment attention masks, and masking cross-boundary shifted targets causes cross-document attention leakage and corrupts gradient parity with unpacked training."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "First-Fit Decreasing takes O(N²) in the worst case unless indexed by a segment tree / bucket histogram (O(N log C)); worse, passing a dense [B, T, T] block-diagonal mask to standard attention still executes O(T²) wasted FLOPs across cross-segment blocks."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use O(N) length-bucketed best-fit packing (or SPFHP) combined with FlashAttention `flash_attn_varlen_func(cu_seqlens)` or PyTorch `FlexAttention` block masks so attention work scales as Σ L_i² instead of (Σ L_i)², with reset RoPE positions and exact unpacked-gradient parity tests."
+      }
+    ]
+  },
+  "clone": {
+    "pseudocode": "FUNCTION clone_graph(start):\n    IF start IS None:\n        RETURN None\n    // Register clone by object identity BEFORE expanding edges (handles cycles & self-loops)\n    memo <- { id(start): new Node(start.name) }\n    queue <- deque([start])\n    WHILE queue NOT empty:\n        curr <- queue.popleft()\n        FOR EACH nbr IN curr.neighbors:\n            IF id(nbr) NOT IN memo:\n                memo[id(nbr)] <- new Node(nbr.name)\n                queue.append(nbr)\n            memo[id(curr)].neighbors.append(memo[id(nbr)])\n    RETURN memo[id(start)]",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Write recursive DFS keyed by node label or without early registration; fails on duplicate display names, enters infinite recursion on self-loops/cycles, and crashes with `RecursionError` on graphs deeper than Python's ~1,000-frame call stack."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Iterative BFS/DFS with an object-identity memo achieves optimal O(V + E) time and O(V) auxiliary space, preserving edge multiplicity, shared children, and cycles—provided every new node is inserted into the memo before traversing its outgoing edges."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Pointer-chasing Python objects across a hash table causes heavy L2/L3 cache misses and GC overhead (~100+ bytes per node object), capping single-thread throughput at a few million edges/sec on large DAG/workflow graphs."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Represent large production graphs in contiguous Compressed Sparse Row (CSR) integer arrays (so cloning is a single vectorized `memcpy` at full RAM bandwidth ~50–200 GB/s), or use persistent copy-on-write / structural-sharing DAG nodes in workflow editors so edits only copy the modified path in O(depth)."
+      }
+    ]
+  },
+  "workers": {
+    "pseudocode": "ASYNC FUNCTION score_concurrent(judges, answer, max_concurrency=4, per_call_timeout=2.0):\n    sem <- Semaphore(max_concurrency)\n\n    ASYNC FUNCTION call_one(name, weight, fn):\n        WITH sem:                                    // timeout starts AFTER admission\n            TRY:\n                s <- AWAIT wait_for(fn(answer), timeout=per_call_timeout)\n            EXCEPT (TimeoutError, TransportError):   // never swallow CancelledError!\n                RETURN (name, weight, None)\n            IF NOT finite(s) OR NOT (0 <= s <= 1):\n                RETURN (name, weight, None)\n            RETURN (name, weight, s)\n\n    results <- AWAIT gather([call_one(n, w, fn) FOR (n, w, fn) IN judges])\n    ok <- [(w, s) FOR (n, w, s) IN results IF s IS NOT None]\n    failed <- [n FOR (n, w, s) IN results IF s IS None]\n    total_w <- sum(w FOR w, _ IN ok)\n    score <- sum(w * s FOR w, s IN ok) / total_w IF total_w > 0 ELSE None\n    RETURN score, failed",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Call each remote judge sequentially in a synchronous loop and treat timeouts as score 0.0; end-to-end latency equals the sum of all judge latencies, and a single slow judge stalls the entire RL rollout worker."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Unbounded `asyncio.gather` causes thundering-herd overload on downstream judge servers, swallowing `CancelledError` breaks graceful shutdown, and renormalizing missing optional judges introduces silent length/difficulty selection bias if a judge times out on long completions."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "In Python, a single event loop scales cleanly for async I/O up to thousands of sockets, but any CPU-bound parsing/regex inside a judge blocks the loop; without a service-wide shared semaphore, connection pool limits, and an outer request deadline, queued coroutines pile up and explode p99 tail latency."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Enforce global concurrency + token-bucket rate limits, outer end-to-end deadlines, jittered retries only on idempotent transient faults, strict mandatory-vs-optional judge policies (quarantining samples missing required correctness verifiers), and continuous telemetry tracking judge timeout rates stratified by completion length."
+      }
+    ]
+  },
+  "disagreement": {
+    "progression": [
+      {
+        "stage": "1. Reactive response",
+        "summary": "Defend the challenger model using the original random-split metric, argue from authority or effort spent, and treat the teammate's skepticism as a blocker rather than a testable hypothesis."
+      },
+      {
+        "stage": "2. Root-cause framing",
+        "summary": "Reframe the debate around the real deployment population ('new customers we must serve well') and identify the exact falsifiable assumption—whether customer-level overlap inflated the random holdout score."
+      },
+      {
+        "stage": "3. Cross-functional alignment",
+        "summary": "Agree on a decisive, pre-committed acceptance test together with the skeptic (rebuild customer-disjoint splits, let the teammate audit the split, evaluate both models with identical labeling rules and serving-cost context)."
+      },
+      {
+        "stage": "4. Staff / Frontier bar",
+        "summary": "Publicly withdraw the launch recommendation when the gain vanishes on unseen customers, credit the teammate's catch, document scope limits (repeat vs new customers), and institutionalize a permanent group-overlap CI gate so the org never repeats the mistake."
+      }
+    ]
+  },
+  "threshold": {
+    "pseudocode": "FUNCTION select_shipments_for_review(probs[0..N-1], cost=2.0, loss=20.0, capacity=100, eff=1.0):\n    // Expected incremental savings per shipment: p * eff * loss - cost\n    benefits <- [probs[i] * eff * loss - cost FOR i IN 0..N-1]\n    // Only inspect positive-EV items (p > cost / (eff * loss)), up to capacity\n    candidates <- [i FOR i IN 0..N-1 IF benefits[i] > 0]\n    ranked <- sort_descending(candidates, key=lambda i: benefits[i])\n    RETURN ranked[:capacity]\n\nFUNCTION ips_unbiased_error_rate(is_error[0..M-1], inclusion_prob[0..M-1], N_total):\n    // Horvitz-Thompson estimator using randomized audit slice across score bands\n    RETURN sum(is_error[j] / inclusion_prob[j] FOR j IN 0..M-1) / N_total",
+    "code": "import numpy as np\n\ndef select_review_queue(\n    probs: np.ndarray,\n    review_cost: float = 2.0,\n    avoided_loss: float = 20.0,\n    capacity: int = 100,\n    effectiveness: float = 1.0,\n) -> tuple[np.ndarray, float]:\n    \"\"\"Select highest positive-EV shipments up to review capacity.\"\"\"\n    ev = probs * effectiveness * avoided_loss - review_cost\n    positive = np.flatnonzero(ev > 0.0)\n    if positive.size == 0:\n        return np.empty(0, dtype=np.int64), 0.0\n    order = positive[np.argsort(-ev[positive])][:capacity]\n    return order, float(ev[order].sum())\n\ndef ips_error_rate(observed_errors: np.ndarray, propensities: np.ndarray, total_n: int) -> float:\n    \"\"\"Unbiased Horvitz-Thompson error rate under selective/audit sampling.\"\"\"\n    if np.any(propensities <= 0.0):\n        raise ValueError(\"propensities must be strictly positive\")\n    return float(np.sum(observed_errors / propensities) / total_n)\n\n# Break-even at p = 2 / 20 = 0.10; skips negative-EV slot even with spare capacity\nidx, net = select_review_queue(np.array([0.05, 0.30, 0.10, 0.50]), capacity=10)\nassert idx.tolist() == [3, 1] and abs(net - 12.0) < 1e-12",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Optimize raw accuracy with a default 0.5 threshold or blindly fill all 100 review slots every day; at a 0.5% base rate, predicting 'no error' gets 99.5% accuracy while missing 100% of address failures."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "A probability cutoff p* = c / (eff·L) only maximizes expected net savings if predicted probabilities are calibrated; post-launch, inspecting only top-ranked shipments creates selective-label bias that blinds future training and evaluation."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Daily batch scoring of 10k–10M shipments is trivial on CPU (vectorized NumPy/LightGBM top-k selection runs in O(N) via `argpartition` in milliseconds), so the true operational bottleneck is human reviewer throughput, label maturity delay, and distribution drift across hubs."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Calibrate scores chronologically (isotonic / temperature scaling) per hub, rank by item-specific expected net value under capacity constraints, reserve a small stratified random exploration budget (logged propensities) for Horvitz-Thompson IPS monitoring, and retrain with importance-weighted or semi-supervised delayed-feedback pipelines."
+      }
+    ]
+  },
+  "experiment": {
+    "pseudocode": "FUNCTION plan_and_audit_ab_test(p0=0.20, mde=0.01, alpha=0.05, power=0.80):\n    // 1. User-level pre-treatment trigger + fixed assignment by stable user_id\n    // 2. Sample size per arm (normal approximation, equal split)\n    n_arm <- ceil(2 * p0 * (1 - p0) * (z_{1-alpha/2} + z_{power})^2 / mde^2)\n\n    // 3. Before reading ANY treatment effect, run Sample Ratio Mismatch (SRM) gate\n    FUNCTION check_srm(n_ctrl, n_treat, target_p=0.5):\n        N <- n_ctrl + n_treat\n        z <- (n_treat - N * target_p) / sqrt(N * target_p * (1 - target_p))\n        IF abs(z) > 4.0:\n            RETURN \"HALT_SRM_DETECTED\"   // e.g. 4500 vs 5500 => z = -10.0!\n        RETURN \"PASS\"\n\n    // 4. Read out only at planned horizon (or via valid alpha-spending / mSPRT)\n    RETURN n_arm, check_srm",
+    "code": "import math\n\ndef sample_size_per_arm(\n    p0: float = 0.20,\n    mde: float = 0.01,\n    z_alpha: float = 1.96,\n    z_beta: float = 0.84,\n) -> int:\n    \"\"\"Equal-arm sample size estimate via normal approximation.\"\"\"\n    raw = 2.0 * p0 * (1.0 - p0) * (z_alpha + z_beta) ** 2 / (mde ** 2)\n    return math.ceil(round(raw, 9))\n\ndef srm_z_score(n_ctrl: int, n_treat: int, target_treat_frac: float = 0.5) -> float:\n    \"\"\"Two-sided z-score for Sample Ratio Mismatch (halt if |z| > 4).\"\"\"\n    total = n_ctrl + n_treat\n    expected = total * target_treat_frac\n    std = math.sqrt(total * target_treat_frac * (1.0 - target_treat_frac))\n    return (n_treat - expected) / std\n\ndef check_readout_ready(n_ctrl: int, n_treat: int, planned_per_arm: int) -> str:\n    if abs(srm_z_score(n_ctrl, n_treat)) > 4.0:\n        return \"HALT: severe SRM detected; audit triggering/logging\"\n    if min(n_ctrl, n_treat) < planned_per_arm:\n        return \"WAIT: underpowered; avoid peeking without sequential bounds\"\n    return \"READY: evaluate primary metric + latency guardrails\"\n\nassert sample_size_per_arm(0.20, 0.01, 1.96, 0.84) == 25088\nassert abs(srm_z_score(5500, 4500) + 10.0) < 1e-9",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Randomize by individual search request, peek daily at unadjusted p-values, and ship as soon as p < 0.05—yielding inflated false positives, cross-contamination for repeat users, and missed logging/assignment bugs."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Detecting a +1 pp lift at 20% baseline requires ~25,088 users per arm; halving the MDE quadruples required traffic (O(1/δ²)). Analyzing ratio metrics like clicks/search violates i.i.d. assumptions across users and requires delta-method or cluster-bootstrap variance."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "At tens of millions of daily queries, online assignment must hash user_id deterministically in <0.1 ms with zero central DB state, while offline telemetry pipelines must join exposure logs to 24-hour matured outcomes across distributed tables without dropping high-latency treatment requests (which causes SRM)."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use deterministic salted hashing on stable user IDs with pre-ranking triggers, automated real-time SRM alerts (χ² / |z| > 4), CUPED pre-experiment covariate variance reduction (cutting required sample size 20–50%), always-valid sequential testing (mSPRT / group-sequential bounds), and pre-registered guardrail rollouts."
+      }
+    ]
+  },
+  "ddp": {
+    "pseudocode": "FUNCTION ddp_accum_global_token_step(model, microbatches[0..M-1], world_size):\n    // 1. Pre-count valid targets across ALL microbatches AND ALL ranks\n    local_tokens <- sum(count(y != -100) FOR (_, y) IN microbatches)\n    global_tokens <- all_reduce_sum(local_tokens)\n    IF global_tokens == 0:\n        RETURN False   // every rank skips optimizer + LR scheduler together\n\n    // 2. Accumulate locally with no_sync() until final microbatch\n    FOR m FROM 0 TO M - 1:\n        sync_ctx <- enable_sync() IF m == M - 1 ELSE model.no_sync()\n        WITH sync_ctx:\n            logits <- model(microbatches[m].x)\n            loss_sum <- cross_entropy_sum(float32(logits), microbatches[m].y, ignore_index=-100)\n            // Scale by W / N_global (NO extra /M!); DDP averages by 1/W on last step\n            backward(loss_sum * world_size / global_tokens)\n    RETURN True",
+    "code": "import torch\nimport torch.distributed as dist\nimport torch.nn.functional as F\nfrom contextlib import nullcontext\n\ndef ddp_global_token_step(\n    model: torch.nn.Module,\n    microbatches: list[tuple[torch.Tensor, torch.Tensor]],\n    ignore_index: int = -100,\n) -> bool:\n    \"\"\"Backprop exact global token-mean gradients across uneven DDP ranks & microbatches.\"\"\"\n    world_size = dist.get_world_size() if dist.is_initialized() else 1\n    device = microbatches[0][1].device\n    local_tokens = sum((y != ignore_index).sum() for _, y in microbatches)\n    global_tokens = local_tokens.to(device=device, dtype=torch.float32)\n    if dist.is_initialized():\n        dist.all_reduce(global_tokens, op=dist.ReduceOp.SUM)\n    if global_tokens.item() == 0:\n        return False  # all ranks skip update consistently\n\n    for step_idx, (x, y) in enumerate(microbatches):\n        is_last = step_idx == len(microbatches) - 1\n        ctx = nullcontext() if (is_last or not hasattr(model, \"no_sync\")) else model.no_sync()\n        with ctx:\n            logits = model(x)\n            loss_sum = F.cross_entropy(\n                logits.float().flatten(0, 1),\n                y.flatten(),\n                reduction=\"sum\",\n                ignore_index=ignore_index,\n            )\n            (loss_sum * (world_size / global_tokens)).backward()\n    return True",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Compute `F.cross_entropy(..., reduction='mean')` independently on each rank and microbatch, letting DDP average gradients; ranks with heavy padding give each valid token up to 3–10× excess weight, biasing multilingual/variable-length training."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Summing losses locally and dividing by global valid token count fixes token weighting, but forgetting DDP's implicit `1/W` average (or accidentally dividing again by microbatch count M) shrinks gradients by W or M; also, syncing gradients on every microbatch instead of using `no_sync()` wastes M× network traffic."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Ring AllReduce transfers 2·(W−1)/W · Ψ bytes per step (e.g., ~28 GB/GPU for a 7B BF16 model); over 50 GB/s InfiniBand this stalls training unless overlapped with backward compute via DDP gradient buckets (25 MB) and `no_sync()` across accumulation steps. Beyond ~10B params, replicated optimizer states overflow 80 GB HBM."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Combine exact global-token loss scaling (one tiny 4-byte `all_reduce` per step) with FSDP2 / ZeRO-3 (ReduceScatter + AllGather sharding params, grads, and optimizer states across ranks), length-balanced sequence packing, and automated single-process vs multi-rank gradient-parity CI checks."
+      }
+    ]
+  },
+  "pairs": {
+    "pseudocode": "FUNCTION symmetric_pair_score(item_a, item_b, box_feat, encoder, head):\n    // Shared encoder produces cached item embeddings (computed offline daily)\n    u <- encoder(item_a)                         // [D]\n    v <- encoder(item_b)                         // [D]\n\n    // Exact permutation-invariant interaction features:\n    // u + v == v + u, |u - v| == |v - u|, u * v == v * u\n    sym_feat <- concat([u + v, abs(u - v), u * v, box_feat])\n    logit <- head(sym_feat)\n    RETURN sigmoid(logit)\n\n// Evaluation protocol: canonicalize unordered IDs (min(a,b), max(a,b)),\n// split chronologically + by disjoint product IDs to measure:\n//   (1) repeat pairs, (2) new pairs of known items, (3) 1 unseen item, (4) 2 unseen items",
+    "code": "import torch\nimport torch.nn as nn\n\nclass SymmetricPairScorer(nn.Module):\n    \"\"\"Permutation-invariant pair compatibility scorer with cacheable item embeddings.\"\"\"\n    def __init__(self, item_dim: int, emb_dim: int, box_dim: int):\n        super().__init__()\n        self.encoder = nn.Sequential(\n            nn.Linear(item_dim, emb_dim),\n            nn.GELU(),\n            nn.Linear(emb_dim, emb_dim),\n        )\n        self.head = nn.Sequential(\n            nn.Linear(3 * emb_dim + box_dim, emb_dim),\n            nn.GELU(),\n            nn.Linear(emb_dim, 1),\n        )\n\n    def encode(self, item_x: torch.Tensor) -> torch.Tensor:\n        return self.encoder(item_x)\n\n    def score_embeddings(self, u: torch.Tensor, v: torch.Tensor, box: torch.Tensor) -> torch.Tensor:\n        sym = torch.cat([u + v, (u - v).abs(), u * v, box], dim=-1)\n        return self.head(sym).squeeze(-1)\n\n    def forward(self, a: torch.Tensor, b: torch.Tensor, box: torch.Tensor) -> torch.Tensor:\n        return self.score_embeddings(self.encode(a), self.encode(b), box)\n\nmodel = SymmetricPairScorer(item_dim=16, emb_dim=32, box_dim=4).eval()\na, b, box = torch.randn(5, 16), torch.randn(5, 16), torch.randn(5, 4)\nassert torch.allclose(model(a, b, box), model(b, a, box), atol=1e-6)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Concatenate raw ordered features `[a, b, box]` into a classifier and evaluate on a random split; predictions change when swapping `(a, b) -> (b, a)`, and reversed pairs leak across train/test splits."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Data augmentation by duplicating `(a, b)` and `(b, a)` only yields approximate symmetry and doubles training cost; using a joint cross-encoder over text descriptions per pair captures fine interactions but scales as O(K²) full transformer passes when scoring K candidate items."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "At serving time, running a cross-encoder on 100 candidate pairs per checkout request saturates GPU latency budgets (50–200 ms), whereas precomputing `encode(item)` daily into RAM/Redis turns online scoring of 100 pairs into one tiny `[100, 3D+B]` MLP matmul taking <1 ms on CPU or GPU."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use a two-stage cascade: deterministic physical-constraint filter + DeepSets-style cached Siamese scorer `g(u+v, |u−v|, u⊙v)` for exact O(1)-encoded swap invariance, optionally reranking only the top borderline shortlist with a swap-averaged cross-encoder `(f(a,b)+f(b,a))/2`, validated across all 4 cold-start product regimes."
+      }
+    ]
+  },
+  "experiment-setback": {
+    "progression": [
+      {
+        "stage": "1. Reactive response",
+        "summary": "Leave the headline slide in the talk until a replacement is ready, or quietly tweak the evaluation script hoping the 4% gain still holds."
+      },
+      {
+        "stage": "2. Root-cause framing",
+        "summary": "Immediately distinguish what is still defensible tonight from what is invalidated—identifying writer-ID leakage across random pages as a violation of the target unseen-writer deployment unit."
+      },
+      {
+        "stage": "3. Cross-functional alignment",
+        "summary": "Notify the speaker immediately with transparent ownership, replace the slide with the evaluation lesson, and partner with a colleague to audit a fresh writer-disjoint benchmark with frozen models and pre-agreed uncertainty criteria."
+      },
+      {
+        "stage": "4. Staff / Frontier bar",
+        "summary": "Report the honest paired writer-bootstrap result (inconclusive, CI includes zero), explicitly note confounding collection shifts, pause adoption, and ship an automated writer-overlap CI check + required target-population metadata on all future benchmark reports."
+      }
+    ]
+  },
+  "coach-debug": {
+    "progression": [
+      {
+        "stage": "1. Reactive response",
+        "summary": "Patch the teammate's training bug directly in five minutes to unblock the run, creating recurring dependency without transferring the underlying diagnostic mental model."
+      },
+      {
+        "stage": "2. Root-cause framing",
+        "summary": "Ask the teammate to walk through their run without judgment, separating missing conceptual knowledge from a missing input contract in a shared helper you authored."
+      },
+      {
+        "stage": "3. Cross-functional alignment",
+        "summary": "Co-design a tiny 2-example batch where the teammate predicts expected shapes/errors by hand, spots silent broadcasting themselves, chooses the explicit shape fix, and writes the regression test while you improve helper docs."
+      },
+      {
+        "stage": "4. Staff / Frontier bar",
+        "summary": "Verify genuine skill transfer on a later independent bug (mask broadcasting on a different model), credit their work publicly, adapt your mentoring style based on their feedback, and separate urgent launch-incident triage from post-recovery coaching."
+      }
+    ]
+  },
+  "unclear-brief": {
+    "progression": [
+      {
+        "stage": "1. Reactive response",
+        "summary": "Jump straight into training a generic 'late delivery' classifier on all historical scans without clarifying who acts on predictions, when they can intervene, or how many alerts they can absorb."
+      },
+      {
+        "stage": "2. Root-cause framing",
+        "summary": "Disentangle conflicting stakeholders by mapping concrete decision points: morning depot dispatch (can reroute ≤20 parcels/day) vs customer support (later notification, cannot change routes), freezing the original promise timestamp and receipt-time features."
+      },
+      {
+        "stage": "3. Cross-functional alignment",
+        "summary": "Align both teams on scoping V1 to one depot's top-20 morning queue evaluated by Precision@20 against a simple time-since-scan baseline, while explicitly separating prediction of lateness from causal rescueability."
+      },
+      {
+        "stage": "4. Staff / Frontier bar",
+        "summary": "Deliver a reversible Friday proposal to the depot lead: 1-week silent shadow scoring to verify scan completeness and daily coverage, followed by a depot-day randomized pilot measuring actual late deliveries, extra miles, and cross-day spillovers."
+      }
+    ]
+  },
+  "release-guard": {
+    "progression": [
+      {
+        "stage": "1. Reactive response",
+        "summary": "Ship the model based on the −2 pp headline WER improvement (12% → 10%), dismissing the 12-speaker subgroup regression as too small to delay a scheduled launch announcement."
+      },
+      {
+        "stage": "2. Root-cause framing",
+        "summary": "Quantify the +8 pp subgroup harm (14% → 22%) in plain human impact (captions changing sentence meaning), note the statistical limit of 12 repeated speakers, and recognize that missing online variety labels rule out a live router fallback."
+      },
+      {
+        "stage": "3. Cross-functional alignment",
+        "summary": "Ask the product lead to hold the announcement and keep the current recognizer live; run blinded human review on approved audio to separate transcript/recording artifacts from genuine meaning-changing errors using paired speaker-level bootstrap CIs."
+      },
+      {
+        "stage": "4. Staff / Frontier bar",
+        "summary": "Co-define an explicit pre-collection acceptance bar (error tolerance + zero-tolerance rule for severe meaning shifts) with product and accessibility stakeholders, collect broader speaker coverage, and gate expansion on a monitored canary with a tested instant rollback."
+      }
+    ]
+  },
+  "exec-brief": {
+    "progression": [
+      {
+        "stage": "1. Reactive response",
+        "summary": "Pitch a full rollout in the 1-minute slot by quoting offline +0.03 NDCG@10 as if it directly guarantees revenue growth, leaving finance to discover the $60k/month bill during Q&A."
+      },
+      {
+        "stage": "2. Root-cause framing",
+        "summary": "Lead immediately with the reversible decision leadership can make today (approve a 1-month capped trial), translating unit serving cost ($2/1k × 30M = $60k/mo full vs ~$3k at 5% traffic under the $4k cap) cleanly without inventing ROI."
+      },
+      {
+        "stage": "3. Cross-functional alignment",
+        "summary": "Separate offline ranking lift from live user task completion, pre-agree with product and finance on the minimum practical lift, latency guardrail, and user-level power check before burning serving budget."
+      },
+      {
+        "stage": "4. Staff / Frontier bar",
+        "summary": "Commit to an exact decision date (next month's budget review), hard budget/latency kill switches, honest reporting of inconclusive CIs, and clear break-even math (e.g., 120k incremental successes = +0.4 pp at $0.50 margin) audited for fixed costs and repeat searches."
+      }
+    ]
+  },
+  "cache": {
+    "pseudocode": "FUNCTION plan_kv_serving(L, n_kv, d_h, S, B, elem_bytes, weight_gb, hbm_gb, hbm_tb_s):\n    // 1. Exact KV footprint: 2 (K and V) * L * n_kv * d_h * S * B * elem_bytes\n    kv_bytes <- 2 * L * n_kv * d_h * S * B * elem_bytes\n    kv_gb <- kv_bytes / 1e9\n    IF weight_gb + kv_gb > hbm_gb:\n        // Mitigate via GQA/MQA (reduce n_kv), FP8 KV quant, or PagedAttention\n        FLAG \"OOM: reduce n_kv, quantize KV, or lower concurrent B\"\n\n    // 2. PagedAttention: map logical token blocks -> fixed physical blocks (e.g. 16 tok)\n    //    Share identical system-prompt blocks via refcount + copy-on-write\n\n    // 3. Roofline decode latency floor (streams weights + active KV every step)\n    t_step_ms <- (weight_gb + kv_gb) / (hbm_tb_s * 1000) * 1000\n    agg_tok_per_s <- B / (t_step_ms / 1000)\n    RETURN kv_gb, t_step_ms, agg_tok_per_s",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Serve standard MHA (32 KV heads) with contiguous pre-allocated max-length (8,192-token) KV buffers per request; 32 concurrent chats consume 128 GiB of KV cache alone, immediately OOMing an 80 GB H100 while wasting 60–80% of reserved slots on shorter prompts."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "GQA (8 KV heads) cuts KV memory 4× to 32 GiB so weights (16 GB) + KV fit in 80 GB HBM, and PagedAttention eliminates external fragmentation and enables prefix sharing—yet GPU compute utilization stays tiny because autoregressive decode reads all ~50 GB from HBM just to emit 32 tokens."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "At H100 HBM3 bandwidth (3.35 TB/s), streaming 50.4 GB sets a hard ~15 ms/step floor; BF16 linear projections achieve arithmetic intensity ~B FLOPs/byte (32 FLOPs/byte at B = 32), nearly 10× below H100's ~295 FLOPs/byte BF16 compute ridge point (989 TFLOPS / 3.35 TB/s)."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Combine GQA or MLA (Multi-Head Latent Attention, compressing KV into a low-rank latent vector), PagedAttention with radix-tree prefix caching (SGLang/vLLM), FP8 KV-cache quantization (per-channel K scaling + sink preservation), continuous batching to push B toward the roofline ridge, and disaggregated prefill/decode pools."
+      }
+    ]
+  },
+  "music": {
+    "pseudocode": "FUNCTION serve_login_track(user_id, context, eps=0.05):\n    // Stage 1 (<=10ms): fetch user session features with timeout -> regional fallback\n    user_vec <- encode_user_tower(fetch_features(user_id, timeout=10ms), context)\n\n    // Stage 2 (<=30ms): ANN search over 10M precomputed 128-d FP16 track vectors (~2.56 GB)\n    shortlist[0..199] <- ann_search(user_vec, k=200)\n\n    // Stage 3 (<=40ms): fail-closed market rights filter + batched ranker scoring\n    eligible <- filter_rights_and_blocks(shortlist, market=context.market)\n    scores <- ranker_batch_score(user_id, eligible)\n\n    // Stage 4: exact epsilon-greedy exploration + propensity logging for unbiased IPS\n    K <- len(eligible); top <- argmax(scores)\n    probs[i] <- (1 - eps + eps/K) IF i == top ELSE (eps/K)\n    chosen <- sample_categorical(eligible, probs)\n    log_decision(chosen, propensity=probs[chosen], display_attempt=True)\n    RETURN chosen",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Score all 10M tracks online with a single cross-feature ranker per login; at 5,000 peak RPS this requires 50 trillion scores/sec, blowing past the 100 ms p95 budget by orders of magnitude."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "A two-tower retrieval + 200-candidate ranker cascade cuts scoring to 1M candidates/sec and fits raw 128-d FP16 vectors in 2.56 GB RAM, but cold-start tracks/users starve without content-seeded embeddings and ε-greedy exploration, and timeouts silently flip conditional lift (+8%) into an intent-to-treat loss (−2.8%)."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "HNSW/IVF-PQ index traversal is RAM-latency and cache-miss bound (~2–4× raw vector size = ~6–10 GB per replica), while scoring 1M candidates/s requires batched SIMD/GPU inference (dynamic microbatching) with tight per-stage deadlines (10 ms feature store / 30 ms ANN / 40 ms ranker / 20 ms RPC) so tail latencies don't cascade."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Replicate quantized HNSW/ScaNN indexes in RAM across stateless retrieval shards with version-pinned user/item tower manifests, run GPU-batched multi-task ranking (play + skip + finish) with fail-closed rights filtering, log exact behavior propensities (1−ε+ε/K) for counterfactual IPS/DR evaluation, and gate launches on intent-to-treat Plays/Open."
+      }
+    ]
+  },
+  "grpo": {
+    "pseudocode": "FUNCTION async_grpo_loop(learner, rollout_pool, cpu_verifiers, prompt_stream, G=4):\n    policy_ver <- 0\n    WHILE training:\n        // 1. Rollout engines generate G completions per prompt tagged with policy_ver & logp_old\n        batch <- dequeue_fresh_rollouts(max_staleness=2, current_ver=policy_ver)\n\n        // 2. Isolated CPU verifiers parse one canonical integer & separate infra timeouts from 0\n        rewards, status <- verify_parallel(cpu_verifiers, batch)\n        batch <- drop_and_alert_infra_failures(batch, status)\n\n        // 3. Group-normalize advantages; track & filter zero-variance (all-0 / all-1) groups\n        adv <- group_normalize(rewards, group_size=G)\n        log_metric(\"zero_var_group_frac\", fraction(std(rewards, axis=-1) == 0))\n\n        // 4. Learner update with clipped surrogate + k3 KL + constant/global token denominator\n        learner_step(batch, adv, clip_eps=0.2, beta_kl=0.04)\n        policy_ver <- policy_ver + 1\n\n        // 5. Atomic NCCL/RDMA weight broadcast from learner -> rollout engines\n        broadcast_weights_nccl(learner, rollout_pool, policy_ver)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Run synchronous single-cluster GRPO where the same GPUs alternate between generating 128 × 4 × 512 = 262k tokens, blocking on serial regex verifiers, and running one learner step with per-response length normalization."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Zero-variance groups waste rollout FLOPs, permissive regex verifiers get hacked by verbose multi-answer completions, per-response length normalization incentivizes long wrong answers, and pass@4 masks flat single-attempt pass@1 accuracy."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Synchronous generation is bounded by the single longest completion (straggler tail) while decode saturates HBM3 bandwidth (~3.35 TB/s) and leaves Tensor Cores underutilized; going asynchronous hides generation latency, but stale behavior policies (>2 updates lag) inflate importance ratios ρ_t and weight syncs require high-speed NVLink/IB RDMA broadcasts."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Disaggregate specialized FP8 continuous-batching rollout nodes from FSDP2/Megatron learner nodes with bounded staleness (≤1–2 steps) and atomic NCCL weight broadcasts, apply dynamic difficulty filtering (DAPO) and global/constant token-loss normalization (Dr. GRPO), sandbox canonical verifiers, and gate progress on compute-matched paired pass@1 with family-level bootstrap CIs."
+      }
+    ]
+  },
+  "eta": {
+    "pseudocode": "FUNCTION train_and_serve_eta(route_snapshots, routing_baseline, tau=0.9):\n    // 1. Leak-free offline replay: include ONLY scans with receipt_time <= forecast_time\n    features <- build_snapshot_features(route_snapshots, cutoff=receipt_time)\n    target_residual <- actual_remaining_min - routing_baseline\n\n    // 2. Asymmetric pinball loss (tau=0.9 => 9:1 late vs early penalty)\n    loss(y, y_hat) <- max(tau * (y - y_hat), (tau - 1) * (y - y_hat))\n    model_50, model_90 <- fit_quantile_models(features, target_residual, taus=[0.5, 0.9])\n\n    // 3. Split conformal / residual calibration on held-out chronological window\n    cal_offset[cohort] <- quantile_90(actual_y - raw_p90, backoff=regional_cohort)\n\n    // 4. Vectorized route inference (2,485 stop-forecasts/route), enforce P50 <= P90\n    p50 <- max(0, routing_baseline + model_50(x))\n    p90 <- max(p50, routing_baseline + model_90(x) + cal_offset[cohort])\n    RETURN p50, p90",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Train an MSE regression model on raw per-stop durations, sum per-stop P90 estimates down a 70-stop route, and add a fixed buffer—ignoring the 9:1 late/early cost asymmetry and non-additivity of correlated quantiles."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Replaying historical scans by event occurrence time leaks delayed handset uploads, evaluating only late-horizon updates hides broken initial promises, and missing final scans at a new depot bias observed coverage downward if delayed parcels drop scans non-randomly."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Each 70-stop route generates 70 + 69 + … + 1 = 2,485 remaining-stop predictions per shift; issuing 2,485 individual RPCs per courier scan saturates network/feature-store IOPS and breaks the 60-second refresh SLA, whereas batching all remaining stops of a route into one vectorized GBDT/MLP forward pass runs in <5 ms on CPU."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Predict cumulative route-level residuals over the version-pinned routing engine with multi-quantile pinball loss (or monotonic quantile heads), enforce receipt-time event-sourced feature replay, apply chronological cohort conformal calibration with hierarchical regional backoff, freeze initial dispatch promises separately, and track censoring sensitivity bounds (all-late vs all-on-time)."
+      }
+    ]
+  },
+  "rag": {
+    "pseudocode": "FUNCTION verifiable_rag_answer(query, user_groups, token_budget=4096):\n    // 1. Fail-closed ACL pre-filtering inside BOTH lexical & vector indexes\n    acl_filter <- resolve_permissions_fail_closed(user_groups)\n    bm25_ids   <- bm25_search(query, prefilter=acl_filter, top_k=50)\n    dense_ids  <- ann_search(embed(query), prefilter=acl_filter, top_k=50)\n\n    // 2. Score-free Reciprocal Rank Fusion (k=60) + GPU cross-encoder rerank on top 24\n    fused <- rrf_fuse([bm25_ids, dense_ids], k=60)[:24]\n    reranked <- cross_encoder_rerank(query, fused)\n\n    // 3. Per-paper evidence slot packing (prevents Paper A starving Paper B)\n    pack <- pack_balanced_evidence(reranked, max_tokens=3072, reserve_per_entity=True)\n\n    // 4. Constrained generation + citation ID & NLI entailment verification\n    draft <- generate_with_citations(query, pack, max_output=256)\n    IF NOT verify_citations_and_entailment(draft, pack):\n        RETURN abstain_or_partial_evidence(pack)\n    RETURN draft",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Fixed 512-token sliding-window chunks embedded into a dense-only vector store with post-filtered ACLs and top-k stuffing into an LLM prompt; exact paper/benchmark codes miss, appendices split mid-table, and unauthorized docs starve top-k slots."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Hybrid BM25 + dense RRF catches both exact identifiers and paraphrases without fragile score calibration, while a cross-encoder boosts precision—yet pure relevance sorting drops one paper in two-paper comparisons, and checking citation ID syntax alone misses unsupported entailment."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "2M 384-d FP16 vectors take 1.536 GB raw (~4–6 GB with HNSW graph in RAM), keeping ANN search under ~50 ms; however, cross-encoding 24 passages on GPU (~350 ms) plus 4k-token LLM prefill/decode (~2 s) tightly constrains the 3 s p95 budget, and naive post-filtered ACLs waste ANN hops and risk timing/existence leaks."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Parse by document structure (headings/tables/appendices) with immutable `(doc_id, revision_id, page_anchor)` IDs, enforce fail-closed pre-filtered ACLs in both BM25 and vector indexes, run hybrid RRF + entity-balanced packing + GPU batched cross-encoder reranking, verify claim-level NLI attribution (isolated via oracle-context evals), and perform dual-index atomic swaps on embedding upgrades."
+      }
+    ]
+  },
+  "kl": {
+    "pseudocode": "FUNCTION compare_kl_objectives(P_samples, Q_model, P_density):\n    // Forward KL D_KL(P || Q): expectation under target P (zero-avoiding / mode-covering)\n    // Minimizing w.r.t. Q is equivalent to maximizing E_{x~P}[log Q(x)] (MLE / moment matching)\n    loss_forward <- -mean(log_prob(Q_model, x) FOR x IN P_samples)\n\n    // Reverse KL D_KL(Q || P): expectation under model Q (zero-forcing / mode-seeking)\n    // Used in ELBO VI and RLHF/GRPO penalty toward frozen reference pi_ref\n    q_samples <- sample_reparameterized_or_policy(Q_model)\n    log_r <- log_prob(P_density, q_samples) - log_prob(Q_model, q_samples)\n    // Low-variance nonnegative Schulman k3 estimator: E_Q[exp(log_r) - log_r - 1]\n    loss_reverse <- mean(exp(log_r) - log_r - 1.0)\n\n    RETURN loss_forward, loss_reverse",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Treat KL divergence as a symmetric distance or use naive Monte Carlo `log Q(x) − log P(x)` in RL/distillation; swaps between forward and reverse KL unexpectedly blur generations (mode-covering) or collapse diversity (mode-seeking), and raw MC reverse KL can go negative with high variance."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Forward KL requires samples from P (tractable in supervised MLE/offline teacher distillation, intractable for Bayesian posteriors), whereas reverse KL requires samples from Q (tractable in VI and on-policy RLHF/GRPO, where zero-forcing keeps π_θ on the reference manifold)."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Computing exact full-vocabulary token-level KL `Σ_v P(v) log(P(v)/Q(v))` during LLM distillation materializes two `[B, T, V]` FP32 logit tensors (at B=8, T=4k, V=128k: >32 GB HBM just for logits + softmax!), bottlenecking both HBM capacity and bandwidth."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Match KL direction to task geometry (forward/JS or generalized skew-KL for balanced distillation; reverse KL with nonnegative low-variance Schulman k3 control variate for RLHF/GRPO), and fuse chunked/tiled log-softmax + top-k/sampled-token KL kernels (Liger-Kernel / Triton) to avoid materializing full `[B, T, V]` float tensors in HBM."
+      }
+    ]
+  },
+  "flash-attn": {
+    "pseudocode": "FUNCTION flash_attention_forward(Q[N, d], K[N, d], V[N, d], Br, Bc):\n    // Outer loop over Q tiles (FlashAttention-2): each thread block owns O_i in SRAM\n    FOR i FROM 0 TO N/Br - 1 PARALLEL:\n        load Q_i[Br, d] from HBM -> SRAM\n        m_i <- full(Br, -inf); l_i <- zeros(Br); O_i <- zeros(Br, d)\n        FOR j FROM 0 TO N/Bc - 1:\n            IF causal AND j * Bc > (i + 1) * Br - 1: CONTINUE  // skip upper triangle\n            load K_j[Bc, d], V_j[Bc, d] from HBM -> SRAM\n            S_ij <- (Q_i @ transpose(K_j)) / sqrt(d)           // stays in SRAM!\n            m_new <- max(m_i, rowmax(S_ij))\n            alpha <- exp(m_i - m_new)                          // rescale old accumulators\n            P_tilde <- exp(S_ij - m_new)\n            l_i <- alpha * l_i + rowsum(P_tilde)\n            O_i <- alpha * O_i + P_tilde @ V_j\n            m_i <- m_new\n        write O_i / l_i -> HBM; write L_i <- m_i + log(l_i) -> HBM  // O(N) saved state!",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Execute standard 3-kernel PyTorch attention: write S = QKᵀ/√d to HBM, read S and write P = softmax(S) to HBM, then read P and V to write O—materializing O(N²) matrices and OOMing at long context (e.g., 16k+ tokens)."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Standard attention performs O(N²d) FLOPs, which is fast on Tensor Cores, but O(N²) HBM reads/writes completely choke wall-clock speed; saving P for backward multiplies activation memory quadratically with sequence length."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "On H100, HBM3 offers 80 GB at 3.35 TB/s while on-chip SMEM/SRAM delivers >20 TB/s (~256 KB/SM across 132 SMs); tiling Q, K, V into SRAM with exact online-softmax rescaling cuts HBM traffic from Θ(N²) to Θ(N²d² / M), and saving only O(N) log-sum-exp L_i lets backward recompute P_ij in SRAM faster than reading P from HBM."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use FlashAttention-2 (Q-outer loop eliminating HBM atomic updates, causal tile skipping for 2× speedup) and FlashAttention-3 on Hopper (warp-specialized async TMA loads overlapping GEMM with softmax, plus FP8 block quantization reaching >75% of H100 peak FLOPs), scaled across multi-GPU long contexts via Ring/Context Parallelism."
+      }
+    ]
+  },
+  "lora": {
+    "pseudocode": "FUNCTION lora_linear_forward(x, W0_frozen, A[r, d_in], B[d_out, r], alpha):\n    // Init: A ~ N(0, sigma^2), B = 0 => DeltaW = 0 at step 0, dL/dB != 0 on step 1\n    // Under QLoRA: W0_frozen is stored in 4-bit NF4 and dequantized tile-by-tile to BF16\n    base_out <- matmul(x, transpose(dequant_if_4bit(W0_frozen)))\n    adapter_out <- matmul(matmul(x, transpose(A)), transpose(B)) * (alpha / r)\n    RETURN base_out + adapter_out\n\nFUNCTION deploy_merge(W0_bf16, A, B, alpha):\n    // Single-tenant zero-overhead serving: fold adapter into base weights offline\n    RETURN W0_bf16 + (B @ A) * (alpha / r)",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Full mixed-precision AdamW fine-tuning of a 7B model requires ~16 B/param ≈ 112 GB of static HBM (weights, grads, FP32 master copy, m, v) before activations—immediately OOMing a 24 GB GPU and duplicating a full 14 GB checkpoint per customer."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "BF16 LoRA (r = 16 on q/k/v/o) cuts trainable params to ~16.8M (~0.24%) and optimizer memory to ~0.27 GB, yet 14 GB of frozen BF16 base weights + activations still crowd a 24 GB GPU; applying LoRA only to attention Q/V also underperforms adapting all linear layers including MLP blocks."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "QLoRA compresses frozen base weights to 4-bit NF4 (~3.5 GB) with double quantization and paged CPU-offloaded optimizers, fitting 7B fine-tuning inside 24 GB—at the cost of on-the-fly NF4→BF16 dequantization overhead during matmuls (making small-batch training slightly slower in compute while unlocking single-GPU feasibility)."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Apply LoRA/rsLoRA (α/√r scaling) or DoRA across all linear layers (attention + MLP), use Triton-fused dequant+LoRA kernels (Unsloth / bitsandbytes) for training, merge `W_0 + (α/r)BA` in BF16 for zero-overhead single-tenant serving, or serve 50+ unmerged tenant adapters simultaneously on one base model via batched SGMV/Punica kernels (vLLM/LoRAX)."
+      }
+    ]
+  },
+  "spec-decode": {
+    "pseudocode": "FUNCTION speculative_decode_step(target_p, draft_q, prefix, K):\n    // 1. Draft model proposes K tokens sequentially (cheap, tiny weights)\n    draft_tokens[1..K], q_probs[1..K] <- autoregressive_draft(draft_q, prefix, K)\n\n    // 2. ONE parallel target forward pass scores all K+1 positions in one HBM weight read\n    p_probs[1..K+1] <- target_p.forward_parallel(prefix + draft_tokens)\n\n    // 3. Exact lossless rejection sampling preserving p_target identically\n    accepted <- []\n    FOR i FROM 1 TO K:\n        x <- draft_tokens[i]\n        IF uniform(0, 1) <= min(1.0, p_probs[i][x] / q_probs[i][x]):\n            accepted.append(x)\n        ELSE:\n            residual <- normalize(max(0.0, p_probs[i] - q_probs[i]))\n            accepted.append(sample(residual))\n            rollback_kv_cache(target_p, draft_q, to_len=len(prefix) + len(accepted))\n            RETURN accepted\n\n    // 4. All K accepted: sample 1 free bonus token from position K+1\n    accepted.append(sample(p_probs[K + 1]))\n    RETURN accepted",
+    "progression": [
+      {
+        "stage": "1. Brute-force baseline",
+        "summary": "Standard autoregressive decoding on a 70B BF16 target streams ~140 GB of weights from HBM per emitted token; even on 2× H100 (6.7 TB/s aggregate HBM), single-user throughput hits a hard ~45 tok/s bandwidth wall while Tensor Cores sit >95% idle."
+      },
+      {
+        "stage": "2. Feasibility & bottlenecks",
+        "summary": "Drafting K tokens with a small model and verifying K + 1 tokens in one parallel target forward pass yields E[N] = (1 − α^(K+1))/(1 − α) tokens/step (~2.80× net speedup at α = 0.8, K = 4, c = 0.05) with zero quality distortion—but maintaining a separate draft model with matching tokenizer and rolling back KV caches adds serving complexity."
+      },
+      {
+        "stage": "3. Hardware & scaling limits",
+        "summary": "Speculative decoding works only while target verification stays below the GPU compute roofline: once serving batch size B grows so that B·(K + 1) approaches H100's ~295 FLOPs/byte BF16 ridge point, verifying K + 1 tokens scales linearly in wall-clock time, eroding speedup and wasting FLOPs on rejected tokens."
+      },
+      {
+        "stage": "4. SOTA production approach",
+        "summary": "Use self-drafting feature-level heads (EAGLE-2/3, Medusa) or prompt-lookup / suffix-tree drafting for code/RAG with tree-attention parallel verification, adapt draft length K dynamically to live serving batch size B and acceptance rate α, and pair with PagedAttention KV-cache truncation in vLLM / SGLang / TensorRT-LLM."
+      }
+    ]
+  }
+}
