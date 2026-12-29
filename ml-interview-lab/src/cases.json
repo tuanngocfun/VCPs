@@ -16,7 +16,7 @@
         "hints": [
           "Count both cached tensors stored at every transformer layer for each token.",
           "Multiply layers, KV heads, head dimension, sequence length, batch size, and bytes per element.",
-          "Check per-token cost first: 2 × 32 × 32 × 128 × 2 bytes equals 512 KiB. Scale by S and B."
+          "Check per-token cost first: \\(2 \\times 32 \\times 32 \\times 128 \\times 2\\) bytes equals \\(512\\text{ KiB}\\). Scale by \\(S\\) and \\(B\\)."
         ]
       },
       {
@@ -38,11 +38,11 @@
         "hints": [
           "List every tensor read from HBM to emit one new token per sequence in the batch.",
           "Divide total bytes transferred per decode step by HBM bandwidth to get the roofline time floor.",
-          "Compare FLOPs per byte for a weight matmul at batch B against the GPU's compute-to-bandwidth ridge point."
+          "Compare FLOPs per byte for a weight matmul at batch \\(B\\) against the GPU's compute-to-bandwidth ridge point."
         ]
       }
     ],
-    "solution": "Each layer caches one key vector and one value vector of size n_kv × d_h per token, so M_KV = 2 · L · n_kv · d_h · S · B · b. Under MHA (n_kv = 32, L = 32, d_h = 128, b = 2), one token costs 524,288 bytes (512 KiB). One 8,192-token request needs 4 GiB, and 32 concurrent requests need 128 GiB—exceeding an 80 GB GPU before counting ~16 GB of weights.\n\nSwitching to GQA with n_kv = 8 cuts KV memory by 4× to 128 KiB/token, 1 GiB per 8k request, and 32 GiB at B = 32 (fitting comfortably alongside weights). MQA (n_kv = 1) cuts it 32× to 4 GiB at B = 32, trading some quality for capacity. Contiguous pre-allocation to max length still wastes most HBM on reserved future slots and external fragmentation. PagedAttention splits KV memory into fixed-size blocks (e.g., 16 tokens) mapped by a per-sequence block table, bounding internal waste to under one block per sequence and letting requests share identical system-prompt blocks via copy-on-write.\n\nDuring decode, emitting one token per sequence streams all weights (~16 GB) plus active KV cache (~34.4 GB)—roughly 50.4 GB per step. At 3.35 TB/s HBM bandwidth, the time floor is ~15 ms/step (~66 tok/s per stream, ~2,100 aggregate tok/s). Because weight reads amortize over batch B, linear layers do ~2B FLOPs per weight (arithmetic intensity ~B FLOPs/byte in BF16), far below H100's ~295 FLOPs/byte ridge point. Increasing batch size (via continuous batching and FP8 KV quantization) or verifying multiple tokens per step (speculative decoding) raises arithmetic intensity.",
+    "solution": "Each layer caches one key vector and one value vector of size \\(n_{\\text{kv}} \\times d_h\\) per token, so \\(M_{\\text{KV}} = 2 \\cdot L \\cdot n_{\\text{kv}} \\cdot d_h \\cdot S \\cdot B \\cdot b\\). Under MHA (\\(n_{\\text{kv}} = 32\\), \\(L = 32\\), \\(d_h = 128\\), \\(b = 2\\)), one token costs 524,288 bytes (512 KiB). One 8,192-token request needs 4 GiB, and 32 concurrent requests need 128 GiB—exceeding an 80 GB GPU before counting ~16 GB of weights.\n\nSwitching to GQA with \\(n_{\\text{kv}} = 8\\) cuts KV memory by \\(4\\times\\) to 128 KiB/token, 1 GiB per 8k request, and 32 GiB at \\(B = 32\\) (fitting comfortably alongside weights). MQA (\\(n_{\\text{kv}} = 1\\)) cuts it \\(32\\times\\) to 4 GiB at \\(B = 32\\), trading some quality for capacity. Contiguous pre-allocation to max length still wastes most HBM on reserved future slots and external fragmentation. PagedAttention splits KV memory into fixed-size blocks (e.g., 16 tokens) mapped by a per-sequence block table, bounding internal waste to under one block per sequence and letting requests share identical system-prompt blocks via copy-on-write.\n\nDuring decode, emitting one token per sequence streams all weights (~16 GB) plus active KV cache (~34.4 GB)—roughly 50.4 GB per step. At 3.35 TB/s HBM bandwidth, the time floor is ~15 ms/step (~66 tok/s per stream, ~2,100 aggregate tok/s). Because weight reads amortize over batch \\(B\\), linear layers do \\(\\approx 2B\\) FLOPs per weight (arithmetic intensity \\(\\approx B\\) FLOPs/byte in BF16), far below H100's ~295 FLOPs/byte ridge point. Increasing batch size (via continuous batching and FP8 KV quantization) or verifying multiple tokens per step (speculative decoding) raises arithmetic intensity.",
     "math": "M_{\\text{KV}} = 2\\,L\\,n_{\\text{kv}}\\,d_h\\,S\\,B\\,b,\\qquad t_{\\text{step}} \\ge \\frac{M_{\\text{weights}} + M_{\\text{KV}}}{\\text{BW}_{\\text{HBM}}}",
     "code": "def kv_cache_gib(layers, n_kv, d_head, seq_len, batch, elem_bytes=2):\n    total_bytes = 2 * layers * n_kv * d_head * seq_len * batch * elem_bytes\n    return total_bytes / (1024 ** 3)\n\ndef decode_bound_ms(weight_gb, kv_gb, hbm_tb_s=3.35):\n    return (weight_gb + kv_gb) / (hbm_tb_s * 1000) * 1000\n\n# 8B GQA (8 KV heads), B=32, S=8192, BF16 -> 32.0 GiB\nassert kv_cache_gib(32, 8, 128, 8192, 32, 2) == 32.0",
     "follow": "You quantize the KV cache to FP8 to double max batch size, but long-context retrieval accuracy drops. How do you debug and mitigate this?",
@@ -63,7 +63,7 @@
         "4 GiB"
       ],
       "correct": 1,
-      "why": "2 × 32 × 8 × 128 × 4,096 × 2 bytes = 536,870,912 bytes = 512 MiB (0.5 GiB)."
+      "why": "\\(2 \\times 32 \\times 8 \\times 128 \\times 4{,}096 \\times 2 = 536{,}870{,}912\\) bytes \\(= 512\\text{ MiB}\\) (0.5 GiB)."
     }
   },
   {
@@ -90,17 +90,17 @@
         "name": "Solve cold start",
         "ask": "How should the system serve a brand-new listener or a newly released artist with zero plays?",
         "context": "We have market, device, time of day, and track audio/text metadata. Rights availability changes immediately by market.",
-        "task": "Design the cold-start fallback and exploration policy. State the exact logged propensity for ε-greedy over K eligible candidates.",
+        "task": "Design the cold-start fallback and exploration policy. State the exact logged propensity for \\(\\varepsilon\\)-greedy over \\(K\\) eligible candidates.",
         "hints": [
           "Distinguish cold-start users (contextual/regional priors) from cold-start tracks (content features plus exploration).",
-          "In ε-greedy, remember that both the greedy branch and the uniform random branch can select the top-scoring item.",
-          "Write the selection probability for the argmax track separately from the other K − 1 tracks so IPS evaluation stays unbiased."
+          "In \\(\\varepsilon\\)-greedy, remember that both the greedy branch and the uniform random branch can select the top-scoring item.",
+          "Write the selection probability for the argmax track separately from the other \\(K - 1\\) tracks so IPS evaluation stays unbiased."
         ]
       },
       {
         "name": "Diagnose the rollout",
         "ask": "In the online test, what happened to qualified plays?",
-        "context": "A qualified play is a tap with ≥30 s playback. Qualified plays per displayed tile rose +8% relative, but total qualified plays per eligible home open fell. Assume at most one tile per open.",
+        "context": "A qualified play is a tap with \\(\\ge 30\\text{ s}\\) playback. Qualified plays per displayed tile rose +8% relative, but total qualified plays per eligible home open fell. Assume at most one tile per open.",
         "task": "Decompose the primary metric mathematically, quantify how a display-rate drop flips an +8% lift negative, and list your next checks.",
         "hints": [
           "Factor plays per eligible open into two conditional probabilities.",
@@ -109,15 +109,15 @@
         ]
       }
     ],
-    "solution": "A two-tower architecture decouples catalog scale from online latency: precompute 10M track embeddings offline and run one user-tower forward pass per request. Raw 128-d FP16 vectors occupy 10⁷ × 128 × 2 = 2.56 GB before ANN graph overhead and replication—small enough to replicate in RAM across stateless search nodes. At 5,000 RPS and 200 candidates per request, the ranker must sustain 1,000,000 candidate scores/s before retries. A realistic 100 ms p95 budget allocates ~10 ms to session/feature fetch (with fast timeout to regional fallback), ~30 ms to ANN retrieval, ~40 ms to batched ranker scoring and rights filtering, and ~20 ms to serialization and network overhead.\n\nFor new listeners, back off cleanly to market- and time-aware popularity with a repeat cap. For new tracks with no interaction history, seed item embeddings from audio and text metadata and allocate a small ε share of eligible traffic to exploration. Enforce rights and block lists before sampling, failing closed on unknown availability. Under ε-greedy over K eligible tracks, the top-ranked item is chosen with exact probability 1 − ε + ε/K (both branches can pick it), while every other track has probability ε/K. Logging this exact propensity alongside the decision ID enables unbiased off-policy evaluation.\n\nHold the rollout. With one tile per open, Plays/Open = P(display | open) × P(play | display). If the heavier model increases latency timeouts or rights rejections so display rate drops from 100% to 90%, an 8% relative lift on displayed tiles becomes 0.90 × 1.08 = 0.972—a 2.8% relative loss overall. Analyze all assigned eligible opens (intent-to-treat), break down timeout and eligibility-reject rates by arm, and check whether the lift only reflects survivorship bias on fast, easy-to-serve users.",
+    "solution": "A two-tower architecture decouples catalog scale from online latency: precompute 10M track embeddings offline and run one user-tower forward pass per request. Raw 128-d FP16 vectors occupy \\(10^7 \\times 128 \\times 2 = 2.56\\text{ GB}\\) before ANN graph overhead and replication—small enough to replicate in RAM across stateless search nodes. At 5,000 RPS and 200 candidates per request, the ranker must sustain 1,000,000 candidate scores/s before retries. A realistic 100 ms p95 budget allocates ~10 ms to session/feature fetch (with fast timeout to regional fallback), ~30 ms to ANN retrieval, ~40 ms to batched ranker scoring and rights filtering, and ~20 ms to serialization and network overhead.\n\nFor new listeners, back off cleanly to market- and time-aware popularity with a repeat cap. For new tracks with no interaction history, seed item embeddings from audio and text metadata and allocate a small \\(\\varepsilon\\) share of eligible traffic to exploration. Enforce rights and block lists before sampling, failing closed on unknown availability. Under \\(\\varepsilon\\)-greedy over \\(K\\) eligible tracks, the top-ranked item is chosen with exact probability \\(1 - \\varepsilon + \\varepsilon/K\\) (both branches can pick it), while every other track has probability \\(\\varepsilon/K\\). Logging this exact propensity alongside the decision ID enables unbiased off-policy evaluation.\n\nHold the rollout. With one tile per open, \\(\\text{Plays/Open} = P(\\text{display} \\mid \\text{open}) \\times P(\\text{play} \\mid \\text{display})\\). If the heavier model increases latency timeouts or rights rejections so display rate drops from 100% to 90%, an 8% relative lift on displayed tiles becomes \\(0.90 \\times 1.08 = 0.972\\)—a 2.8% relative loss overall. Analyze all assigned eligible opens (intent-to-treat), break down timeout and eligibility-reject rates by arm, and check whether the lift only reflects survivorship bias on fast, easy-to-serve users.",
     "math": "\\frac{\\text{Plays}}{\\text{Open}} = P(\\text{display}\\mid\\text{open})\\cdot P(\\text{play}\\mid\\text{display}),\\qquad M_{\\text{emb}} = N\\cdot d\\cdot b",
     "code": "def epsilon_greedy_probs(scores, eps=0.05):\n    k = len(scores)\n    if k == 0:\n        return []\n    top = max(range(k), key=lambda i: (scores[i], -i))\n    return [(1 - eps + eps / k) if i == top else (eps / k) for i in range(k)]\n\n# K=5, eps=0.05 -> top track gets 0.95 + 0.01 = 0.96\nprobs = epsilon_greedy_probs([0.9, 0.4, 0.3, 0.2, 0.1], 0.05)\nassert abs(probs[0] - 0.96) < 1e-12 and abs(sum(probs) - 1.0) < 1e-12",
     "follow": "A new user-tower release boosts offline Recall@200 by 6%, yet online qualified plays stay flat. Where do you investigate first?",
     "reply": "Verify first that the user tower and track ANN index share the same manifest version—embedding drift across mismatched versions silently breaks inner products. Then trace newly recalled positives stage-by-stage through deduplication, rights filtering, ranker calibration (the ranker may underweight candidates from a new retrieval source), and actual client render rates.",
     "rubric": [
       "Sized 2.56 GB raw FP16 table, 1M scores/s peak, and a feasible 100 ms latency budget",
-      "Designed cold-start fallback plus exact ε-greedy propensity logging (1 − ε + ε/K)",
-      "Decomposed Plays/Open into display rate × conditional play rate and flagged intent-to-treat bias"
+      "Designed cold-start fallback plus exact \\(\\varepsilon\\)-greedy propensity logging (\\(1 - \\varepsilon + \\varepsilon/K\\))",
+      "Decomposed \\(\\text{Plays/Open}\\) into display rate \\(\\times\\) conditional play rate and flagged intent-to-treat bias"
     ],
     "ref": "Covington et al. · Deep Neural Networks for YouTube Recommendations",
     "url": "https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/",
@@ -130,7 +130,7 @@
         "−1% relative drop"
       ],
       "correct": 3,
-      "why": "Plays/Open = 0.90 × 1.10 = 0.99 relative to baseline, a 1% relative drop despite the +10% conditional lift."
+      "why": "\\(\\text{Plays/Open} = 0.90 \\times 1.10 = 0.99\\) relative to baseline, a 1% relative drop despite the +10% conditional lift."
     }
   },
   {
@@ -145,7 +145,7 @@
       {
         "name": "Size rollouts and verifier",
         "ask": "What are the batch dimensions, generation cap, and verifier contract?",
-        "context": "128 prompts per batch, G = 4 samples per prompt, 512 max new tokens. A CPU verifier parses one canonical final integer and grades binary {0, 1}.",
+        "context": "128 prompts per batch, \\(G = 4\\) samples per prompt, 512 max new tokens. A CPU verifier parses one canonical final integer and grades binary \\(\\{0, 1\\}\\).",
         "task": "Compute worst-case generated tokens per step, separate verifier failures from wrong answers, and explain how group advantages remove the critic.",
         "hints": [
           "Multiply prompts, group size, and token cap for total rollout work; separate total tokens from peak concurrent KV memory.",
@@ -159,9 +159,9 @@
         "context": "On easy or very hard prompts all 4 samples get the same reward. Async workers keep generating while the learner updates weights.",
         "task": "Explain the gradient effect of zero-variance groups and stale behavior policies. Specify how to broadcast weights and bound off-policy drift.",
         "hints": [
-          "Check what (r_i − r̄)/(σ + ε) equals when all r_i match, and whether the reference KL term still produces gradients.",
-          "Trace how policy lag affects the importance ratio ρ_t = π_θ / π_old and the sampled KL estimator.",
-          "Consider version-tagged rollouts, bounded staleness (e.g., ≤1–2 steps), and NCCL weight broadcast to rollout engines."
+          "Check what \\((r_i - \\bar{r})/(\\sigma + \\varepsilon)\\) equals when all \\(r_i\\) match, and whether the reference KL term still produces gradients.",
+          "Trace how policy lag affects the importance ratio \\(\\rho_t = \\pi_\\theta / \\pi_{\\text{old}}\\) and the sampled KL estimator.",
+          "Consider version-tagged rollouts, bounded staleness (e.g., \\(\\le 1\\text{–}2\\) steps), and NCCL weight broadcast to rollout engines."
         ]
       },
       {
@@ -170,21 +170,21 @@
         "context": "An independent grader shows flat held-out single-attempt accuracy. The product deploys one attempt per question.",
         "task": "Diagnose the divergence and design a fixed-budget evaluation protocol that prevents false progress.",
         "hints": [
-          "Compare training pass@4 against deployment pass@1—how big is the gap when single-attempt accuracy is 50%?",
+          "Compare training \\(\\text{pass@}4\\) against deployment \\(\\text{pass@}1\\)—how big is the gap when single-attempt accuracy is 50%?",
           "Audit saved rollouts under both graders for parser exploits, permissive regexes, or length-biased loss reductions.",
           "Match compute budget, problem-family splits, and decoding settings; bootstrap uncertainty at the problem-family level."
         ]
       }
     ],
-    "solution": "Each synchronous batch generates up to 128 × 4 × 512 = 262,144 completion tokens (excluding prompts). Peak GPU memory depends on concurrent sequences rather than total batch tokens, so cap rollout concurrency independently. GRPO eliminates a learned critic by normalizing rewards within each prompt's group: A_i = (r_i − r̄)/(σ_r + ε), broadcasting A_i to every valid completion token. Run the deterministic verifier in an isolated CPU pool that parses strictly one canonical final answer and distinguishes infrastructure/timeout errors from genuinely wrong solutions.\n\nWhen all G completions in a group share the same reward (all 0 or all 1), centered rewards vanish and A_i = 0—the policy surrogate gives zero learning signal, though the reference KL penalty (estimated via the nonnegative Schulman form π_ref/π_θ − log(π_ref/π_θ) − 1) still pulls π_θ toward π_ref. Track the fraction of zero-variance groups and apply dynamic prompt filtering or difficulty curriculum so rollouts stay informative. In an asynchronous rollout fleet, workers generating from stale policy weights inflate importance ratios ρ_t = π_θ / π_old, increase PPO clipping, and bias the KL estimator. Tag every completion with its exact behavior policy version and behavior log-probs, enforce a strict staleness bound (dropping or re-weighting steps older than 1–2 updates), and broadcast updated learner weights atomically via NCCL/RDMA.\n\nPause training immediately. A jump in training reward alongside doubled length and flat independent accuracy signals verifier hacking (e.g., outputting multiple candidate integers to fool a permissive parser) or per-response length bias. Inspect disagreements on identical saved rollouts under both graders and check for train-test family leakage. Evaluate candidates at matched compute and token budgets using deployment single-attempt accuracy (pass@1, never pass@4—even 50% pass@1 yields 93.75% pass@4), paired across problem families with family-level bootstrap intervals.",
+    "solution": "Each synchronous batch generates up to \\(128 \\times 4 \\times 512 = 262{,}144\\) completion tokens (excluding prompts). Peak GPU memory depends on concurrent sequences rather than total batch tokens, so cap rollout concurrency independently. GRPO eliminates a learned critic by normalizing rewards within each prompt's group: \\(A_i = (r_i - \\bar{r})/(\\sigma_r + \\varepsilon)\\), broadcasting \\(A_i\\) to every valid completion token. Run the deterministic verifier in an isolated CPU pool that parses strictly one canonical final answer and distinguishes infrastructure/timeout errors from genuinely wrong solutions.\n\nWhen all \\(G\\) completions in a group share the same reward (all 0 or all 1), centered rewards vanish and \\(A_i = 0\\)—the policy surrogate gives zero learning signal, though the reference KL penalty (estimated via the nonnegative Schulman form \\(\\pi_{\\text{ref}}/\\pi_\\theta - \\log(\\pi_{\\text{ref}}/\\pi_\\theta) - 1\\)) still pulls \\(\\pi_\\theta\\) toward \\(\\pi_{\\text{ref}}\\). Track the fraction of zero-variance groups and apply dynamic prompt filtering or difficulty curriculum so rollouts stay informative. In an asynchronous rollout fleet, workers generating from stale policy weights inflate importance ratios \\(\\rho_t = \\pi_\\theta / \\pi_{\\text{old}}\\), increase PPO clipping, and bias the KL estimator. Tag every completion with its exact behavior policy version and behavior log-probs, enforce a strict staleness bound (dropping or re-weighting steps older than 1–2 updates), and broadcast updated learner weights atomically via NCCL/RDMA.\n\nPause training immediately. A jump in training reward alongside doubled length and flat independent accuracy signals verifier hacking (e.g., outputting multiple candidate integers to fool a permissive parser) or per-response length bias. Inspect disagreements on identical saved rollouts under both graders and check for train-test family leakage. Evaluate candidates at matched compute and token budgets using deployment single-attempt accuracy (\\(\\text{pass@}1\\), never \\(\\text{pass@}4\\)—even 50% \\(\\text{pass@}1\\) yields 93.75% \\(\\text{pass@}4\\)), paired across problem families with family-level bootstrap intervals.",
     "math": "A_i = \\frac{r_i - \\bar{r}}{\\sigma_r + \\epsilon},\\qquad \\hat{D}_{\\text{KL}}(\\pi_\\theta\\|\\pi_{\\text{ref}}) = \\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - \\log\\frac{\\pi_{\\text{ref}}}{\\pi_\\theta} - 1",
     "code": "import math\n\ndef group_advantages(rewards, eps=1e-8):\n    mean = sum(rewards) / len(rewards)\n    var = sum((r - mean) ** 2 for r in rewards) / len(rewards)\n    if var == 0.0:\n        return [0.0] * len(rewards)\n    std = math.sqrt(var) + eps\n    return [(r - mean) / std for r in rewards]\n\ndef kl_penalty(logp_cur, logp_ref):\n    d = logp_ref - logp_cur\n    return math.exp(d) - d - 1.0\n\nassert group_advantages([1, 1, 1, 1]) == [0.0, 0.0, 0.0, 0.0]\nassert abs(kl_penalty(-1.2, -1.2)) < 1e-12",
-    "follow": "Dividing each response's token loss by its length |o_i| vs dividing by a global constant max length changes output lengths dramatically. Why?",
-    "reply": "Per-response normalization gives every token in a short answer more weight than a token in a long answer: for wrong answers (A_i < 0), making a wrong completion longer dilutes the negative gradient per token, subtly incentivizing verbose failures. Normalizing by a fixed constant (as in Dr. GRPO) or global valid tokens removes that length bias; always track mean length for correct and incorrect rollouts separately.",
+    "follow": "Dividing each response's token loss by its length \\(|o_i|\\) vs dividing by a global constant max length changes output lengths dramatically. Why?",
+    "reply": "Per-response normalization gives every token in a short answer more weight than a token in a long answer: for wrong answers (\\(A_i < 0\\)), making a wrong completion longer dilutes the negative gradient per token, subtly incentivizing verbose failures. Normalizing by a fixed constant (as in Dr. GRPO) or global valid tokens removes that length bias; always track mean length for correct and incorrect rollouts separately.",
     "rubric": [
       "Sized 262k tokens/step, separated verifier faults from wrong answers, and formulated group normalization",
       "Addressed zero-variance groups, async staleness/clipping, and versioned weight broadcasts",
-      "Diagnosed reward hacking and specified paired pass@1 evaluation under a fixed budget"
+      "Diagnosed reward hacking and specified paired \\(\\text{pass@}1\\) evaluation under a fixed budget"
     ],
     "ref": "Shao et al. · DeepSeekMath: Pushing the Limits of Mathematical Reasoning",
     "url": "https://arxiv.org/abs/2402.03300",
@@ -197,7 +197,7 @@
         "96.0%"
       ],
       "correct": 2,
-      "why": "The probability all 4 fail is 0.6⁴ = 0.1296, so at least one succeeds with probability 1 − 0.1296 = 0.8704 (87.0%)."
+      "why": "The probability all 4 fail is \\(0.6^4 = 0.1296\\), so at least one succeeds with probability \\(1 - 0.1296 = 0.8704\\) (87.0%)."
     }
   },
   {
@@ -213,10 +213,10 @@
         "name": "Choose the loss",
         "ask": "Why not train an MSE model on raw arrival minutes and add a fixed buffer?",
         "context": "A late delivery costs roughly nine times as much as an equally large early arrival. A routing engine already provides a baseline travel-time estimate.",
-        "task": "Write the pinball loss for τ = 0.9, verify the 9:1 penalty ratio, and explain why we predict residuals over the routing baseline rather than summing per-stop P90s.",
+        "task": "Write the pinball loss for \\(\\tau = 0.9\\), verify the 9:1 penalty ratio, and explain why we predict residuals over the routing baseline rather than summing per-stop P90s.",
         "hints": [
-          "Write separate linear slopes for y > ŷ (late) and y < ŷ (early).",
-          "Test y − ŷ = +10 min versus −10 min at τ = 0.9.",
+          "Write separate linear slopes for \\(y > \\hat{y}\\) (late) and \\(y < \\hat{y}\\) (early).",
+          "Test \\(y - \\hat{y} = +10\\) min versus \\(-10\\) min at \\(\\tau = 0.9\\).",
           "Remember that quantiles of random variables generally do not add across independent or correlated stops."
         ]
       },
@@ -226,7 +226,7 @@
         "context": "Handsets sometimes upload stop scans minutes after occurrence. A 70-stop route refreshes predictions after departure and every stop.",
         "task": "Count remaining-stop predictions per route, specify the exact timestamp rule for offline replay, and explain why the initial dispatch promise must be frozen separately.",
         "hints": [
-          "Sum 70 + 69 + … + 1 to size per-route batch scoring volume.",
+          "Sum \\(70 + 69 + \\dots + 1\\) to size per-route batch scoring volume.",
           "Distinguish event occurrence time from system receipt time when reconstructing what was knowable at forecast time.",
           "Think about how scoring only the latest 1-minute-before-arrival update could artificially inflate coverage."
         ]
@@ -235,28 +235,28 @@
         "name": "Calibrate and handle censoring",
         "ask": "Network coverage is 90%, but a new depot sits at 68% with many missing final scans. Should we just widen its buffer?",
         "context": "Missing scans occur when couriers return parcels or lose connectivity. We need calibrated P50 and P90 promises that never cross.",
-        "task": "Explain split conformal/residual calibration for P90, how to enforce P50 ≤ P90, and how to bound coverage under informative missing scans.",
+        "task": "Explain split conformal/residual calibration for P90, how to enforce \\(\\text{P50} \\le \\text{P90}\\), and how to bound coverage under informative missing scans.",
         "hints": [
-          "Compute the empirical 90th percentile of signed errors (actual − raw P90) on a separate held-out time window.",
+          "Compute the empirical 90th percentile of signed errors (\\(\\text{actual} - \\text{raw P90}\\)) on a separate held-out time window.",
           "Missing final scans may not be random—what if delayed routes drop scans far more often?",
           "Compute worst-case (all-late) and best-case (all-on-time) coverage bounds while using a regional fallback."
         ]
       }
     ],
-    "solution": "Model the residual r = y − ŷ_route (actual remaining minutes minus the routing baseline) with quantile regression using pinball loss L_τ(y, ŷ) = max(τ(y − ŷ), (τ − 1)(y − ŷ)). At τ = 0.9, arriving 10 minutes late (y − ŷ = +10) incurs loss 9, whereas arriving 10 minutes early (−10) incurs loss 1—exactly matching the 9:1 asymmetry. Predict cumulative remaining time directly rather than summing per-stop P90s: quantiles are not additive, and summing stop-level P90s ignores both sub-additivity of independent variance and positive correlation across traffic delays.\n\nIncluding departure, a 70-stop route requires 70 + 69 + … + 1 = 2,485 stop-level predictions, which should be vectorized as one route-level batch per scan. For offline training and replay, freeze every snapshot by **receipt time** ≤ forecast cutoff (never occurrence time), because a delayed scan or post-hoc traffic revision was unavailable online. Persist and evaluate the initial dispatch promise separately from horizon-matched live updates so last-minute revisions cannot mask early misses.\n\nTo calibrate P90 without overfitting, reserve a chronological calibration window and add the cohort's 90th percentile of signed residuals (y − ŷ_0.9) to raw P90 forecasts, backing off sparse depots to regional cohorts. Clamp P50 ≥ 0 and P90 = max(P90, P50), logging every quantile crossing as a model health signal. At the 68% depot, do not blindly widen buffers before auditing censoring: missing scans often cluster on delayed or failed routes. Report sensitivity bounds treating unresolved parcels as all-late versus all-on-time, inspect dispatch logs, and serve a conservative regional fallback until scan completeness recovers.",
+    "solution": "Model the residual \\(r = y - \\hat{y}_{\\text{route}}\\) (actual remaining minutes minus the routing baseline) with quantile regression using pinball loss \\(L_\\tau(y, \\hat{y}) = \\max(\\tau(y - \\hat{y}), (\\tau - 1)(y - \\hat{y}))\\). At \\(\\tau = 0.9\\), arriving 10 minutes late (\\(y - \\hat{y} = +10\\)) incurs loss 9, whereas arriving 10 minutes early (\\(-10\\)) incurs loss 1—exactly matching the 9:1 asymmetry. Predict cumulative remaining time directly rather than summing per-stop P90s: quantiles are not additive, and summing stop-level P90s ignores both sub-additivity of independent variance and positive correlation across traffic delays.\n\nIncluding departure, a 70-stop route requires \\(70 + 69 + \\dots + 1 = 2{,}485\\) stop-level predictions, which should be vectorized as one route-level batch per scan. For offline training and replay, freeze every snapshot by receipt time \\(\\le\\) forecast cutoff (never occurrence time), because a delayed scan or post-hoc traffic revision was unavailable online. Persist and evaluate the initial dispatch promise separately from horizon-matched live updates so last-minute revisions cannot mask early misses.\n\nTo calibrate P90 without overfitting, reserve a chronological calibration window and add the cohort's 90th percentile of signed residuals (\\(y - \\hat{y}_{0.9}\\)) to raw P90 forecasts, backing off sparse depots to regional cohorts. Clamp \\(\\text{P50} \\ge 0\\) and \\(\\text{P90} = \\max(\\text{P90}, \\text{P50})\\), logging every quantile crossing as a model health signal. At the 68% depot, do not blindly widen buffers before auditing censoring: missing scans often cluster on delayed or failed routes. Report sensitivity bounds treating unresolved parcels as all-late versus all-on-time, inspect dispatch logs, and serve a conservative regional fallback until scan completeness recovers.",
     "math": "L_\\tau(y,\\hat{y}) = \\max\\!\\left(\\tau(y-\\hat{y}),\\;(\\tau-1)(y-\\hat{y})\\right),\\qquad \\frac{\\text{late cost}}{\\text{early cost}} = \\frac{\\tau}{1-\\tau}",
     "code": "def pinball_loss(y, y_hat, tau=0.9):\n    err = y - y_hat\n    return max(tau * err, (tau - 1.0) * err)\n\ndef calibrate_promise(baseline, r50, r90, cal_offset):\n    p50 = max(0.0, baseline + r50)\n    p90 = max(p50, baseline + r90 + cal_offset)\n    return p50, p90\n\nassert abs(pinball_loss(50, 40, 0.9) - 9.0) < 1e-12\nassert abs(pinball_loss(30, 40, 0.9) - 1.0) < 1e-12",
     "follow": "The routing team ships a major upgrade that reduces baseline ETA bias by 4 minutes. Can you keep serving the existing residual model?",
-    "reply": "No—changing the baseline shifts the target distribution r = y − ŷ_route even when driver behavior is unchanged, causing immediate under-coverage or excess buffer. Log both old and new route baselines on the same snapshots, replay against observed arrivals, and retrain plus recalibrate a matched bundle before switching traffic.",
+    "reply": "No—changing the baseline shifts the target distribution \\(r = y - \\hat{y}_{\\text{route}}\\) even when driver behavior is unchanged, causing immediate under-coverage or excess buffer. Log both old and new route baselines on the same snapshots, replay against observed arrivals, and retrain plus recalibrate a matched bundle before switching traffic.",
     "rubric": [
-      "Derived pinball loss at τ = 0.9 and explained residual modeling vs non-additive stop quantiles",
+      "Derived pinball loss at \\(\\tau = 0.9\\) and explained residual modeling vs non-additive stop quantiles",
       "Sized 2,485 predictions/route and enforced receipt-time replay plus frozen initial promises",
       "Specified held-out residual calibration, monotonicity clamping, and censoring sensitivity bounds"
     ],
     "ref": "Instacart Engineering · How Instacart Delivers On-Time Using Quantile Regression",
     "url": "https://tech.instacart.com/how-instacart-delivers-on-time-using-quantile-regression-2383e2e03edb",
     "quiz": {
-      "q": "Under pinball loss at quantile τ = 0.9, a parcel arrives 20 minutes after the predicted by-time (underprediction) versus 20 minutes before it (overprediction). What are the two losses?",
+      "q": "Under pinball loss at quantile \\(\\tau = 0.9\\), a parcel arrives 20 minutes after the predicted by-time (underprediction) versus 20 minutes before it (overprediction). What are the two losses?",
       "options": [
         "18 for late, 2 for early",
         "2 for late, 18 for early",
@@ -264,7 +264,7 @@
         "20 for late, 2 for early"
       ],
       "correct": 0,
-      "why": "Late arrival has y − ŷ = +20, giving 0.9 × 20 = 18. Early arrival has y − ŷ = −20, giving (0.9 − 1)(−20) = 2."
+      "why": "Late arrival has \\(y - \\hat{y} = +20\\), giving \\(0.9 \\times 20 = 18\\). Early arrival has \\(y - \\hat{y} = -20\\), giving \\((0.9 - 1)(-20) = 2\\)."
     }
   },
   {
@@ -282,9 +282,9 @@
         "context": "2M passages, 384-d FP16 embeddings. Queries cite exact paper codes and benchmark names alongside paraphrased methodology questions. Evaluation splits often appear in appendices.",
         "task": "Size the dense vector table, choose a chunking strategy, and show how Reciprocal Rank Fusion combines BM25 and vector ranks without score calibration.",
         "hints": [
-          "Compute 2M × 384 × 2 bytes for raw FP16 embeddings before ANN graph overhead.",
+          "Compute \\(2\\text{M} \\times 384 \\times 2\\) bytes for raw FP16 embeddings before ANN graph overhead.",
           "Chunk by document structure (headings, paragraphs, tables, appendices) and preserve immutable revision and page anchors.",
-          "Work RRF(d) = Σ 1/(60 + rank) for passage A (BM25 #1, dense absent) vs passage B (BM25 #2, dense #3)."
+          "Work \\(\\operatorname{RRF}(d) = \\sum 1/(60 + \\text{rank})\\) for passage A (BM25 #1, dense absent) vs passage B (BM25 #2, dense #3)."
         ]
       },
       {
@@ -310,7 +310,7 @@
         ]
       }
     ],
-    "solution": "Parse documents by semantic structure (headings, paragraphs, tables, and appendices where evaluation splits live) with small boundary overlap and immutable (doc_id, revision_id, page_anchor) metadata. Two million 384-d FP16 vectors take 2×10⁶ × 384 × 2 = 1.536 GB before ANN index overhead. Hybrid retrieval pairs BM25 (catching exact paper codes, dataset acronyms, and split names) with dense search (catching paraphrases). Reciprocal Rank Fusion merges lists via RRF(d) = Σ 1/(60 + r_m(d)), avoiding fragile score normalization: passage A at BM25 #1 only scores 1/61 ≈ 0.0164, while passage B at BM25 #2 and dense #3 scores 1/62 + 1/63 ≈ 0.0320 and rightly wins.\n\nA joint cross-encoder reranker on the top 24 candidates improves pairwise precision within ~350 ms, but pure relevance sorting can fill the context with passages from one paper while starving the other. Decompose comparison queries into per-paper evidence requirements and reserve packing slots for both sources within the 4,096-token budget (e.g., 768 prompt, 256 output, 3,072 evidence with citation IDs). Enforce citation verification: reject any cited ID outside the evidence pack, require explicit support for each side of a claim, and abstain or give a partial answer when one paper omits split details. Isolate failures by comparing end-to-end faithfulness against an oracle-context run using gold passages.\n\nEnforce ACLs via **pre-filtering** inside both lexical and vector indexes—not post-filtering, which wastes top-k capacity and can return empty results or leak existence via timing. Fail closed if permissions cannot be resolved, and never disclose unauthorized document titles. Tag every passage with an immutable revision ID so corrected appendices do not silently rewrite historical citations, tombstone revoked or withdrawn passages immediately, and migrate embedding models by building a parallel index and swapping query encoder and index atomically.",
+    "solution": "Parse documents by semantic structure (headings, paragraphs, tables, and appendices where evaluation splits live) with small boundary overlap and immutable (`doc_id`, `revision_id`, `page_anchor`) metadata. Two million 384-d FP16 vectors take \\(2 \\times 10^6 \\times 384 \\times 2 = 1.536\\text{ GB}\\) before ANN index overhead. Hybrid retrieval pairs BM25 (catching exact paper codes, dataset acronyms, and split names) with dense search (catching paraphrases). Reciprocal Rank Fusion merges lists via \\(\\operatorname{RRF}(d) = \\sum 1/(60 + r_m(d))\\), avoiding fragile score normalization: passage A at BM25 #1 only scores \\(1/61 \\approx 0.0164\\), while passage B at BM25 #2 and dense #3 scores \\(1/62 + 1/63 \\approx 0.0320\\) and rightly wins.\n\nA joint cross-encoder reranker on the top 24 candidates improves pairwise precision within ~350 ms, but pure relevance sorting can fill the context with passages from one paper while starving the other. Decompose comparison queries into per-paper evidence requirements and reserve packing slots for both sources within the 4,096-token budget (e.g., 768 prompt, 256 output, 3,072 evidence with citation IDs). Enforce citation verification: reject any cited ID outside the evidence pack, require explicit support for each side of a claim, and abstain or give a partial answer when one paper omits split details. Isolate failures by comparing end-to-end faithfulness against an oracle-context run using gold passages.\n\nEnforce ACLs via pre-filtering inside both lexical and vector indexes—not post-filtering, which wastes top-\\(k\\) capacity and can return empty results or leak existence via timing. Fail closed if permissions cannot be resolved, and never disclose unauthorized document titles. Tag every passage with an immutable revision ID so corrected appendices do not silently rewrite historical citations, tombstone revoked or withdrawn passages immediately, and migrate embedding models by building a parallel index and swapping query encoder and index atomically.",
     "math": "\\operatorname{RRF}(d) = \\sum_{m\\in\\mathcal{M}}\\frac{1}{k + r_m(d)},\\qquad k = 60",
     "code": "def rrf_fuse(rankings, k=60):\n    scores = {}\n    for ranked_ids in rankings:\n        seen = set()\n        for rank, doc_id in enumerate(ranked_ids, 1):\n            if doc_id not in seen:\n                seen.add(doc_id)\n                scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank)\n    return sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))\n\n# B (#2 BM25, #3 dense) beats A (#1 BM25 only)\nres = rrf_fuse([[\"A\", \"B\", \"C\"], [\"D\", \"E\", \"B\"]])\nassert res[0][0] == \"B\"",
     "follow": "A citation checker verifies that every cited passage ID exists in the prompt, yet reviewers still catch unsupported claims. What is missing?",
@@ -323,7 +323,7 @@
     "ref": "Lewis et al. · Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
     "url": "https://arxiv.org/abs/2005.11401",
     "quiz": {
-      "q": "With RRF constant k = 60, passage X ranks 1st in BM25 and is absent from dense search. Passage Y ranks 4th in BM25 and 4th in dense search. Which scores higher?",
+      "q": "With RRF constant \\(k = 60\\), passage X ranks 1st in BM25 and is absent from dense search. Passage Y ranks 4th in BM25 and 4th in dense search. Which scores higher?",
       "options": [
         "Passage X (0.0164 vs 0.0156)",
         "Passage Y (0.0313 vs 0.0164)",
@@ -331,7 +331,7 @@
         "Cannot compare without normalizing BM25 and cosine scores"
       ],
       "correct": 1,
-      "why": "X gets 1/61 ≈ 0.0164. Y gets 1/64 + 1/64 = 1/32 = 0.03125, nearly double X's score."
+      "why": "X gets \\(1/61 \\approx 0.0164\\). Y gets \\(1/64 + 1/64 = 1/32 = 0.03125\\), nearly double X's score."
     }
   },
   {
@@ -340,65 +340,65 @@
     "category": "Foundations",
     "difficulty": "Medium",
     "minutes": 16,
-    "scenario": "A teammate swaps D_KL(P ‖ Q) for D_KL(Q ‖ P) in a distillation loss and notices outputs become much sharper but less diverse. The team needs a crisp geometric and mathematical explanation.",
+    "scenario": "A teammate swaps \\(D_{\\text{KL}}(P \\| Q)\\) for \\(D_{\\text{KL}}(Q \\| P)\\) in a distillation loss and notices outputs become much sharper but less diverse. The team needs a crisp geometric and mathematical explanation.",
     "prompt": "Compare forward and reverse KL divergence, solve a bimodal Gaussian fitting example exactly, and map each direction to variational inference, distillation, and RLHF.",
     "stages": [
       {
         "name": "Contrast the asymmetry",
         "ask": "Which distribution is the fixed target and which is the model we optimize?",
-        "context": "P is the fixed target distribution and Q_θ is our parametric approximation. Both have densities on the same domain.",
-        "task": "Write forward KL D_KL(P ‖ Q) and reverse KL D_KL(Q ‖ P). Explain why one is mode-covering (zero-avoiding) and the other is mode-seeking (zero-forcing).",
+        "context": "\\(P\\) is the fixed target distribution and \\(Q_\\theta\\) is our parametric approximation. Both have densities on the same domain.",
+        "task": "Write forward KL \\(D_{\\text{KL}}(P \\| Q)\\) and reverse KL \\(D_{\\text{KL}}(Q \\| P)\\). Explain why one is mode-covering (zero-avoiding) and the other is mode-seeking (zero-forcing).",
         "hints": [
           "Inspect which distribution weights the expectation outside the logarithm.",
-          "Ask what happens to the integrand when Q(x) → 0 at a point where P(x) > 0.",
-          "Now reverse the roles: what happens when P(x) ≈ 0 and Q(x) > 0 versus Q(x) = 0?"
+          "Ask what happens to the integrand when \\(Q(x) \\to 0\\) at a point where \\(P(x) > 0\\).",
+          "Now reverse the roles: what happens when \\(P(x) \\approx 0\\) and \\(Q(x) > 0\\) versus \\(Q(x) = 0\\)?"
         ]
       },
       {
         "name": "Fit a bimodal target",
         "ask": "Can we solve a concrete 1D example analytically?",
-        "context": "Let target P = ½ N(−3, 1) + ½ N(+3, 1) and approximate it with a single Gaussian Q = N(μ, σ²).",
-        "task": "Find the exact optimal (μ, σ²) under forward KL, and describe qualitatively where Q lands under reverse KL.",
+        "context": "Let target \\(P = \\frac{1}{2}\\mathcal{N}(-3, 1) + \\frac{1}{2}\\mathcal{N}(+3, 1)\\) and approximate it with a single Gaussian \\(Q = \\mathcal{N}(\\mu, \\sigma^2)\\).",
+        "task": "Find the exact optimal \\((\\mu, \\sigma^2)\\) under forward KL, and describe qualitatively where \\(Q\\) lands under reverse KL.",
         "hints": [
-          "Expand forward KL as −H(P) − E_P[log Q(x)] and differentiate with respect to μ and σ².",
-          "Forward KL minimization for an exponential family reduces to moment matching: compute E_P[X] and Var_P(X).",
-          "For reverse KL, notice the low-density valley at x = 0: placing Q mass there incurs a massive −log P(x) penalty."
+          "Expand forward KL as \\(-H(P) - \\mathbb{E}_P[\\log Q(x)]\\) and differentiate with respect to \\(\\mu\\) and \\(\\sigma^2\\).",
+          "Forward KL minimization for an exponential family reduces to moment matching: compute \\(\\mathbb{E}_P[X]\\) and \\(\\text{Var}_P(X)\\).",
+          "For reverse KL, notice the low-density valley at \\(x = 0\\): placing \\(Q\\) mass there incurs a massive \\(-\\log P(x)\\) penalty."
         ]
       },
       {
         "name": "Map to ML objectives",
         "ask": "Why do MLE, variational inference, distillation, and RLHF choose different directions?",
-        "context": "Consider standard supervised MLE/distillation, ELBO variational inference, and the RLHF penalty β D_KL(π_θ ‖ π_ref).",
+        "context": "Consider standard supervised MLE/distillation, ELBO variational inference, and the RLHF penalty \\(\\beta D_{\\text{KL}}(\\pi_\\theta \\| \\pi_{\\text{ref}})\\).",
         "task": "Identify which KL direction each method minimizes, why it is tractable there, and what failure mode it creates.",
         "hints": [
           "Check which distribution you can actually draw samples from in each setting.",
-          "In ELBO, expand E_q[log p(x, z) − log q(z)] to see which KL against the posterior appears.",
-          "In RLHF, we sample completions from π_θ and evaluate π_ref on them—why is zero-forcing desirable against a pretrained reference?"
+          "In ELBO, expand \\(\\mathbb{E}_q[\\log p(x, z) - \\log q(z)]\\) to see which KL against the posterior appears.",
+          "In RLHF, we sample completions from \\(\\pi_\\theta\\) and evaluate \\(\\pi_{\\text{ref}}\\) on them—why is zero-forcing desirable against a pretrained reference?"
         ]
       }
     ],
-    "solution": "Forward KL D_KL(P ‖ Q) = E_{x~P}[log(P(x)/Q(x))] weights errors by the target P. Wherever P(x) > 0, letting Q(x) → 0 drives the penalty to +∞, so Q is zero-avoiding and stretches to cover every mode of P (mean-seeking / mode-covering). Reverse KL D_KL(Q ‖ P) = E_{x~Q}[log(Q(x)/P(x))] weights errors by Q. Wherever P(x) ≈ 0, Q must vanish (zero-forcing), while regions where P(x) > 0 and Q(x) = 0 contribute 0 log 0 = 0—so Q locks onto a single high-density mode (mode-seeking). Both are nonnegative by Jensen's inequality (Gibbs' inequality), vanishing iff P = Q almost everywhere.\n\nFor P = ½ N(−3, 1) + ½ N(+3, 1) and unimodal Q = N(μ, σ²), minimizing forward KL maximizes E_P[log Q(x)], which matches moments exactly: μ* = E_P[X] = 0 and σ*² = Var_P(X) = E_P[X²] = ½(1 + 9) + ½(1 + 9) = 10 (σ* ≈ 3.16). Remarkably, Q places its peak at x = 0—the low-density trough between modes. Under reverse KL, placing mass at x = 0 incurs a huge penalty where P is tiny, so Q collapses onto either mode (μ* ≈ ±3, σ* ≈ 1), giving sharp samples while ignoring half the target.\n\nSupervised MLE and standard teacher-student distillation sample from P (data or teacher) and minimize forward KL, which forces a limited student to hedge across modes and can blur generations; reverse-KL distillation (sampling from the student) yields sharper but narrower outputs. Variational inference maximizes ELBO = log p(x) − D_KL(q_φ(z|x) ‖ p(z|x)) because we can sample from q_φ rather than the intractable posterior—explaining why mean-field VI underestimates posterior variance. In RLHF/GRPO, β D_KL(π_θ ‖ π_ref) is reverse KL toward the reference: sampling from π_θ is tractable, and zero-forcing prevents π_θ from inventing out-of-manifold gibberish where π_ref ≈ 0 while allowing it to concentrate on high-reward modes already supported by π_ref.",
+    "solution": "Forward KL \\(D_{\\text{KL}}(P \\| Q) = \\mathbb{E}_{x\\sim P}[\\log(P(x)/Q(x))]\\) weights errors by the target \\(P\\). Wherever \\(P(x) > 0\\), letting \\(Q(x) \\to 0\\) drives the penalty to \\(+\\infty\\), so \\(Q\\) is zero-avoiding and stretches to cover every mode of \\(P\\) (mean-seeking / mode-covering). Reverse KL \\(D_{\\text{KL}}(Q \\| P) = \\mathbb{E}_{x\\sim Q}[\\log(Q(x)/P(x))]\\) weights errors by \\(Q\\). Wherever \\(P(x) \\approx 0\\), \\(Q\\) must vanish (zero-forcing), while regions where \\(P(x) > 0\\) and \\(Q(x) = 0\\) contribute \\(0 \\log 0 = 0\\)—so \\(Q\\) locks onto a single high-density mode (mode-seeking). Both are nonnegative by Jensen's inequality (Gibbs' inequality), vanishing iff \\(P = Q\\) almost everywhere.\n\nFor \\(P = \\frac{1}{2}\\mathcal{N}(-3, 1) + \\frac{1}{2}\\mathcal{N}(+3, 1)\\) and unimodal \\(Q = \\mathcal{N}(\\mu, \\sigma^2)\\), minimizing forward KL maximizes \\(\\mathbb{E}_P[\\log Q(x)]\\), which matches moments exactly: \\(\\mu^* = \\mathbb{E}_P[X] = 0\\) and \\(\\sigma^{*2} = \\text{Var}_P(X) = \\mathbb{E}_P[X^2] = \\frac{1}{2}(1 + 9) + \\frac{1}{2}(1 + 9) = 10\\) (\\(\\sigma^* \\approx 3.16\\)). Remarkably, \\(Q\\) places its peak at \\(x = 0\\)—the low-density trough between modes. Under reverse KL, placing mass at \\(x = 0\\) incurs a huge penalty where \\(P\\) is tiny, so \\(Q\\) collapses onto either mode (\\(\\mu^* \\approx \\pm 3\\), \\(\\sigma^* \\approx 1\\)), giving sharp samples while ignoring half the target.\n\nSupervised MLE and standard teacher-student distillation sample from \\(P\\) (data or teacher) and minimize forward KL, which forces a limited student to hedge across modes and can blur generations; reverse-KL distillation (sampling from the student) yields sharper but narrower outputs. Variational inference maximizes \\(\\text{ELBO} = \\log p(x) - D_{\\text{KL}}(q_\\phi(z\\mid x) \\| p(z\\mid x))\\) because we can sample from \\(q_\\phi\\) rather than the intractable posterior—explaining why mean-field VI underestimates posterior variance. In RLHF/GRPO, \\(\\beta D_{\\text{KL}}(\\pi_\\theta \\| \\pi_{\\text{ref}})\\) is reverse KL toward the reference: sampling from \\(\\pi_\\theta\\) is tractable, and zero-forcing prevents \\(\\pi_\\theta\\) from inventing out-of-manifold gibberish where \\(\\pi_{\\text{ref}} \\approx 0\\) while allowing it to concentrate on high-reward modes already supported by \\(\\pi_{\\text{ref}}\\).",
     "math": "D_{\\text{KL}}(P\\|Q) = \\mathbb{E}_{x\\sim P}\\!\\left[\\log\\frac{P(x)}{Q(x)}\\right],\\qquad D_{\\text{KL}}(Q\\|P) = \\mathbb{E}_{x\\sim Q}\\!\\left[\\log\\frac{Q(x)}{P(x)}\\right]",
     "code": "import math\n\ndef kl_discrete(p, q, eps=1e-12):\n    return sum(pi * math.log(pi / max(qi, eps)) for pi, qi in zip(p, q) if pi > 0)\n\n# Bimodal target P vs wide cover Q_fwd vs single-mode Q_rev\np = [0.49, 0.02, 0.49]\nq_fwd = [0.34, 0.32, 0.34]\nq_rev = [0.96, 0.02, 0.02]\nassert kl_discrete(p, q_fwd) < kl_discrete(p, q_rev)  # forward prefers covering\nassert kl_discrete(q_rev, p) < kl_discrete(q_fwd, p)  # reverse prefers one mode",
-    "follow": "Why is the naive Monte Carlo estimator log π_θ(x) − log π_ref(x) for reverse KL noisy in RL, and how do teams reduce its variance?",
-    "reply": "Although E_{x~π_θ}[log π_θ(x) − log π_ref(x)] is unbiased, individual samples can be negative and have high variance. Using the control-variate form k3 = (π_ref/π_θ) − log(π_ref/π_θ) − 1 (Schulman) keeps the exact same expectation (since E_{x~π_θ}[π_ref/π_θ] = 1), is guaranteed nonnegative per sample by e^u ≥ 1 + u, and dramatically lowers variance.",
+    "follow": "Why is the naive Monte Carlo estimator \\(\\log \\pi_\\theta(x) - \\log \\pi_{\\text{ref}}(x)\\) for reverse KL noisy in RL, and how do teams reduce its variance?",
+    "reply": "Although \\(\\mathbb{E}_{x\\sim\\pi_\\theta}[\\log \\pi_\\theta(x) - \\log \\pi_{\\text{ref}}(x)]\\) is unbiased, individual samples can be negative and have high variance. Using the control-variate form \\(k_3 = (\\pi_{\\text{ref}}/\\pi_\\theta) - \\log(\\pi_{\\text{ref}}/\\pi_\\theta) - 1\\) (Schulman) keeps the exact same expectation (since \\(\\mathbb{E}_{x\\sim\\pi_\\theta}[\\pi_{\\text{ref}}/\\pi_\\theta] = 1\\)), is guaranteed nonnegative per sample by \\(e^u \\ge 1 + u\\), and dramatically lowers variance.",
     "rubric": [
       "Contrasted zero-avoiding forward KL with zero-forcing reverse KL via expectation weights",
-      "Derived exact moment-matching parameters μ = 0, σ² = 10 for forward KL vs mode collapse for reverse KL",
+      "Derived exact moment-matching parameters \\(\\mu = 0\\), \\(\\sigma^2 = 10\\) for forward KL vs mode collapse for reverse KL",
       "Mapped forward and reverse KL accurately to MLE/distillation, ELBO VI, and RLHF penalties"
     ],
     "ref": "Bishop · Pattern Recognition and Machine Learning (Ch. 1 & 10)",
     "url": "https://www.microsoft.com/en-us/research/publication/pattern-recognition-machine-learning/",
     "quiz": {
-      "q": "Target P is an equal mixture ½ N(−3, 1) + ½ N(+3, 1). Fitting a single Gaussian Q = N(μ, σ²) by minimizing forward KL D_KL(P ‖ Q) yields which parameters?",
+      "q": "Target \\(P\\) is an equal mixture \\(\\frac{1}{2}\\mathcal{N}(-3, 1) + \\frac{1}{2}\\mathcal{N}(+3, 1)\\). Fitting a single Gaussian \\(Q = \\mathcal{N}(\\mu, \\sigma^2)\\) by minimizing forward KL \\(D_{\\text{KL}}(P \\| Q)\\) yields which parameters?",
       "options": [
-        "μ = 3, σ² = 1",
-        "μ = 0, σ² = 1",
-        "μ = 0, σ² = 10",
-        "μ = 0, σ² = 9"
+        "\\(\\mu = 3,\\ \\sigma^2 = 1\\)",
+        "\\(\\mu = 0,\\ \\sigma^2 = 1\\)",
+        "\\(\\mu = 0,\\ \\sigma^2 = 10\\)",
+        "\\(\\mu = 0,\\ \\sigma^2 = 9\\)"
       ],
       "correct": 2,
-      "why": "Forward KL to a Gaussian matches mean and variance: μ = 0 and σ² = E[X²] = ½(1 + 9) + ½(1 + 9) = 10."
+      "why": "Forward KL to a Gaussian matches mean and variance: \\(\\mu = 0\\) and \\(\\sigma^2 = \\mathbb{E}[X^2] = \\frac{1}{2}(1 + 9) + \\frac{1}{2}(1 + 9) = 10\\)."
     }
   },
   {
@@ -413,59 +413,59 @@
       {
         "name": "Diagnose the IO wall",
         "ask": "Does FlashAttention reduce the asymptotic FLOPs of self-attention?",
-        "context": "No—exact attention still takes O(N² d) FLOPs. On an H100, HBM3 has ~80 GB at 3.35 TB/s while on-chip SRAM has ~50 MB at >20 TB/s.",
-        "task": "Trace every HBM read and write in naive PyTorch attention and explain why materializing S and P bottlenecks both speed and memory.",
+        "context": "No—exact attention still takes \\(O(N^2 d)\\) FLOPs. On an H100, HBM3 has ~80 GB at 3.35 TB/s while on-chip SRAM has ~50 MB at >20 TB/s.",
+        "task": "Trace every HBM read and write in naive PyTorch attention and explain why materializing \\(S\\) and \\(P\\) bottlenecks both speed and memory.",
         "hints": [
-          "Count the three separate kernels in standard attention: QKᵀ, softmax, and PV.",
-          "What is the size of S and P as a function of sequence length N, batch B, and heads H?",
-          "Contrast O(N²) HBM traffic with the O(Nd) size of the inputs Q, K, V and output O."
+          "Count the three separate kernels in standard attention: \\(QK^\\top\\), softmax, and \\(PV\\).",
+          "What is the size of \\(S\\) and \\(P\\) as a function of sequence length \\(N\\), batch \\(B\\), and heads \\(H\\)?",
+          "Contrast \\(O(N^2)\\) HBM traffic with the \\(O(Nd)\\) size of the inputs \\(Q, K, V\\) and output \\(O\\)."
         ]
       },
       {
         "name": "Derive online softmax",
         "ask": "How can we compute exact softmax across all keys when only a small tile fits in SRAM?",
-        "context": "Partition Q into blocks of B_r rows and K, V into blocks of B_c rows. Track running row-max m_i, denominator ℓ_i, and unnormalized output accumulator O_i in SRAM.",
-        "task": "Write the exact rescaling update when a new K_j, V_j block arrives and verify that dividing O_i by ℓ_i at the end matches full-row softmax.",
+        "context": "Partition \\(Q\\) into blocks of \\(B_r\\) rows and \\(K, V\\) into blocks of \\(B_c\\) rows. Track running row-max \\(m_i\\), denominator \\(\\ell_i\\), and unnormalized output accumulator \\(O_i\\) in SRAM.",
+        "task": "Write the exact rescaling update when a new \\(K_j, V_j\\) block arrives and verify that dividing \\(O_i\\) by \\(\\ell_i\\) at the end matches full-row softmax.",
         "hints": [
-          "Compute the tile max m̃_ij and update the running max m_new = max(m_old, m̃_ij).",
-          "Multiplying previous sums by exp(m_old − m_new) shifts their exponent base to the new max.",
-          "Apply the exact same rescale factor to both the running denominator ℓ_i and running numerator O_i before adding the new block."
+          "Compute the tile max \\(\\tilde{m}_{ij}\\) and update the running max \\(m_{\\text{new}} = \\max(m_{\\text{old}}, \\tilde{m}_{ij})\\).",
+          "Multiplying previous sums by \\(\\exp(m_{\\text{old}} - m_{\\text{new}})\\) shifts their exponent base to the new max.",
+          "Apply the exact same rescale factor to both the running denominator \\(\\ell_i\\) and running numerator \\(O_i\\) before adding the new block."
         ]
       },
       {
         "name": "Trade FLOPs for HBM",
-        "ask": "If we never store the N × N attention matrix P, how does the backward pass compute dQ, dK, and dV?",
-        "context": "We only want O(N) auxiliary activation memory per head saved from forward to backward.",
-        "task": "Specify what forward saves, how backward reconstructs P_ij in SRAM, and why doing extra FLOPs still makes backward faster in wall-clock time.",
+        "ask": "If we never store the \\(N \\times N\\) attention matrix \\(P\\), how does the backward pass compute \\(dQ\\), \\(dK\\), and \\(dV\\)?",
+        "context": "We only want \\(O(N)\\) auxiliary activation memory per head saved from forward to backward.",
+        "task": "Specify what forward saves, how backward reconstructs \\(P_{ij}\\) in SRAM, and why doing extra FLOPs still makes backward faster in wall-clock time.",
         "hints": [
-          "Can you reconstruct P_ij = exp(S_ij − L_i) from a single scalar per query row?",
-          "Name that scalar in terms of the final m_i and ℓ_i.",
-          "Compare the time cost of one extra SRAM-tiled matmul against reading an N × N matrix from HBM."
+          "Can you reconstruct \\(P_{ij} = \\exp(S_{ij} - L_i)\\) from a single scalar per query row?",
+          "Name that scalar in terms of the final \\(m_i\\) and \\(\\ell_i\\).",
+          "Compare the time cost of one extra SRAM-tiled matmul against reading an \\(N \\times N\\) matrix from HBM."
         ]
       }
     ],
-    "solution": "Standard attention executes separate HBM-bound kernels: read Q, K and write S = QKᵀ/√d (O(N²)); read S, apply mask/softmax, and write P (O(N²)); read P, V and write O (O(N² + Nd)). Even though exact attention FLOPs stay O(N² d), the O(N²) HBM reads/writes saturate memory bandwidth and blow up activation memory at long N. FlashAttention fuses the entire operation into a single kernel that keeps Q, K, V tiles in fast on-chip SRAM and never materializes S or P in HBM.\n\nTo compute exact softmax block-by-block over K_j, V_j without seeing future keys, maintain per-row running max m_i, running denominator ℓ_i, and unnormalized output O_i in SRAM. For tile scores S_ij = Q_i K_jᵀ/√d with row-max m̃_ij: set m_new = max(m_i, m̃_ij), rescale factor α = exp(m_i − m_new), local weights P̃_ij = exp(S_ij − m_new), then update ℓ_i ← α·ℓ_i + rowsum(P̃_ij) and O_i ← α·O_i + P̃_ij V_j. Because exp(m_i − m_new)·exp(s − m_i) = exp(s − m_new), every prior term is algebraically re-centered to the global maximum; dividing O_i / ℓ_i once at the end gives exact softmax attention with HBM IO reduced to Θ(N² d² / M) for SRAM size M.\n\nFor backward, forward saves only O and the O(N) per-row log-sum-exp vector L_i = m_i + log ℓ_i (dropping activation memory from O(N²) to O(N)). Backward tiles Q, K, V, O, dO into SRAM, recomputes S_ij and exact P_ij = exp(S_ij − L_i) on the fly, and accumulates dQ, dK, dV. Although recomputation adds extra FLOPs (roughly one extra forward pass of QKᵀ), avoiding O(N²) HBM reads/writes makes backward substantially faster in wall-clock time—and causal masking skips upper-triangular tiles completely for another ~2× speedup.",
+    "solution": "Standard attention executes separate HBM-bound kernels: read \\(Q, K\\) and write \\(S = QK^\\top/\\sqrt{d}\\) (\\(O(N^2)\\)); read \\(S\\), apply mask/softmax, and write \\(P\\) (\\(O(N^2)\\)); read \\(P, V\\) and write \\(O\\) (\\(O(N^2 + Nd)\\)). Even though exact attention FLOPs stay \\(O(N^2 d)\\), the \\(O(N^2)\\) HBM reads/writes saturate memory bandwidth and blow up activation memory at long \\(N\\). FlashAttention fuses the entire operation into a single kernel that keeps \\(Q, K, V\\) tiles in fast on-chip SRAM and never materializes \\(S\\) or \\(P\\) in HBM.\n\nTo compute exact softmax block-by-block over \\(K_j, V_j\\) without seeing future keys, maintain per-row running max \\(m_i\\), running denominator \\(\\ell_i\\), and unnormalized output \\(O_i\\) in SRAM. For tile scores \\(S_{ij} = Q_i K_j^\\top / \\sqrt{d}\\) with row-max \\(\\tilde{m}_{ij}\\): set \\(m_{\\text{new}} = \\max(m_i, \\tilde{m}_{ij})\\), rescale factor \\(\\alpha = \\exp(m_i - m_{\\text{new}})\\), local weights \\(\\tilde{P}_{ij} = \\exp(S_{ij} - m_{\\text{new}})\\), then update \\(\\ell_i \\leftarrow \\alpha \\ell_i + \\operatorname{rowsum}(\\tilde{P}_{ij})\\) and \\(O_i \\leftarrow \\alpha O_i + \\tilde{P}_{ij} V_j\\). Because \\(\\exp(m_i - m_{\\text{new}})\\exp(s - m_i) = \\exp(s - m_{\\text{new}})\\), every prior term is algebraically re-centered to the global maximum; dividing \\(O_i / \\ell_i\\) once at the end gives exact softmax attention with HBM IO reduced to \\(\\Theta(N^2 d^2 / M)\\) for SRAM size \\(M\\).\n\nFor backward, forward saves only \\(O\\) and the \\(O(N)\\) per-row log-sum-exp vector \\(L_i = m_i + \\log \\ell_i\\) (dropping activation memory from \\(O(N^2)\\) to \\(O(N)\\)). Backward tiles \\(Q, K, V, O, dO\\) into SRAM, recomputes \\(S_{ij}\\) and exact \\(P_{ij} = \\exp(S_{ij} - L_i)\\) on the fly, and accumulates \\(dQ, dK, dV\\). Although recomputation adds extra FLOPs (roughly one extra forward pass of \\(QK^\\top\\)), avoiding \\(O(N^2)\\) HBM reads/writes makes backward substantially faster in wall-clock time—and causal masking skips upper-triangular tiles completely for another ~2× speedup.",
     "math": "m^{\\text{new}} = \\max(m,\\tilde{m}),\\qquad \\ell^{\\text{new}} = e^{m-m^{\\text{new}}}\\ell + \\sum_k e^{s_k-m^{\\text{new}}},\\qquad O^{\\text{new}} = e^{m-m^{\\text{new}}}O + \\tilde{P}V",
     "code": "import math\n\ndef online_softmax_attn(q_row, K, V, block_size=2):\n    d = len(q_row)\n    m, l, out = -math.inf, 0.0, [0.0] * len(V[0])\n    for start in range(0, len(K), block_size):\n        Kb, Vb = K[start:start + block_size], V[start:start + block_size]\n        scores = [sum(a * b for a, b in zip(q_row, k)) / math.sqrt(d) for k in Kb]\n        m_new = max(m, max(scores))\n        alpha = 0.0 if m == -math.inf else math.exp(m - m_new)\n        weights = [math.exp(s - m_new) for s in scores]\n        l = alpha * l + sum(weights)\n        out = [alpha * o + sum(w * v[c] for w, v in zip(weights, Vb)) for c, o in enumerate(out)]\n        m = m_new\n    return [o / l for o in out], m + math.log(l)",
     "follow": "FlashAttention-2 swapped the loop order compared to FlashAttention-1 (parallelizing outer loop over Q blocks instead of K, V blocks). Why did that improve speed?",
-    "reply": "In FlashAttention-1, iterating over K, V in the outer loop meant different thread blocks updated the same Q output rows, requiring extra HBM writes and synchronization. Making Q blocks the outer loop lets each thread block own its output O_i exclusively in SRAM until the very end, increases parallelism across long sequences, and cuts non-matmul rescaling FLOPs.",
+    "reply": "In FlashAttention-1, iterating over \\(K, V\\) in the outer loop meant different thread blocks updated the same \\(Q\\) output rows, requiring extra HBM writes and synchronization. Making \\(Q\\) blocks the outer loop lets each thread block own its output \\(O_i\\) exclusively in SRAM until the very end, increases parallelism across long sequences, and cuts non-matmul rescaling FLOPs.",
     "rubric": [
-      "Identified O(N²) HBM materialization of S and P as the bottleneck despite identical FLOPs",
-      "Derived exact online softmax rescaling for m_i, ℓ_i, and O_i and verified final equivalence",
-      "Explained O(N) log-sum-exp storage and why SRAM recomputation speeds up backward"
+      "Identified \\(O(N^2)\\) HBM materialization of \\(S\\) and \\(P\\) as the bottleneck despite identical FLOPs",
+      "Derived exact online softmax rescaling for \\(m_i\\), \\(\\ell_i\\), and \\(O_i\\) and verified final equivalence",
+      "Explained \\(O(N)\\) log-sum-exp storage and why SRAM recomputation speeds up backward"
     ],
     "ref": "Dao et al. · FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
     "url": "https://arxiv.org/abs/2205.14135",
     "quiz": {
-      "q": "What minimal per-row auxiliary state must FlashAttention save from the forward pass in HBM so the backward pass can recompute exact attention probabilities without storing the N × N matrix?",
+      "q": "What minimal per-row auxiliary state must FlashAttention save from the forward pass in HBM so the backward pass can recompute exact attention probabilities without storing the \\(N \\times N\\) matrix?",
       "options": [
-        "The top-k attention weights per query",
-        "The full score matrix S quantized to FP8",
-        "Running mean and variance of V",
-        "Only the per-row log-sum-exp vector L_i (O(N) memory)"
+        "The top-\\(k\\) attention weights per query",
+        "The full score matrix \\(S\\) quantized to FP8",
+        "Running mean and variance of \\(V\\)",
+        "Only the per-row log-sum-exp vector \\(L_i\\) (\\(O(N)\\) memory)"
       ],
       "correct": 3,
-      "why": "Given Q, K, and the O(N) scalar L_i = m_i + log ℓ_i per query row, backward recomputes exact P_ij = exp(S_ij − L_i) block-by-block in SRAM."
+      "why": "Given \\(Q\\), \\(K\\), and the \\(O(N)\\) scalar \\(L_i = m_i + \\log \\ell_i\\) per query row, backward recomputes exact \\(P_{ij} = \\exp(S_{ij} - L_i)\\) block-by-block in SRAM."
     }
   },
   {
@@ -480,21 +480,21 @@
       {
         "name": "Derive update and init",
         "ask": "How is the low-rank adapter attached, and how must A and B be initialized?",
-        "context": "A frozen projection W_0 ∈ R^(d_out × d_in) gets an additive update (α/r) B A with A ∈ R^(r × d_in) and B ∈ R^(d_out × r).",
-        "task": "Write the forward pass and gradients ∂L/∂B and ∂L/∂A. Explain why B = 0 and A ≠ 0 starts as an identity while setting both to zero fails.",
+        "context": "A frozen projection \\(W_0 \\in \\mathbb{R}^{d_{\\text{out}} \\times d_{\\text{in}}}\\) gets an additive update \\((\\alpha/r) B A\\) with \\(A \\in \\mathbb{R}^{r \\times d_{\\text{in}}}\\) and \\(B \\in \\mathbb{R}^{d_{\\text{out}} \\times r}\\).",
+        "task": "Write the forward pass and gradients \\(\\partial\\mathcal{L}/\\partial B\\) and \\(\\partial\\mathcal{L}/\\partial A\\). Explain why \\(B = 0\\) and \\(A \\neq 0\\) starts as an identity while setting both to zero fails.",
         "hints": [
-          "Check ΔW = (α/r) BA at step 0 when B = 0.",
-          "Compute the chain-rule gradient into B and into A using upstream gradient g = ∂L/∂h.",
-          "Substitute A = 0 and B = 0 into both gradient formulas to see why training freezes forever."
+          "Check \\(\\Delta W = (\\alpha/r) BA\\) at step 0 when \\(B = 0\\).",
+          "Compute the chain-rule gradient into \\(B\\) and into \\(A\\) using upstream gradient \\(g = \\partial\\mathcal{L}/\\partial h\\).",
+          "Substitute \\(A = 0\\) and \\(B = 0\\) into both gradient formulas to see why training freezes forever."
         ]
       },
       {
         "name": "Count memory savings",
         "ask": "Where do the biggest memory savings actually come from in LoRA vs QLoRA?",
-        "context": "7B model (32 layers, d = 4096). Mixed-precision AdamW uses ~16 bytes per trainable parameter (weights, grads, FP32 master, m, v). Apply r = 16 LoRA to q, k, v, o projections.",
+        "context": "7B model (32 layers, \\(d = 4{,}096\\)). Mixed-precision AdamW uses ~16 bytes per trainable parameter (weights, grads, FP32 master, \\(m, v\\)). Apply \\(r = 16\\) LoRA to \\(q, k, v, o\\) projections.",
         "task": "Compute trainable parameters and static memory for full FT, BF16 LoRA, and 4-bit NF4 QLoRA.",
         "hints": [
-          "Count 2 · r · d parameters per adapted d × d matrix across 4 projections and 32 layers.",
+          "Count \\(2 r d\\) parameters per adapted \\(d \\times d\\) matrix across 4 projections and 32 layers.",
           "In BF16 LoRA, frozen base weights still cost 2 bytes/param; only adapter params carry 16 B/param AdamW states.",
           "In QLoRA, 4-bit NormalFloat shrinks the frozen base weights by ~4× and dequantizes to BF16 on the fly."
         ]
@@ -505,34 +505,34 @@
         "context": "Production serves either one single fine-tuned model or 50 customer-specific adapters on the same base weights.",
         "task": "Show how to merge weights for zero overhead, explain multi-tenant serving, and identify regimes where full fine-tuning still outperforms LoRA.",
         "hints": [
-          "Because h = W_0 x + (α/r) BAx is linear in x, factor x out on the right.",
-          "Think about what happens to merging if 50 tenants share one GPU, or if W_0 was quantized to 4-bit.",
+          "Because \\(h = W_0 x + (\\alpha/r) BAx\\) is linear in \\(x\\), factor \\(x\\) out on the right.",
+          "Think about what happens to merging if 50 tenants share one GPU, or if \\(W_0\\) was quantized to 4-bit.",
           "Consider tasks requiring large new knowledge injection, vocabulary expansion, or high-rank distributional shifts."
         ]
       }
     ],
-    "solution": "LoRA freezes W_0 and computes h = W_0 x + (α/r) B A x. Given upstream gradient g = ∂L/∂h, backprop gives ∂L/∂B = (α/r) g (Ax)ᵀ and ∂L/∂A = (α/r) Bᵀ g xᵀ. Initializing B = 0 and A randomly (Gaussian/Kaiming) ensures ΔW = 0 at step 0 so training starts from the exact pretrained model, while ∂L/∂B ≠ 0 breaks symmetry on step 1 and activates ∂L/∂A on step 2. Initializing both A = 0 and B = 0 makes both gradients identically zero forever. Scaling by α/r keeps update magnitudes stable across rank choices (or α/√r in rsLoRA for high ranks).\n\nFull mixed-precision AdamW on 7B parameters needs ~16 bytes/param ≈ 112 GB before activations. Adapting q, k, v, o (4 square 4096×4096 matrices per layer × 32 layers) at r = 16 adds 128 × 2 × 16 × 4096 = 16.8M trainable parameters (~0.24% of 7B). BF16 LoRA keeps 14 GB of frozen weights plus ~0.27 GB for adapter weights, grads, and AdamW states (~14.3 GB static total). QLoRA quantizes frozen W_0 to 4-bit NormalFloat (NF4, ~3.5 GB) with double quantization and paged optimizers, dequantizing tiles to BF16 during matmuls so 7B fine-tuning fits comfortably inside 24 GB alongside activations.\n\nFor single-model serving, merge W_merged = W_0 + (α/r) BA offline for zero inference latency or memory overhead (for QLoRA, merge into BF16 rather than requantizing naively into 4-bit without calibration). For multi-tenant serving, keep adapters unmerged so one base weight serves dozens of tenants using batched low-rank kernels (e.g., SGMV/Punica). Full fine-tuning still wins on continued pretraining, heavy new factual knowledge injection, new modalities/tokens, or high-data regimes where low-rank capacity bottlenecks learning—though applying LoRA to all linear layers (including MLP up/gate/down) closes much of the gap.",
+    "solution": "LoRA freezes \\(W_0\\) and computes \\(h = W_0 x + (\\alpha/r) B A x\\). Given upstream gradient \\(g = \\partial\\mathcal{L}/\\partial h\\), backprop gives \\(\\partial\\mathcal{L}/\\partial B = (\\alpha/r) g (Ax)^\\top\\) and \\(\\partial\\mathcal{L}/\\partial A = (\\alpha/r) B^\\top g x^\\top\\). Initializing \\(B = 0\\) and \\(A\\) randomly (Gaussian/Kaiming) ensures \\(\\Delta W = 0\\) at step 0 so training starts from the exact pretrained model, while \\(\\partial\\mathcal{L}/\\partial B \\neq 0\\) breaks symmetry on step 1 and activates \\(\\partial\\mathcal{L}/\\partial A\\) on step 2. Initializing both \\(A = 0\\) and \\(B = 0\\) makes both gradients identically zero forever. Scaling by \\(\\alpha/r\\) keeps update magnitudes stable across rank choices (or \\(\\alpha/\\sqrt{r}\\) in rsLoRA for high ranks).\n\nFull mixed-precision AdamW on 7B parameters needs \\(\\approx 16\\text{ bytes/param} \\approx 112\\text{ GB}\\) before activations. Adapting \\(q, k, v, o\\) (4 square \\(4{,}096 \\times 4{,}096\\) matrices per layer \\(\\times 32\\) layers) at \\(r = 16\\) adds \\(128 \\times 2 \\times 16 \\times 4{,}096 = 16.8\\text{M}\\) trainable parameters (~0.24% of 7B). BF16 LoRA keeps 14 GB of frozen weights plus ~0.27 GB for adapter weights, grads, and AdamW states (~14.3 GB static total). QLoRA quantizes frozen \\(W_0\\) to 4-bit NormalFloat (NF4, ~3.5 GB) with double quantization and paged optimizers, dequantizing tiles to BF16 during matmuls so 7B fine-tuning fits comfortably inside 24 GB alongside activations.\n\nFor single-model serving, merge \\(W_{\\text{merged}} = W_0 + (\\alpha/r) BA\\) offline for zero inference latency or memory overhead (for QLoRA, merge into BF16 rather than requantizing naively into 4-bit without calibration). For multi-tenant serving, keep adapters unmerged so one base weight serves dozens of tenants using batched low-rank kernels (e.g., SGMV/Punica). Full fine-tuning still wins on continued pretraining, heavy new factual knowledge injection, new modalities/tokens, or high-data regimes where low-rank capacity bottlenecks learning—though applying LoRA to all linear layers (including MLP up/gate/down) closes much of the gap.",
     "math": "h = W_0 x + \\frac{\\alpha}{r}BAx,\\qquad \\frac{\\partial\\mathcal{L}}{\\partial B} = \\frac{\\alpha}{r}\\,g\\,(Ax)^\\top,\\qquad \\frac{\\partial\\mathcal{L}}{\\partial A} = \\frac{\\alpha}{r}\\,B^\\top g\\,x^\\top",
     "code": "import torch\nimport torch.nn as nn\n\nclass LoRALinear(nn.Module):\n    def __init__(self, base: nn.Linear, r: int = 16, alpha: float = 32.0):\n        super().__init__()\n        self.base = base.requires_grad_(False)\n        self.scale = alpha / r\n        self.A = nn.Parameter(torch.randn(r, base.in_features) * 0.02)\n        self.B = nn.Parameter(torch.zeros(base.out_features, r))\n\n    def forward(self, x):\n        return self.base(x) + (x @ self.A.T @ self.B.T) * self.scale\n\n    @torch.no_grad()\n    def merged_weight(self):\n        return self.base.weight + (self.B @ self.A) * self.scale",
     "follow": "Why does applying LoRA only to attention Q/V projections often underperform applying it to all linear layers (including MLP) at the same parameter budget?",
     "reply": "MLP blocks hold roughly two-thirds of a transformer's parameters and store much of its factual and representational capacity. Spreading the same parameter budget across all linear layers at a slightly smaller rank r increases the effective subspace coverage across every transformation in the network, consistently matching full fine-tuning much more closely in empirical studies.",
     "rubric": [
-      "Derived ∂L/∂B and ∂L/∂A and proved why B = 0, A ≠ 0 works while A = B = 0 stalls",
+      "Derived \\(\\partial\\mathcal{L}/\\partial B\\) and \\(\\partial\\mathcal{L}/\\partial A\\) and proved why \\(B = 0, A \\neq 0\\) works while \\(A = B = 0\\) stalls",
       "Calculated ~16.8M LoRA params and static memory for full FT (~112 GB), LoRA (~14.3 GB), and QLoRA (~3.8 GB)",
       "Explained zero-overhead merging, multi-tenant serving, and where full FT still wins"
     ],
     "ref": "Hu et al. · LoRA: Low-Rank Adaptation of Large Language Models",
     "url": "https://arxiv.org/abs/2106.09685",
     "quiz": {
-      "q": "What happens if both LoRA matrices A and B are initialized to zero instead of initializing A randomly and B to zero?",
+      "q": "What happens if both LoRA matrices \\(A\\) and \\(B\\) are initialized to zero instead of initializing \\(A\\) randomly and \\(B\\) to zero?",
       "options": [
-        "Both ∂L/∂A and ∂L/∂B are identically zero, so the adapter never updates",
+        "Both \\(\\partial\\mathcal{L}/\\partial A\\) and \\(\\partial\\mathcal{L}/\\partial B\\) are identically zero, so the adapter never updates",
         "Training converges faster because both start unbiased",
-        "Only A updates on step 1 while B stays frozen",
-        "The scaling factor α/r causes gradient explosion"
+        "Only \\(A\\) updates on step 1 while \\(B\\) stays frozen",
+        "The scaling factor \\(\\alpha/r\\) causes gradient explosion"
       ],
       "correct": 0,
-      "why": "Since ∂L/∂B ∝ g(Ax)ᵀ and ∂L/∂A ∝ Bᵀgxᵀ, setting A = 0 and B = 0 makes both gradients identically zero at every step."
+      "why": "Since \\(\\partial\\mathcal{L}/\\partial B \\propto g(Ax)^\\top\\) and \\(\\partial\\mathcal{L}/\\partial A \\propto B^\\top g x^\\top\\), setting \\(A = 0\\) and \\(B = 0\\) makes both gradients identically zero at every step."
     }
   },
   {
@@ -547,51 +547,51 @@
       {
         "name": "Exploit decode slack",
         "ask": "How can running two models (draft + target) be faster than running the target alone?",
-        "context": "At small batch size, one target forward pass over K + 1 tokens takes nearly the same wall-clock time as 1 token. A small draft model q proposes K tokens sequentially.",
-        "task": "Describe the draft-and-verify loop and explain why parallel verification of K draft tokens is nearly free on a memory-bandwidth-bound GPU.",
+        "context": "At small batch size, one target forward pass over \\(K + 1\\) tokens takes nearly the same wall-clock time as 1 token. A small draft model \\(q\\) proposes \\(K\\) tokens sequentially.",
+        "task": "Describe the draft-and-verify loop and explain why parallel verification of \\(K\\) draft tokens is nearly free on a memory-bandwidth-bound GPU.",
         "hints": [
-          "Compare HBM weight reads for 1 token vs K + 1 parallel tokens in a single target forward pass.",
-          "A causal transformer scores every prefix x_1 … x_K plus one bonus next-token distribution in parallel.",
-          "Track what happens to both models' KV caches when token j is rejected."
+          "Compare HBM weight reads for 1 token vs \\(K + 1\\) parallel tokens in a single target forward pass.",
+          "A causal transformer scores every prefix \\(x_1, \\dots, x_K\\) plus one bonus next-token distribution in parallel.",
+          "Track what happens to both models' KV caches when token \\(j\\) is rejected."
         ]
       },
       {
         "name": "Prove exactness",
-        "ask": "Greedy matching is easy, but how do we sample stochastically without distorting p_target(x)?",
-        "context": "At a position, draft q(x) proposed token x and target gives probability p(x). We accept with probability min(1, p(x)/q(x)).",
-        "task": "Specify the residual resampling distribution on rejection, and prove that the marginal probability of emitting any token x equals p(x) identically.",
+        "ask": "Greedy matching is easy, but how do we sample stochastically without distorting \\(p_{\\text{target}}(x)\\)?",
+        "context": "At a position, draft \\(q(x)\\) proposed token \\(x\\) and target gives probability \\(p(x)\\). We accept with probability \\(\\min(1, p(x)/q(x))\\).",
+        "task": "Specify the residual resampling distribution on rejection, and prove that the marginal probability of emitting any token \\(x\\) equals \\(p(x)\\) identically.",
         "hints": [
-          "Write P(emit x) = P(draft x and accept) + P(reject some draft) · p'(x).",
-          "Simplify q(x) · min(1, p(x)/q(x)) and sum over all tokens to find the total rejection probability 1 − β.",
-          "Choose p'(x) = norm(max(0, p(x) − q(x))) and watch its normalizing denominator cancel 1 − β."
+          "Write \\(P(\\text{emit } x) = P(\\text{draft } x \\text{ and accept}) + P(\\text{reject some draft}) \\cdot p'(x)\\).",
+          "Simplify \\(q(x) \\cdot \\min(1, p(x)/q(x))\\) and sum over all tokens to find the total rejection probability \\(1 - \\beta\\).",
+          "Choose \\(p'(x) = \\operatorname{norm}(\\max(0, p(x) - q(x)))\\) and watch its normalizing denominator cancel \\(1 - \\beta\\)."
         ]
       },
       {
         "name": "Compute speedup and limits",
         "ask": "How many tokens do we gain per step, and when does speculative decoding stop helping?",
-        "context": "Assume i.i.d. per-token acceptance rate α = 0.8, draft length K = 4, and draft-to-target step cost ratio c = 0.05.",
-        "task": "Derive expected tokens per verification step, plug in α = 0.8, K = 4, c = 0.05 for net speedup, and explain why speedup collapses at large batch sizes.",
+        "context": "Assume i.i.d. per-token acceptance rate \\(\\alpha = 0.8\\), draft length \\(K = 4\\), and draft-to-target step cost ratio \\(c = 0.05\\).",
+        "task": "Derive expected tokens per verification step, plug in \\(\\alpha = 0.8\\), \\(K = 4\\), \\(c = 0.05\\) for net speedup, and explain why speedup collapses at large batch sizes.",
         "hints": [
-          "Every step yields at least 1 token (resampled or bonus), plus 1 for each consecutive accepted draft token up to K.",
-          "Sum the finite geometric series 1 + α + α² + … + α^K.",
-          "Divide expected tokens by relative step time (K·c + 1), then check what happens to target verify time once batch B(K + 1) hits the compute roofline."
+          "Every step yields at least 1 token (resampled or bonus), plus 1 for each consecutive accepted draft token up to \\(K\\).",
+          "Sum the finite geometric series \\(1 + \\alpha + \\alpha^2 + \\dots + \\alpha^K\\).",
+          "Divide expected tokens by relative step time \\(K c + 1\\), then check what happens to target verify time once batch \\(B(K + 1)\\) hits the compute roofline."
         ]
       }
     ],
-    "solution": "At low batch size, autoregressive target decode is memory-bandwidth bound: loading ~140 GB of weights dominates while GPU tensor cores sit mostly idle. Speculative decoding runs a fast draft model q for K sequential steps to propose x_1, …, x_K, then runs ONE parallel forward pass of target p over all K + 1 positions. Because weights are read from HBM once per verification pass, scoring K + 1 tokens costs nearly the same latency as 1 token. After verification, both models roll back their KV caches to the last accepted position.\n\nTo preserve p(x) identically under stochastic sampling, inspect draft tokens i = 1, …, K in order: accept x_i with probability min(1, p(x_i)/q(x_i)). At the first rejection, discard the remaining draft tokens and sample a replacement from p'(x) = max(0, p(x) − q(x)) / Z, where Z = Σ_{x'} max(0, p(x') − q(x')). If all K draft tokens pass, sample one bonus token from p(· | x_≤K). Proof for a single position: P(draft x & accept) = q(x) min(1, p(x)/q(x)) = min(p(x), q(x)). Total acceptance is β = Σ_{x'} min(p(x'), q(x')), so total rejection is 1 − β = Σ_{x'} (p(x') − min(p(x'), q(x'))) = Z. Thus P(emit x) = min(p(x), q(x)) + (1 − β) · max(0, p(x) − q(x))/Z = min(p(x), q(x)) + max(0, p(x) − q(x)) = p(x) identically.\n\nWith i.i.d. acceptance α, the expected tokens emitted per verification step is E[N] = Σ_{j=0}^K α^j = (1 − α^(K+1)) / (1 − α). For α = 0.8 and K = 4, E[N] = (1 − 0.8⁵)/0.2 = 3.3616 tokens/step. Including draft overhead K·c = 4 × 0.05 = 0.20, net wall-clock speedup is 3.3616 / 1.20 ≈ 2.80×. However, once serving batch size B grows so that B(K + 1) reaches the GPU's compute-bound ridge point, target verification latency scales linearly with K + 1 rather than staying flat—eroding speedup while adding draft cost and KV-cache rollback overhead.",
+    "solution": "At low batch size, autoregressive target decode is memory-bandwidth bound: loading ~140 GB of weights dominates while GPU tensor cores sit mostly idle. Speculative decoding runs a fast draft model \\(q\\) for \\(K\\) sequential steps to propose \\(x_1, \\dots, x_K\\), then runs ONE parallel forward pass of target \\(p\\) over all \\(K + 1\\) positions. Because weights are read from HBM once per verification pass, scoring \\(K + 1\\) tokens costs nearly the same latency as 1 token. After verification, both models roll back their KV caches to the last accepted position.\n\nTo preserve \\(p(x)\\) identically under stochastic sampling, inspect draft tokens \\(i = 1, \\dots, K\\) in order: accept \\(x_i\\) with probability \\(\\min(1, p(x_i)/q(x_i))\\). At the first rejection, discard the remaining draft tokens and sample a replacement from \\(p'(x) = \\max(0, p(x) - q(x)) / Z\\), where \\(Z = \\sum_{x'} \\max(0, p(x') - q(x'))\\). If all \\(K\\) draft tokens pass, sample one bonus token from \\(p(\\cdot \\mid x_{\\le K})\\). Proof for a single position: \\(P(\\text{draft } x \\text{ and accept}) = q(x)\\min(1, p(x)/q(x)) = \\min(p(x), q(x))\\). Total acceptance is \\(\\beta = \\sum_{x'} \\min(p(x'), q(x'))\\), so total rejection is \\(1 - \\beta = \\sum_{x'} (p(x') - \\min(p(x'), q(x'))) = Z\\). Thus \\(P(\\text{emit } x) = \\min(p(x), q(x)) + (1 - \\beta) \\cdot \\max(0, p(x) - q(x))/Z = \\min(p(x), q(x)) + \\max(0, p(x) - q(x)) = p(x)\\) identically.\n\nWith i.i.d. acceptance \\(\\alpha\\), the expected tokens emitted per verification step is \\(\\mathbb{E}[N] = \\sum_{j=0}^K \\alpha^j = (1 - \\alpha^{K+1}) / (1 - \\alpha)\\). For \\(\\alpha = 0.8\\) and \\(K = 4\\), \\(\\mathbb{E}[N] = (1 - 0.8^5)/0.2 = 3.3616\\) tokens/step. Including draft overhead \\(K c = 4 \\times 0.05 = 0.20\\), net wall-clock speedup is \\(3.3616 / 1.20 \\approx 2.80\\times\\). However, once serving batch size \\(B\\) grows so that \\(B(K + 1)\\) reaches the GPU's compute-bound ridge point, target verification latency scales linearly with \\(K + 1\\) rather than staying flat—eroding speedup while adding draft cost and KV-cache rollback overhead.",
     "math": "\\mathbb{E}[N] = \\frac{1-\\alpha^{K+1}}{1-\\alpha},\\qquad p'(x) = \\frac{\\max(0,\\,p(x)-q(x))}{\\sum_{x'}\\max(0,\\,p(x')-q(x'))}",
     "code": "import random\n\ndef spec_verify_step(p, q, x_draft, rng=random):\n    if rng.random() <= min(1.0, p[x_draft] / q[x_draft]):\n        return x_draft, True\n    residual = [max(0.0, pi - qi) for pi, qi in zip(p, q)]\n    token = rng.choices(range(len(p)), weights=residual, k=1)[0]\n    return token, False\n\ndef expected_tokens(alpha, k):\n    return k + 1 if alpha == 1.0 else (1.0 - alpha ** (k + 1)) / (1.0 - alpha)\n\nassert abs(expected_tokens(0.8, 4) - 3.3616) < 1e-9",
     "follow": "You want speculative decoding without maintaining a separate draft model and tokenizer. What modern alternatives exist?",
     "reply": "Use self-drafting or lightweight draft heads attached to the target's own hidden states—such as Medusa (parallel prediction heads verified via tree attention) or EAGLE (a tiny autoregressive feature-level head reusing the target's top-layer features)—or n-gram / prompt-lookup drafting for copy-heavy workloads like code editing and RAG. All pair with the same lossless verification rule.",
     "rubric": [
-      "Linked parallel K-token verification to decode's HBM bandwidth bottleneck and KV rollback",
-      "Proved P(emit x) = p(x) identically using min(p, q) + max(0, p − q)",
-      "Derived E[N] = (1 − α^(K+1))/(1 − α), computed ~2.80× speedup, and explained batch-size roofline limits"
+      "Linked parallel \\(K\\)-token verification to decode's HBM bandwidth bottleneck and KV rollback",
+      "Proved \\(P(\\text{emit } x) = p(x)\\) identically using \\(\\min(p, q) + \\max(0, p - q)\\)",
+      "Derived \\(\\mathbb{E}[N] = (1 - \\alpha^{K+1})/(1 - \\alpha)\\), computed ~2.80× speedup, and explained batch-size roofline limits"
     ],
     "ref": "Leviathan et al. · Fast Inference from Transformers via Speculative Decoding",
     "url": "https://arxiv.org/abs/2211.17192",
     "quiz": {
-      "q": "With draft length K = 3 and per-token acceptance rate α = 0.5, what is the expected number of tokens produced per target verification step (including the guaranteed bonus or resampled token)?",
+      "q": "With draft length \\(K = 3\\) and per-token acceptance rate \\(\\alpha = 0.5\\), what is the expected number of tokens produced per target verification step (including the guaranteed bonus or resampled token)?",
       "options": [
         "1.500",
         "2.000",
@@ -599,7 +599,7 @@
         "2.375"
       ],
       "correct": 2,
-      "why": "E[N] = (1 − 0.5⁴) / (1 − 0.5) = 0.9375 / 0.5 = 1.875 (equivalently 1 + 0.5 + 0.25 + 0.125)."
+      "why": "\\(\\mathbb{E}[N] = (1 - 0.5^4) / (1 - 0.5) = 0.9375 / 0.5 = 1.875\\) (equivalently \\(1 + 0.5 + 0.25 + 0.125\\))."
     }
   }
 ]

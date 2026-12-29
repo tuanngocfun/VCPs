@@ -109,11 +109,11 @@
         ]
       }
     ],
-    "solution": "In this PPO baseline, a critic estimates value by prefix and generalized advantage estimation combines temporal-difference residuals. Outcome-based GRPO generates several completions per question and centers their rewards within that question. It avoids critic parameters, activations and optimizer state, while paying for additional rollouts and scoring.\n\nHere the mean is 1/4 and the population standard deviation is √3/4. The successful completion gets √3 and each failure gets −1/√3. Each generated token inherits its completion’s advantage. For a constant group, set advantages to zero or use a small denominator offset. A separate reference penalty can still contribute a gradient.\n\nThe token ratio compares the current policy to the rollout policy. At ratio 1.4, a positive advantage contributes 1.2 times that advantage to the clipped surrogate. A negative advantage contributes 1.4 times its value because that product is smaller. Clipping limits some incentives and gives no hard guarantee on policy distance.\n\nI would pilot GRPO when the critic prevents fitting the batch. Match total accelerator-hours, prompt distribution, checkpoint and verifier. Report held-out single-sample accuracy across seeds, peak memory, generated tokens and the share of groups with no reward variation. If most groups tie, a critic may justify its cost.",
+    "solution": "In this PPO baseline, a critic estimates value by prefix and generalized advantage estimation combines temporal-difference residuals. Outcome-based GRPO generates several completions per question and centers their rewards within that question. It avoids critic parameters, activations and optimizer state, while paying for additional rollouts and scoring.\n\nHere the mean is \\(1/4\\) and the population standard deviation is \\(\\sqrt{3}/4\\). The successful completion gets \\(\\sqrt{3}\\) and each failure gets \\(-1/\\sqrt{3}\\). Each generated token inherits its completion’s advantage. For a constant group, set advantages to zero or use a small denominator offset. A separate reference penalty can still contribute a gradient.\n\nThe token ratio compares the current policy to the rollout policy. At ratio \\(1.4\\), a positive advantage contributes \\(1.2\\) times that advantage to the clipped surrogate. A negative advantage contributes \\(1.4\\) times its value because that product is smaller. Clipping limits some incentives and gives no hard guarantee on policy distance.\n\nI would pilot GRPO when the critic prevents fitting the batch. Match total accelerator-hours, prompt distribution, checkpoint and verifier. Report held-out single-sample accuracy across seeds, peak memory, generated tokens and the share of groups with no reward variation. If most groups tie, a critic may justify its cost.",
     "math": "A_i=\\frac{r_i-\\bar r}{\\sigma+\\epsilon},\\qquad L_t=\\min\\!\\left(\\rho_t A_i,\\operatorname{clip}(\\rho_t,0.8,1.2)A_i\\right)",
     "code": "",
     "follow": "Every group on the hardest prompts gets zero. Would increasing the group size fix it?",
-    "reply": "Only if successes have non-negligible probability. For independent draws with success probability p, the chance of seeing any success is 1 − (1 − p)ᴳ. Check the verifier on known-good examples, measure pass rates, then try intermediate-difficulty prompts or better initial demonstrations before paying for more samples.",
+    "reply": "Only if successes have non-negligible probability. For independent draws with success probability \\(p\\), the chance of seeing any success is \\(1 - (1 - p)^G\\). Check the verifier on known-good examples, measure pass rates, then try intermediate-difficulty prompts or better initial demonstrations before paying for more samples.",
     "rubric": [
       "Separated critic cost from rollout cost",
       "Computed both signs of advantage and the clipping cases",
@@ -156,7 +156,7 @@
       {
         "name": "Rotate a pair",
         "ask": "Can I work in a single two-dimensional plane?",
-        "context": "Yes. At position m rotate a query by mθ. At position n rotate a key by nθ.",
+        "context": "Yes. At position \\(m\\) rotate a query by \\(m\\theta\\). At position \\(n\\) rotate a key by \\(n\\theta\\).",
         "task": "Derive the resulting inner product and say what stays fixed if both positions move by seven.",
         "hints": [
           "Write the dot product as a transpose times a column.",
@@ -176,7 +176,7 @@
         ]
       }
     ],
-    "solution": "With no position-dependent mask or features, unmasked self-attention is permutation equivariant. Reordering tokens permutes query rows and key columns consistently, then the corresponding value permutation cancels the column permutation. Outputs follow the input reorder. A causal mask already breaks arbitrary permutation symmetry by restricting the visible prefix.\n\nAbsolute embeddings add learned or sinusoidal vectors to token inputs. A learned table needs an extension policy for unseen indices. A relative bias changes attention logits using displacement. Rotary position embeddings rotate pairs of query and key coordinates at different frequencies. In a single plane, transposing the query rotation negates its angle. Rotation composition leaves the displacement n − m. A common offset cancels for fixed input vectors.\n\nI would benchmark the unchanged model first, then compare a scaled position schedule with limited long-context adaptation. Test clause retrieval by distance and location, distractor density, multi-clause reasoning and the original short set. A rotation formula alone cannot guarantee generalization to new phase patterns. Measure latency and key-value cache memory at each length.",
+    "solution": "With no position-dependent mask or features, unmasked self-attention is permutation equivariant. Reordering tokens permutes query rows and key columns consistently, then the corresponding value permutation cancels the column permutation. Outputs follow the input reorder. A causal mask already breaks arbitrary permutation symmetry by restricting the visible prefix.\n\nAbsolute embeddings add learned or sinusoidal vectors to token inputs. A learned table needs an extension policy for unseen indices. A relative bias changes attention logits using displacement. Rotary position embeddings rotate pairs of query and key coordinates at different frequencies. In a single plane, transposing the query rotation negates its angle. Rotation composition leaves the displacement \\(n - m\\). A common offset cancels for fixed input vectors.\n\nI would benchmark the unchanged model first, then compare a scaled position schedule with limited long-context adaptation. Test clause retrieval by distance and location, distractor density, multi-clause reasoning and the original short set. A rotation formula alone cannot guarantee generalization to new phase patterns. Measure latency and key-value cache memory at each length.",
     "math": "(R_{m\\theta}q)^\\top (R_{n\\theta}k)=q^\\top R_{(n-m)\\theta} k",
     "code": "",
     "follow": "Full-sequence inference works but cached decoding diverges immediately after the first generated token. What do you inspect?",
@@ -212,7 +212,7 @@
       {
         "name": "Choose axes",
         "ask": "What is the tensor layout, and which mode are we in?",
-        "context": "Training uses N × C × H × W images. Inference later uses stored running statistics.",
+        "context": "Training uses \\(N \\times C \\times H \\times W\\) images. Inference later uses stored running statistics.",
         "task": "Specify reduction axes, learnable parameters and the role of epsilon.",
         "hints": [
           "Which dimension identifies a feature channel?",
@@ -243,7 +243,7 @@
         ]
       }
     ],
-    "solution": "For each channel, reduce over batch and spatial dimensions. Subtract the channel mean, divide by the square root of population variance plus epsilon, then apply learned per-channel scale and shift. At inference with running statistics enabled, the current image uses stored estimates.\n\nFor 0, 0, 6 the global mean is 2 and the population variance is (4 + 4 + 16) / 3 = 8. Both local variances are zero. The missing term is the spread of the device means around the global mean. Even the means need count weighting.\n\nOne stable implementation reduces counts and sums in higher precision, broadcasts the global mean through the collective result and reduces squared deviations about that mean. A parallel merge of centered moments can reduce synchronization. Training gradients depend on other samples through the global statistics, so use a tested synchronized layer with the necessary backward communication. Compare its outputs and gradients against a concatenated batch. If communication dominates, evaluate GroupNorm and retrain or adapt before deployment.",
+    "solution": "For each channel, reduce over batch and spatial dimensions. Subtract the channel mean, divide by the square root of population variance plus epsilon, then apply learned per-channel scale and shift. At inference with running statistics enabled, the current image uses stored estimates.\n\nFor \\(0, 0, 6\\) the global mean is \\(2\\) and the population variance is \\((4 + 4 + 16) / 3 = 8\\). Both local variances are zero. The missing term is the spread of the device means around the global mean. Even the means need count weighting.\n\nOne stable implementation reduces counts and sums in higher precision, broadcasts the global mean through the collective result and reduces squared deviations about that mean. A parallel merge of centered moments can reduce synchronization. Training gradients depend on other samples through the global statistics, so use a tested synchronized layer with the necessary backward communication. Compare its outputs and gradients against a concatenated batch. If communication dominates, evaluate GroupNorm and retrain or adapt before deployment.",
     "math": "\\mu=\\frac{\\sum_j n_j\\mu_j}{N},\\qquad v=\\frac{1}{N}\\sum_j n_j\\left(v_j+(\\mu_j-\\mu)^2\\right)",
     "code": "",
     "follow": "Does gradient accumulation across eight microbatches produce the same normalization as one large batch?",
@@ -310,7 +310,7 @@
         ]
       }
     ],
-    "solution": "First verify label consistency, preprocessing and duplicate handling. Plot training and validation losses by camera type. A rising validation loss alongside falling training loss suggests overfitting. Poor performance on one unseen camera from the beginning also suggests domain shift.\n\nUse early stopping on mean per-store validation error as a cheap baseline. Add small perspective and lighting perturbations consistent with real cameras. A half-turn may change the label. Weight decay shrinks parameters, while dropout makes hidden activations intermittently unavailable during training. Either can worsen underfitting.\n\nFor plain SGD, an L2 penalty of λ times half the squared norm yields a multiplicative shrinkage term. In Adam the penalty gradient also enters the first and second moments. AdamW applies shrinkage separately from the adaptive gradient update. Keep the optimizer fixed, pair seeds across configurations, compare the baseline with each single change, then test the best combination. Report variation across seeds and stores and evaluate the locked choice once on held-out stores.",
+    "solution": "First verify label consistency, preprocessing and duplicate handling. Plot training and validation losses by camera type. A rising validation loss alongside falling training loss suggests overfitting. Poor performance on one unseen camera from the beginning also suggests domain shift.\n\nUse early stopping on mean per-store validation error as a cheap baseline. Add small perspective and lighting perturbations consistent with real cameras. A half-turn may change the label. Weight decay shrinks parameters, while dropout makes hidden activations intermittently unavailable during training. Either can worsen underfitting.\n\nFor plain SGD, an \\(L_2\\) penalty of \\(\\lambda\\) times half the squared norm yields a multiplicative shrinkage term. In Adam the penalty gradient also enters the first and second moments. AdamW applies shrinkage separately from the adaptive gradient update. Keep the optimizer fixed, pair seeds across configurations, compare the baseline with each single change, then test the best combination. Report variation across seeds and stores and evaluate the locked choice once on held-out stores.",
     "math": "w_{t+1}=(1-\\eta\\lambda)w_t-\\eta\\,u_t\\quad\\text{with AdamW adaptive step direction }u_t",
     "code": "",
     "follow": "Training and validation accuracy both fall after the change. Should we add dropout?",
@@ -413,7 +413,7 @@
       {
         "name": "Trace the labels",
         "ask": "Does the model shift labels internally?",
-        "context": "No. It returns raw logits shaped B × T × V. There is no padding in this example.",
+        "context": "No. It returns raw logits shaped \\(B \\times T \\times V\\). There is no padding in this example.",
         "task": "Construct one training window from the four characters A B C D. State exactly what the output at index one predicts.",
         "hints": [
           "Map each output row to a conditional distribution.",
@@ -424,7 +424,7 @@
       {
         "name": "Block the leak",
         "ask": "Do we have to build an attention mask by hand?",
-        "context": "Yes. Scores have shape B × H × T × T. Rows are query positions.",
+        "context": "Yes. Scores have shape \\(B \\times H \\times T \\times T\\). Rows are query positions.",
         "task": "Specify scaling, permitted key columns and the axis of normalization. Explain where to apply the mask.",
         "hints": [
           "For query zero, enumerate legal key positions.",
@@ -480,23 +480,23 @@
       {
         "name": "Define a match",
         "ask": "Are rows aligned, and do embeddings have a common dimension?",
-        "context": "Yes. Each encoder emits B × D vectors. Begin with a unique positive pair per row.",
+        "context": "Yes. Each encoder emits \\(B \\times D\\) vectors. Begin with a unique positive pair per row.",
         "task": "Construct the score matrix. Explain how the embedding norm could distort retrieval.",
         "hints": [
           "Choose one scalar score per image and text pair.",
-          "The required shape is B × B.",
+          "The required shape is \\(B \\times B\\).",
           "Separate directional similarity from vector length."
         ]
       },
       {
         "name": "Write the loss",
         "ask": "Should users be able to search in both directions?",
-        "context": "Yes. Use temperature 0.1 and weight both directions equally.",
+        "context": "Yes. Use temperature \\(0.1\\) and weight both directions equally.",
         "task": "Map both directions to ordinary classification. Predict the loss if all scores tie.",
         "hints": [
           "In each row, which column holds the correct match?",
           "Swap rows and columns for the reverse task.",
-          "A uniform classifier assigns probability 1/B to every match."
+          "A uniform classifier assigns probability \\(1/B\\) to every match."
         ]
       },
       {
@@ -511,13 +511,13 @@
         ]
       }
     ],
-    "solution": "Normalize each encoder output along its feature axis. Multiply the image matrix by the transposed text matrix and divide by a positive temperature. Lower temperatures make a given similarity gap more decisive. For aligned pairs the diagonal is correct in both directions. Average cross-entropy over the score matrix and its transpose using integer labels from zero to B − 1.\n\nIf all scores are identical each correct probability is 1/B, so the symmetric loss is log B. A batch of one provides no negatives. Building all similarities costs O(B²D) operations and O(B²) score storage.\n\nWhen several matches are valid, a diagonal-only target penalizes genuine matches. For an any-match objective, subtract the log-sum-exp over matching scores from the log-sum-exp over all candidates, then average in both directions. This can concentrate on one easy match. If every match matters, use a target distribution over all positives. Validate recall at a fixed cutoff and keep exhibits disjoint across splits.",
+    "solution": "Normalize each encoder output along its feature axis. Multiply the image matrix by the transposed text matrix and divide by a positive temperature. Lower temperatures make a given similarity gap more decisive. For aligned pairs the diagonal is correct in both directions. Average cross-entropy over the score matrix and its transpose using integer labels from zero to \\(B - 1\\).\n\nIf all scores are identical each correct probability is \\(1/B\\), so the symmetric loss is \\(\\log B\\). A batch of one provides no negatives. Building all similarities costs \\(O(B^2 D)\\) operations and \\(O(B^2)\\) score storage.\n\nWhen several matches are valid, a diagonal-only target penalizes genuine matches. For an any-match objective, subtract the log-sum-exp over matching scores from the log-sum-exp over all candidates, then average in both directions. This can concentrate on one easy match. If every match matters, use a target distribution over all positives. Validate recall at a fixed cutoff and keep exhibits disjoint across splits.",
     "math": "S_{ij}=\\frac{\\hat u_i^\\top\\hat v_j}{\\tau},\\qquad L=\\tfrac12\\!\\left[\\mathrm{CE}(S,y)+\\mathrm{CE}(S^\\top,y)\\right]",
     "code": "import torch\nimport torch.nn.functional as F\n\ndef symmetric_loss(image, text, tau=0.1):\n    if tau <= 0 or image.shape != text.shape or len(image) < 2:\n        raise ValueError(\"Expected paired batches and positive tau\")\n    u = F.normalize(image.float(), dim=-1)\n    v = F.normalize(text.float(), dim=-1)\n    scores = u @ v.T / tau\n    y = torch.arange(len(u), device=u.device)\n    return (F.cross_entropy(scores, y)\n            + F.cross_entropy(scores.T, y)) / 2",
     "follow": "Can we afford an expensive image encoder if search must answer in milliseconds?",
     "reply": "For a mostly static collection, precompute image vectors and index them. Online cost then comes from the text encoder and search. Measure index refresh time, approximation recall and query latency before shrinking both encoders.",
     "rubric": [
-      "Constructed normalized B × B logits",
+      "Constructed normalized \\(B \\times B\\) logits",
       "Computed the tied-score loss in both directions",
       "Proposed an objective for multiple positives"
     ],
@@ -578,7 +578,7 @@
         ]
       }
     ],
-    "solution": "Minimize rows subject to capacity and exactly one placement per example. For lengths 4, 4, 6, 6 the total is 20, so at least two rows are needed. Sorting by decreasing length places the two sixes in separate rows. Each four fills one gap. This meets the lower bound here. First-fit decreasing is a heuristic for general inputs.\n\nSorting costs O(n log n). Scanning earlier rows makes the worst case O(n²) with O(n) extra bookkeeping. Verify the flattened list of indices is a permutation of all input indices and each row fits. Concatenate examples within groups, pad remaining slots and keep per-token segment IDs and local position IDs.\n\nA valid query may see keys in its own segment up through itself. Reset positions for each example. Exclude padding and cross-boundary targets from loss. With a single global target shift, the last token of each segment has no in-segment successor. Preserve valid EOS predictions. Use a variable-length kernel or an explicit block mask with safe handling for padded rows. Compare valid logits, total loss and gradients to separate examples with dropout disabled and the same global token denominator.",
+    "solution": "Minimize rows subject to capacity and exactly one placement per example. For lengths \\(4, 4, 6, 6\\) the total is \\(20\\), so at least two rows are needed. Sorting by decreasing length places the two sixes in separate rows. Each four fills one gap. This meets the lower bound here. First-fit decreasing is a heuristic for general inputs.\n\nSorting costs \\(O(n \\log n)\\). Scanning earlier rows makes the worst case \\(O(n^2)\\) with \\(O(n)\\) extra bookkeeping. Verify the flattened list of indices is a permutation of all input indices and each row fits. Concatenate examples within groups, pad remaining slots and keep per-token segment IDs and local position IDs.\n\nA valid query may see keys in its own segment up through itself. Reset positions for each example. Exclude padding and cross-boundary targets from loss. With a single global target shift, the last token of each segment has no in-segment successor. Preserve valid EOS predictions. Use a variable-length kernel or an explicit block mask with safe handling for padded rows. Compare valid logits, total loss and gradients to separate examples with dropout disabled and the same global token denominator.",
     "math": "\\mathrm{allow}(i,j)=[s_i=s_j]\\,[j\\le i]\\quad\\text{for valid tokens }i,j",
     "code": "def pack_indices(sequences, capacity=10):\n    lengths = [len(s) for s in sequences]\n    if capacity < 1 or any(n < 1 or n > capacity for n in lengths):\n        raise ValueError(\"Invalid capacity or sequence length\")\n    rows, free = [], []\n    for i in sorted(range(len(lengths)), key=lambda i: -lengths[i]):\n        for j, room in enumerate(free):\n            if room >= lengths[i]:\n                rows[j].append(i)\n                free[j] -= lengths[i]\n                break\n        else:\n            rows.append([i])\n            free.append(capacity - lengths[i])\n    return rows",
     "follow": "Why might fewer padded slots fail to improve throughput?",
@@ -625,7 +625,7 @@
       {
         "name": "Traverse",
         "ask": "Could the graph be deeper than the Python recursion limit?",
-        "context": "Yes. The input may also be None.",
+        "context": "Yes. The input may also be `None`.",
         "task": "Write an iterative traversal. State precisely when a clone must become discoverable.",
         "hints": [
           "Keep a queue of originals whose outgoing edges remain to be copied.",
@@ -645,7 +645,7 @@
         ]
       }
     ],
-    "solution": "Maintain a map from original object to a unique fresh node. Install the start clone before traversing any neighbors. Process originals in a queue. For each outgoing edge, allocate and enqueue the destination only on first discovery. Append the mapped destination on every edge, including repeats. Early registration makes a self-loop resolve immediately.\n\nFor two equally named nodes A and B with A pointing twice to B, the two cloned neighbor references must be identical to each other and distinct from both original B and cloned A. Following the back edge must yield cloned A. Mutate the copy’s list and assert the source list is unchanged.\n\nWith expected constant-time dictionary operations the traversal costs O(V + E) time over reachable nodes and O(V) auxiliary space. The output itself needs O(V + E) space. If node payloads contain mutable objects, define whether their sharing must also be preserved.",
+    "solution": "Maintain a map from original object to a unique fresh node. Install the start clone before traversing any neighbors. Process originals in a queue. For each outgoing edge, allocate and enqueue the destination only on first discovery. Append the mapped destination on every edge, including repeats. Early registration makes a self-loop resolve immediately.\n\nFor two equally named nodes A and B with A pointing twice to B, the two cloned neighbor references must be identical to each other and distinct from both original B and cloned A. Following the back edge must yield cloned A. Mutate the copy’s list and assert the source list is unchanged.\n\nWith expected constant-time dictionary operations the traversal costs \\(O(V + E)\\) time over reachable nodes and \\(O(V)\\) auxiliary space. The output itself needs \\(O(V + E)\\) space. If node payloads contain mutable objects, define whether their sharing must also be preserved.",
     "math": "",
     "code": "from collections import deque\n\nclass Node:\n    def __init__(self, name):\n        self.name = name\n        self.neighbors = []\n\ndef clone(start):\n    if start is None:\n        return None\n    copies = {start: Node(start.name)}\n    pending = deque([start])\n    while pending:\n        node = pending.popleft()\n        for other in node.neighbors:\n            if other not in copies:\n                copies[other] = Node(other.name)\n                pending.append(other)\n            copies[node].neighbors.append(copies[other])\n    return copies[start]",
     "follow": "What if two requested starting nodes share a descendant?",
@@ -712,7 +712,7 @@
         ]
       }
     ],
-    "solution": "The available weighted sum is 0.6 × 0.5 + 0.1 × 1 = 0.4. The available weight is 0.7, giving 4/7. A real zero remains in the denominator. Return a missing score when every judge fails, together with judge identities.\n\nLaunch the small set of coroutines together. A shared semaphore limits active calls. Start each timeout after admission and isolate expected network failures per worker. This implementation lets unexpected programming errors surface and propagates caller cancellation. Queueing and cooperative cancellation can extend elapsed time beyond two seconds. Add an outer deadline if the service has an end-to-end budget.\n\nRenormalization changes the reward mixture. If the missing judge dislikes long answers, length could be rewarded by accident. Record coverage, latency and reward by judge and length. Quarantine samples missing required correctness checks. Test all failures, valid zero, a blocked call, the maximum concurrent count and parent cancellation with controlled fake workers.",
+    "solution": "The available weighted sum is \\(0.6 \\times 0.5 + 0.1 \\times 1 = 0.4\\). The available weight is \\(0.7\\), giving \\(4/7\\). A real zero remains in the denominator. Return a missing score when every judge fails, together with judge identities.\n\nLaunch the small set of coroutines together. A shared semaphore limits active calls. Start each timeout after admission and isolate expected network failures per worker. This implementation lets unexpected programming errors surface and propagates caller cancellation. Queueing and cooperative cancellation can extend elapsed time beyond two seconds. Add an outer deadline if the service has an end-to-end budget.\n\nRenormalization changes the reward mixture. If the missing judge dislikes long answers, length could be rewarded by accident. Record coverage, latency and reward by judge and length. Quarantine samples missing required correctness checks. Test all failures, valid zero, a blocked call, the maximum concurrent count and parent cancellation with controlled fake workers.",
     "math": "S=\\frac{\\sum_{i\\in\\mathcal O} w_i s_i}{\\sum_{i\\in\\mathcal O}w_i}\\quad\\text{when observed weight is positive}",
     "code": "import asyncio\nimport math\n\nasync def score(judges, answer):\n    slots = asyncio.Semaphore(4)\n\n    async def run(name, weight, judge):\n        async with slots:\n            try:\n                s = await asyncio.wait_for(judge(answer), timeout=2)\n            except (asyncio.TimeoutError, OSError):\n                return name, weight, None\n            if not isinstance(s, (int, float)) or not math.isfinite(s) or not 0 <= s <= 1:\n                return name, weight, None\n            return name, weight, s\n\n    rows = await asyncio.gather(*(run(*j) for j in judges))\n    ok = [(w, s) for _, w, s in rows if s is not None]\n    failed = [name for name, _, s in rows if s is None]\n    mass = sum(w for w, _ in ok)\n    value = sum(w * s for w, s in ok) / mass if mass else None\n    return value, failed",
     "follow": "How would a retry policy change the design?",
@@ -846,11 +846,11 @@
         ]
       }
     ],
-    "solution": "The always-clear rule gets 9,950/10,000 = 99.5% accuracy while missing every error. The proposed top 100 contain 30 true positives and 70 false positives. Precision at 100 is 30% and recall at 100 is 60%. For the audited day, reviewing those 100 avoided 600 units at a cost of 200, saving 400 relative to doing nothing.\n\nFor calibrated error probability p, the expected incremental benefit is 20p − 2. Review when p exceeds 0.10, taking the highest positive benefits first up to 100. At exactly 0.10 the expected benefit is zero. If costs vary, rank by expected incremental benefit. An uncalibrated ranking may still be useful for a fixed quota but cannot justify this probability cutoff directly.\n\nTune on earlier validation days, freeze the rule and evaluate later days by net savings, precision and recall at capacity, volume and calibration around the threshold. Preserve some capacity for randomized audits across score bands. Record inclusion probabilities and wait for mature labels. Use the audit design when estimating rates outside the reviewed population.",
+    "solution": "The always-clear rule gets \\(9{,}950/10{,}000 = 99.5\\%\\) accuracy while missing every error. The proposed top 100 contain 30 true positives and 70 false positives. Precision at 100 is 30% and recall at 100 is 60%. For the audited day, reviewing those 100 avoided 600 units at a cost of 200, saving 400 relative to doing nothing.\n\nFor calibrated error probability \\(p\\), the expected incremental benefit is \\(20p - 2\\). Review when \\(p\\) exceeds \\(0.10\\), taking the highest positive benefits first up to 100. At exactly \\(0.10\\) the expected benefit is zero. If costs vary, rank by expected incremental benefit. An uncalibrated ranking may still be useful for a fixed quota but cannot justify this probability cutoff directly.\n\nTune on earlier validation days, freeze the rule and evaluate later days by net savings, precision and recall at capacity, volume and calibration around the threshold. Preserve some capacity for randomized audits across score bands. Record inclusion probabilities and wait for mature labels. Use the audit design when estimating rates outside the reviewed population.",
     "math": "\\Delta(p)=p\\,L-c,\\qquad p_\\text{break-even}=\\frac{c}{L}=\\frac{2}{20}",
     "code": "",
     "follow": "What if a reviewer catches only half of the actual errors they inspect?",
-    "reply": "With constant 50% effectiveness, expected savings fall to 10p − 2. Break-even rises to 0.20. If effectiveness varies by shipment type, estimate the chance of successful correction conditional on a true error for each type.",
+    "reply": "With constant 50% effectiveness, expected savings fall to \\(10p - 2\\). Break-even rises to \\(0.20\\). If effectiveness varies by shipment type, estimate the chance of successful correction conditional on a true error for each type.",
     "rubric": [
       "Computed baseline accuracy and both top-100 metrics",
       "Derived the threshold and applied the capacity constraint",
@@ -913,7 +913,7 @@
         ]
       }
     ],
-    "solution": "Enroll a user at their first eligible search using a condition observable before ranking. Randomize by stable user ID and keep assignment fixed. Compare the fraction of all assigned users who complete the predefined task within 24 hours of entry, including those who stop searching. Predefine acceptable latency and error-rate changes and how to handle missing outcomes.\n\nFor a rough equal-arm calculation, use baseline variance 0.2 × 0.8 = 0.16 in both arms. The difference has variance 0.32/n. Multiplying by (1.96 + 0.84)² and dividing by 0.01² gives 25,088 users per arm. Refine using the alternative rate and actual design, cover relevant weekly cycles and let every outcome mature.\n\nIn 10,000 independent assignments the treatment count has mean 5,000 and standard deviation 50. A shortfall of 500 is ten standard deviations. Pause interpretation and inspect assignment, instrumentation and exposure filters. Recover an unbiased cohort or rerun after the fix. Use a fixed analysis horizon or a valid sequential design. At decision time report the absolute effect and uncertainty, practical value and guardrails before staged rollout.",
+    "solution": "Enroll a user at their first eligible search using a condition observable before ranking. Randomize by stable user ID and keep assignment fixed. Compare the fraction of all assigned users who complete the predefined task within 24 hours of entry, including those who stop searching. Predefine acceptable latency and error-rate changes and how to handle missing outcomes.\n\nFor a rough equal-arm calculation, use baseline variance \\(0.2 \\times 0.8 = 0.16\\) in both arms. The difference has variance \\(0.32/n\\). Multiplying by \\((1.96 + 0.84)^2\\) and dividing by \\(0.01^2\\) gives \\(25{,}088\\) users per arm. Refine using the alternative rate and actual design, cover relevant weekly cycles and let every outcome mature.\n\nIn 10,000 independent assignments the treatment count has mean 5,000 and standard deviation 50. A shortfall of 500 is ten standard deviations. Pause interpretation and inspect assignment, instrumentation and exposure filters. Recover an unbiased cohort or rerun after the fix. Use a fixed analysis horizon or a valid sequential design. At decision time report the absolute effect and uncertainty, practical value and guardrails before staged rollout.",
     "math": "n_{\\text{arm}}\\approx\\frac{2p(1-p)\\,(z_{1-\\alpha/2}+z_{1-\\beta})^2}{\\delta^2}",
     "code": "",
     "follow": "Suppose the new system also changes the number of searches per user. Can I compare clicks per search?",
@@ -961,7 +961,7 @@
         "name": "Derive a correction",
         "ask": "Do both workers know the total valid count?",
         "context": "They can all-reduce an integer count. Standard gradient synchronization is already enabled.",
-        "task": "For W workers and local loss sum Sᵣ, derive a local scalar whose averaged gradient is correct. Handle an empty rank.",
+        "task": "For \\(W\\) workers and local loss sum \\(S_r\\), derive a local scalar whose averaged gradient is correct. Handle an empty rank.",
         "hints": [
           "Write the gradient of the target token mean.",
           "The denominator depends on labels and masks, not trainable parameters.",
@@ -980,11 +980,11 @@
         ]
       }
     ],
-    "solution": "A contributes a loss sum of 6 and B contributes 6. Averaging their two means gives 2, while the global mean is 12/8 = 1.5. Under naive averaging each A token receives weight 1/4, three times the 1/12 of each B token.\n\nAll-reduce the valid count N across all workers. Backpropagate W times the local token loss sum divided by N. The framework divides by W during gradient synchronization, leaving the desired gradient. If N is positive but one worker has no labels, its differentiable masked sum is zero and it participates in backward. If N is zero, skip the entire update consistently.\n\nFor accumulation, count all valid labels across workers and microbatches for this update first. Use the same global denominator for each local sum, accumulate gradients and synchronize on the last microbatch. Remove any extra division by the number of microbatches. Compare every parameter gradient against the concatenated reference before clipping. Disable dropout and avoid differences in batch-dependent layers. Use a tolerance for reduction order.",
+    "solution": "A contributes a loss sum of \\(6\\) and B contributes \\(6\\). Averaging their two means gives \\(2\\), while the global mean is \\(12/8 = 1.5\\). Under naive averaging each A token receives weight \\(1/4\\), three times the \\(1/12\\) of each B token.\n\nAll-reduce the valid count \\(N\\) across all workers. Backpropagate \\(W\\) times the local token loss sum divided by \\(N\\). The framework divides by \\(W\\) during gradient synchronization, leaving the desired gradient. If \\(N\\) is positive but one worker has no labels, its differentiable masked sum is zero and it participates in backward. If \\(N\\) is zero, skip the entire update consistently.\n\nFor accumulation, count all valid labels across workers and microbatches for this update first. Use the same global denominator for each local sum, accumulate gradients and synchronize on the last microbatch. Remove any extra division by the number of microbatches. Compare every parameter gradient against the concatenated reference before clipping. Disable dropout and avoid differences in batch-dependent layers. Use a tolerance for reduction order.",
     "math": "\\frac1W\\sum_{r=1}^W\\nabla\\!\\left(\\frac{W S_r}{N}\\right)=\\nabla\\!\\left(\\frac{\\sum_r S_r}{N}\\right)",
     "code": "",
     "follow": "A custom communication hook returns the sum of gradients. What changes?",
-    "reply": "Remove the factor W from each local scalar. Confirm the hook’s actual reduction and any pre-scaling in the trainer. A two-worker test with unequal counts catches both missing and duplicated factors.",
+    "reply": "Remove the factor \\(W\\) from each local scalar. Confirm the hook’s actual reduction and any pre-scaling in the trainer. A two-worker test with unequal counts catches both missing and duplicated factors.",
     "rubric": [
       "Explained why 2 differs from 1.5",
       "Derived the world-size correction and handled empty ranks",

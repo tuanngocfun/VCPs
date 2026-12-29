@@ -4,19 +4,19 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Compute full softmax in FP32, sort all V logits (e.g., V = 128k) descending on CPU/GPU, build a cumulative sum, keep the shortest prefix crossing p (including the crossing token), renormalize, and draw via inverse-CDF sampling."
+        "summary": "Compute full softmax in FP32, sort all \\(V\\) logits (e.g., \\(V = 128\\text{k}\\)) descending on CPU/GPU, build a cumulative sum, keep the shortest prefix crossing \\(p\\) (including the crossing token), renormalize, and draw via inverse-CDF sampling."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Sorting costs O(V log V) per token per sequence; for large vocabularies (128k–256k) and batch sizes B = 64–256, radix/bitonic sort and multiple global-memory passes over [B, V] logits can rival an entire transformer layer's latency during decode."
+        "summary": "Sorting costs \\(O(V \\log V)\\) per token per sequence; for large vocabularies (128k–256k) and batch sizes \\(B = 64\\text{–}256\\), radix/bitonic sort and multiple global-memory passes over `[B, V]` logits can rival an entire transformer layer's latency during decode."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Sampling is strictly HBM-bandwidth bound on GPUs (3.35 TB/s on H100): reading/writing 128k × 4B = 512 KB per row across separate softmax, sort, cumsum, and multinomial kernels stalls SMs and causes host-device syncs if prefix lengths are copied back to CPU."
+        "summary": "Sampling is strictly HBM-bandwidth bound on GPUs (3.35 TB/s on H100): reading/writing \\(128\\text{k} \\times 4\\text{ B} = 512\\text{ KB}\\) per row across separate softmax, sort, cumsum, and multinomial kernels stalls SMs and causes host-device syncs if prefix lengths are copied back to CPU."
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Use fused single-pass GPU sampling kernels (FlashInfer / vLLM / TensorRT-LLM): dual-pivot rejection sampling avoids sorting altogether by binary-searching a probability threshold in registers/SMEM with Gumbel-max or parallel top-p rejection, keeping [B, V] logits in one HBM read with zero CPU sync."
+        "summary": "Use fused single-pass GPU sampling kernels (FlashInfer / vLLM / TensorRT-LLM): dual-pivot rejection sampling avoids sorting altogether by binary-searching a probability threshold in registers/SMEM with Gumbel-max or parallel top-\\(p\\) rejection, keeping `[B, V]` logits in one HBM read with zero CPU sync."
       }
     ]
   },
@@ -25,15 +25,15 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Randomly seed K centers and alternate exact all-pairs squared Euclidean assignment and mean recomputation in nested loops, costing O(N·K·D) FLOPs per iteration and risking bad local minima from poor initial seeds."
+        "summary": "Randomly seed \\(K\\) centers and alternate exact all-pairs squared Euclidean assignment and mean recomputation in nested loops, costing \\(O(N K D)\\) FLOPs per iteration and risking bad local minima from poor initial seeds."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Naive Python loops cannot saturate SIMD/caches, random seeds yield high variance and empty clusters, and at million-scale N with high D (e.g., 10M × 128-d vectors, K = 4096 for IVF indexes) exact all-pairs distance computation becomes prohibitively slow."
+        "summary": "Naive Python loops cannot saturate SIMD/caches, random seeds yield high variance and empty clusters, and at million-scale \\(N\\) with high \\(D\\) (e.g., \\(10\\text{M} \\times 128\\text{-d}\\) vectors, \\(K = 4{,}096\\) for IVF indexes) exact all-pairs distance computation becomes prohibitively slow."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Explicitly forming the N × K distance matrix explodes memory (O(NK)) and overflows L2/L3 cache or GPU HBM. Rewriting ||x − μ||² = ||x||² + ||μ||² − 2xᵀμ turns assignment into a dense GEMM, shifting from memory-bound scalar loops toward compute-bound BLAS/Tensor Cores (while needing FP32 accumulation to avoid cancellation)."
+        "summary": "Explicitly forming the \\(N \\times K\\) distance matrix explodes memory (\\(O(NK)\\)) and overflows L2/L3 cache or GPU HBM. Rewriting \\(\\|x - \\mu\\|^2 = \\|x\\|^2 + \\|\\mu\\|^2 - 2x^\\top\\mu\\) turns assignment into a dense GEMM, shifting from memory-bound scalar loops toward compute-bound BLAS/Tensor Cores (while needing FP32 accumulation to avoid cancellation)."
       },
       {
         "stage": "4. SOTA production approach",
@@ -47,15 +47,15 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Estimate P(X + Y > 1.5) via naive Monte Carlo simulation or grid discretization of the unit square, which converges slowly at O(1/√N) and obscures the exact piecewise geometry and phase-dependence sensitivity."
+        "summary": "Estimate \\(P(X + Y > 1.5)\\) via naive Monte Carlo simulation or grid discretization of the unit square, which converges slowly at \\(O(1/\\sqrt{N})\\) and obscures the exact piecewise geometry and phase-dependence sensitivity."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Analytical convolution generalizes cleanly to n i.i.d. uniforms (Irwin-Hall distribution), but breaks down rapidly when real polling services have non-uniform latencies, phase correlation (S = 2X doubles the 1.5s tail from 0.125 to 0.25), or heavy-tailed retries."
+        "summary": "Analytical convolution generalizes cleanly to \\(n\\) i.i.d. uniforms (Irwin-Hall distribution), but breaks down rapidly when real polling services have non-uniform latencies, phase correlation (\\(S = 2X\\) doubles the 1.5 s tail from 0.125 to 0.25), or heavy-tailed retries."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Computing exact high-order convolutions over discretized empirical latency histograms with M bins costs O(M²) per stage directly, whereas FFT convolution drops cost to O(M log M); at extreme tail quantiles (p99.99), brute-force Monte Carlo requires millions of draws per query unless variance-reduced."
+        "summary": "Computing exact high-order convolutions over discretized empirical latency histograms with \\(M\\) bins costs \\(O(M^2)\\) per stage directly, whereas FFT convolution drops cost to \\(O(M \\log M)\\); at extreme tail quantiles (p99.99), brute-force Monte Carlo requires millions of draws per query unless variance-reduced."
       },
       {
         "stage": "4. SOTA production approach",
@@ -69,7 +69,7 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Run vanilla on-policy REINFORCE with terminal binary reward R ∈ {0, 1}, discount γ = 1, and no baseline; every sampled token in a lucky completion receives identical positive reinforcement."
+        "summary": "Run vanilla on-policy REINFORCE with terminal binary reward \\(R \\in \\{0, 1\\}\\), discount \\(\\gamma = 1\\), and no baseline; every sampled token in a lucky completion receives identical positive reinforcement."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
@@ -113,11 +113,11 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Add learned absolute positional embeddings to token embeddings (or explicit O(T²) relative bias tables), which cannot extrapolate past max trained length and either break translation invariance or bloat attention memory."
+        "summary": "Add learned absolute positional embeddings to token embeddings (or explicit \\(O(T^2)\\) relative bias tables), which cannot extrapolate past max trained length and either break translation invariance or bloat attention memory."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Standard RoPE encodes exact relative displacement n − m in QKᵀ with zero extra parameters, but evaluating raw RoPE beyond trained context (e.g., 4k → 16k) pushes low-frequency rotation pairs into unseen phase regimes, degrading long-range retrieval."
+        "summary": "Standard RoPE encodes exact relative displacement \\(n - m\\) in \\(QK^\\top\\) with zero extra parameters, but evaluating raw RoPE beyond trained context (e.g., 4k → 16k) pushes low-frequency rotation pairs into unseen phase regimes, degrading long-range retrieval."
       },
       {
         "stage": "3. Hardware & scaling limits",
@@ -135,19 +135,19 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Use local per-GPU BatchNorm (or naively average local means and variances across ranks), which breaks under small or heterogeneous microbatches because unweighted averages drop both count weights and the between-shard variance term (μ_j − μ)²."
+        "summary": "Use local per-GPU BatchNorm (or naively average local means and variances across ranks), which breaks under small or heterogeneous microbatches because unweighted averages drop both count weights and the between-shard variance term \\((\\mu_j - \\mu)^2\\)."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Single-pass E[X²] − E[X]² across ranks suffers catastrophic FP16/FP32 cancellation when channel means are large; exact SyncBatchNorm requires syncing both forward moments and backward gradient reductions (∂L/∂x_hat, ∂L/∂γ, ∂L/∂β) at every single BN layer."
+        "summary": "Single-pass \\(\\mathbb{E}[X^2] - \\mathbb{E}[X]^2\\) across ranks suffers catastrophic FP16/FP32 cancellation when channel means are large; exact SyncBatchNorm requires syncing both forward moments and backward gradient reductions (\\(\\partial\\mathcal{L}/\\partial\\hat{x}\\), \\(\\partial\\mathcal{L}/\\partial\\gamma\\), \\(\\partial\\mathcal{L}/\\partial\\beta\\)) at every single BN layer."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Every SyncBatchNorm layer injects two blocking NCCL collectives into the forward/backward critical path; on multi-node clusters over InfiniBand (microsecond latency per collective × 50–100 BN layers) latency-bound tiny collectives shatter GPU pipeline utilization and cannot be overlapped like DDP gradient buckets."
+        "summary": "Every SyncBatchNorm layer injects two blocking NCCL collectives into the forward/backward critical path; on multi-node clusters over InfiniBand (microsecond latency per collective \\(\\times\\) 50–100 BN layers) latency-bound tiny collectives shatter GPU pipeline utilization and cannot be overlapped like DDP gradient buckets."
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Restrict SyncBatchNorm to intra-node NVLink process groups (900 GB/s, sub-10μs latency) with fused Welford/Chan FP32 kernels, or eliminate cross-batch synchronization altogether by switching to sample-independent GroupNorm / LayerNorm / RMSNorm for large-scale vision and transformer backbones."
+        "summary": "Restrict SyncBatchNorm to intra-node NVLink process groups (900 GB/s, sub-\\(10\\,\\mu\\text{s}\\) latency) with fused Welford/Chan FP32 kernels, or eliminate cross-batch synchronization altogether by switching to sample-independent GroupNorm / LayerNorm / RMSNorm for large-scale vision and transformer backbones."
       }
     ]
   },
@@ -161,7 +161,7 @@
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Coupled L2 inside Adam distorts effective weight decay by coordinate-wise 1/√v_t, 180° flips corrupt 6↔9 labels, and pooled validation hides store-level camera domain shift."
+        "summary": "Coupled \\(L_2\\) inside Adam distorts effective weight decay by coordinate-wise \\(1/\\sqrt{v_t}\\), 180° flips corrupt 6↔9 labels, and pooled validation hides store-level camera domain shift."
       },
       {
         "stage": "3. Hardware & scaling limits",
@@ -199,19 +199,19 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Materialize an explicit B × H × T × T float/boolean causal mask in PyTorch, call `masked_fill(~tril, -inf)` before softmax, and rely on manual visual inspection of shifted slices."
+        "summary": "Materialize an explicit \\(B \\times H \\times T \\times T\\) float/boolean causal mask in PyTorch, call `masked_fill(~tril, -inf)` before softmax, and rely on manual visual inspection of shifted slices."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Zeroing probabilities *after* softmax leaks future keys through the partition denominator, unshifted targets teach identity copying, and both bugs still pass a naive tiny-batch overfit sanity test because leaking makes training loss drop effortlessly to zero."
+        "summary": "Zeroing probabilities after softmax leaks future keys through the partition denominator, unshifted targets teach identity copying, and both bugs still pass a naive tiny-batch overfit sanity test because leaking makes training loss drop effortlessly to zero."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Materializing a dense T × T causal mask and score matrix wastes O(T²) HBM capacity and performs 2× unnecessary FLOPs on the upper triangle that is guaranteed to be masked out."
+        "summary": "Materializing a dense \\(T \\times T\\) causal mask and score matrix wastes \\(O(T^2)\\) HBM capacity and performs 2× unnecessary FLOPs on the upper triangle that is guaranteed to be masked out."
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Use hardware-fused `F.scaled_dot_product_attention(..., is_causal=True)` / FlashAttention-2/3 which skips upper-triangular tiles completely (~2× speedup, O(T) memory), paired with automated CI unit tests for suffix-perturbation causality, explicit single-shift alignment, and full-prefix vs KV-cache parity."
+        "summary": "Use hardware-fused `F.scaled_dot_product_attention(..., is_causal=True)` / FlashAttention-2/3 which skips upper-triangular tiles completely (~2× speedup, \\(O(T)\\) memory), paired with automated CI unit tests for suffix-perturbation causality, explicit single-shift alignment, and full-prefix vs KV-cache parity."
       }
     ]
   },
@@ -220,15 +220,15 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Compute per-GPU local B × B cosine logits with diagonal cross-entropy; small local batch sizes (e.g., B = 32) provide weak in-batch negatives, and duplicate exhibits become false negatives that fight optimization."
+        "summary": "Compute per-GPU local \\(B \\times B\\) cosine logits with diagonal cross-entropy; small local batch sizes (e.g., \\(B = 32\\)) provide weak in-batch negatives, and duplicate exhibits become false negatives that fight optimization."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Contrastive quality scales strongly with global negative count (B = 16k–64k), but gathering all embeddings across GPUs and materializing a global B × B matrix requires O(B²) memory (at B = 32k in FP32, 4 GB per GPU just for logits!) and risks gradient-dropping if `all_gather` isn't differentiable on the local shard."
+        "summary": "Contrastive quality scales strongly with global negative count (\\(B = 16\\text{k–}64\\text{k}\\)), but gathering all embeddings across GPUs and materializing a global \\(B \\times B\\) matrix requires \\(O(B^2)\\) memory (at \\(B = 32\\text{k}\\) in FP32, 4 GB per GPU just for logits!) and risks gradient-dropping if `all_gather` isn't differentiable on the local shard."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Global AllGather of [B_global, D] embeddings over InfiniBand scales linearly in B_global × D, while the B_global × B_global softmax stalls HBM bandwidth and creates an O(N_gpus) memory bottleneck unless sharded."
+        "summary": "Global AllGather of `[B_global, D]` embeddings over InfiniBand scales linearly in \\(B_{\\text{global}} \\times D\\), while the \\(B_{\\text{global}} \\times B_{\\text{global}}\\) softmax stalls HBM bandwidth and creates an \\(O(N_{\\text{gpus}})\\) memory bottleneck unless sharded."
       },
       {
         "stage": "4. SOTA production approach",
@@ -249,11 +249,11 @@
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "First-Fit Decreasing takes O(N²) in the worst case unless indexed by a segment tree / bucket histogram (O(N log C)); worse, passing a dense [B, T, T] block-diagonal mask to standard attention still executes O(T²) wasted FLOPs across cross-segment blocks."
+        "summary": "First-Fit Decreasing takes \\(O(N^2)\\) in the worst case unless indexed by a segment tree / bucket histogram (\\(O(N \\log C)\\)); worse, passing a dense `[B, T, T]` block-diagonal mask to standard attention still executes \\(O(T^2)\\) wasted FLOPs across cross-segment blocks."
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Use O(N) length-bucketed best-fit packing (or SPFHP) combined with FlashAttention `flash_attn_varlen_func(cu_seqlens)` or PyTorch `FlexAttention` block masks so attention work scales as Σ L_i² instead of (Σ L_i)², with reset RoPE positions and exact unpacked-gradient parity tests."
+        "summary": "Use \\(O(N)\\) length-bucketed best-fit packing (or SPFHP) combined with FlashAttention `flash_attn_varlen_func(cu_seqlens)` or PyTorch `FlexAttention` block masks so attention work scales as \\(\\sum L_i^2\\) instead of \\((\\sum L_i)^2\\), with reset RoPE positions and exact unpacked-gradient parity tests."
       }
     ]
   },
@@ -266,7 +266,7 @@
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Iterative BFS/DFS with an object-identity memo achieves optimal O(V + E) time and O(V) auxiliary space, preserving edge multiplicity, shared children, and cycles—provided every new node is inserted into the memo before traversing its outgoing edges."
+        "summary": "Iterative BFS/DFS with an object-identity memo achieves optimal \\(O(V + E)\\) time and \\(O(V)\\) auxiliary space, preserving edge multiplicity, shared children, and cycles—provided every new node is inserted into the memo before traversing its outgoing edges."
       },
       {
         "stage": "3. Hardware & scaling limits",
@@ -274,7 +274,7 @@
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Represent large production graphs in contiguous Compressed Sparse Row (CSR) integer arrays (so cloning is a single vectorized `memcpy` at full RAM bandwidth ~50–200 GB/s), or use persistent copy-on-write / structural-sharing DAG nodes in workflow editors so edits only copy the modified path in O(depth)."
+        "summary": "Represent large production graphs in contiguous Compressed Sparse Row (CSR) integer arrays (so cloning is a single vectorized `memcpy` at full RAM bandwidth ~50–200 GB/s), or use persistent copy-on-write / structural-sharing DAG nodes in workflow editors so edits only copy the modified path in \\(O(\\text{depth})\\)."
       }
     ]
   },
@@ -329,11 +329,11 @@
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "A probability cutoff p* = c / (eff·L) only maximizes expected net savings if predicted probabilities are calibrated; post-launch, inspecting only top-ranked shipments creates selective-label bias that blinds future training and evaluation."
+        "summary": "A probability cutoff \\(p^* = c / (\\text{eff}\\cdot L)\\) only maximizes expected net savings if predicted probabilities are calibrated; post-launch, inspecting only top-ranked shipments creates selective-label bias that blinds future training and evaluation."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Daily batch scoring of 10k–10M shipments is trivial on CPU (vectorized NumPy/LightGBM top-k selection runs in O(N) via `argpartition` in milliseconds), so the true operational bottleneck is human reviewer throughput, label maturity delay, and distribution drift across hubs."
+        "summary": "Daily batch scoring of 10k–10M shipments is trivial on CPU (vectorized NumPy/LightGBM top-\\(k\\) selection runs in \\(O(N)\\) via `argpartition` in milliseconds), so the true operational bottleneck is human reviewer throughput, label maturity delay, and distribution drift across hubs."
       },
       {
         "stage": "4. SOTA production approach",
@@ -347,19 +347,19 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Randomize by individual search request, peek daily at unadjusted p-values, and ship as soon as p < 0.05—yielding inflated false positives, cross-contamination for repeat users, and missed logging/assignment bugs."
+        "summary": "Randomize by individual search request, peek daily at unadjusted \\(p\\)-values, and ship as soon as \\(p < 0.05\\)—yielding inflated false positives, cross-contamination for repeat users, and missed logging/assignment bugs."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Detecting a +1 pp lift at 20% baseline requires ~25,088 users per arm; halving the MDE quadruples required traffic (O(1/δ²)). Analyzing ratio metrics like clicks/search violates i.i.d. assumptions across users and requires delta-method or cluster-bootstrap variance."
+        "summary": "Detecting a +1 pp lift at 20% baseline requires ~25,088 users per arm; halving the MDE quadruples required traffic (\\(O(1/\\delta^2)\\)). Analyzing ratio metrics like clicks/search violates i.i.d. assumptions across users and requires delta-method or cluster-bootstrap variance."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "At tens of millions of daily queries, online assignment must hash user_id deterministically in <0.1 ms with zero central DB state, while offline telemetry pipelines must join exposure logs to 24-hour matured outcomes across distributed tables without dropping high-latency treatment requests (which causes SRM)."
+        "summary": "At tens of millions of daily queries, online assignment must hash `user_id` deterministically in <0.1 ms with zero central DB state, while offline telemetry pipelines must join exposure logs to 24-hour matured outcomes across distributed tables without dropping high-latency treatment requests (which causes SRM)."
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Use deterministic salted hashing on stable user IDs with pre-ranking triggers, automated real-time SRM alerts (χ² / |z| > 4), CUPED pre-experiment covariate variance reduction (cutting required sample size 20–50%), always-valid sequential testing (mSPRT / group-sequential bounds), and pre-registered guardrail rollouts."
+        "summary": "Use deterministic salted hashing on stable user IDs with pre-ranking triggers, automated real-time SRM alerts (\\(\\chi^2\\) / \\(|z| > 4\\)), CUPED pre-experiment covariate variance reduction (cutting required sample size 20–50%), always-valid sequential testing (mSPRT / group-sequential bounds), and pre-registered guardrail rollouts."
       }
     ]
   },
@@ -373,11 +373,11 @@
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Summing losses locally and dividing by global valid token count fixes token weighting, but forgetting DDP's implicit `1/W` average (or accidentally dividing again by microbatch count M) shrinks gradients by W or M; also, syncing gradients on every microbatch instead of using `no_sync()` wastes M× network traffic."
+        "summary": "Summing losses locally and dividing by global valid token count fixes token weighting, but forgetting DDP's implicit \\(1/W\\) average (or accidentally dividing again by microbatch count \\(M\\)) shrinks gradients by \\(W\\) or \\(M\\); also, syncing gradients on every microbatch instead of using `no_sync()` wastes \\(M\\times\\) network traffic."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Ring AllReduce transfers 2·(W−1)/W · Ψ bytes per step (e.g., ~28 GB/GPU for a 7B BF16 model); over 50 GB/s InfiniBand this stalls training unless overlapped with backward compute via DDP gradient buckets (25 MB) and `no_sync()` across accumulation steps. Beyond ~10B params, replicated optimizer states overflow 80 GB HBM."
+        "summary": "Ring AllReduce transfers \\(2\\frac{W-1}{W}\\Psi\\) bytes per step (e.g., ~28 GB/GPU for a 7B BF16 model); over 50 GB/s InfiniBand this stalls training unless overlapped with backward compute via DDP gradient buckets (25 MB) and `no_sync()` across accumulation steps. Beyond ~10B params, replicated optimizer states overflow 80 GB HBM."
       },
       {
         "stage": "4. SOTA production approach",
@@ -395,7 +395,7 @@
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Data augmentation by duplicating `(a, b)` and `(b, a)` only yields approximate symmetry and doubles training cost; using a joint cross-encoder over text descriptions per pair captures fine interactions but scales as O(K²) full transformer passes when scoring K candidate items."
+        "summary": "Data augmentation by duplicating \\((a, b)\\) and \\((b, a)\\) only yields approximate symmetry and doubles training cost; using a joint cross-encoder over text descriptions per pair captures fine interactions but scales as \\(O(K^2)\\) full transformer passes when scoring \\(K\\) candidate items."
       },
       {
         "stage": "3. Hardware & scaling limits",
@@ -403,7 +403,7 @@
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Use a two-stage cascade: deterministic physical-constraint filter + DeepSets-style cached Siamese scorer `g(u+v, |u−v|, u⊙v)` for exact O(1)-encoded swap invariance, optionally reranking only the top borderline shortlist with a swap-averaged cross-encoder `(f(a,b)+f(b,a))/2`, validated across all 4 cold-start product regimes."
+        "summary": "Use a two-stage cascade: deterministic physical-constraint filter + DeepSets-style cached Siamese scorer \\(g(u+v, |u-v|, u\\odot v)\\) for exact \\(O(1)\\)-encoded swap invariance, optionally reranking only the top borderline shortlist with a swap-averaged cross-encoder \\((f(a,b)+f(b,a))/2\\), validated across all 4 cold-start product regimes."
       }
     ]
   },
@@ -455,7 +455,7 @@
       },
       {
         "stage": "2. Root-cause framing",
-        "summary": "Disentangle conflicting stakeholders by mapping concrete decision points: morning depot dispatch (can reroute ≤20 parcels/day) vs customer support (later notification, cannot change routes), freezing the original promise timestamp and receipt-time features."
+        "summary": "Disentangle conflicting stakeholders by mapping concrete decision points: morning depot dispatch (can reroute \\(\\le 20\\) parcels/day) vs customer support (later notification, cannot change routes), freezing the original promise timestamp and receipt-time features."
       },
       {
         "stage": "3. Cross-functional alignment",
@@ -537,7 +537,7 @@
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "A two-tower retrieval + 200-candidate ranker cascade cuts scoring to 1M candidates/sec and fits raw 128-d FP16 vectors in 2.56 GB RAM, but cold-start tracks/users starve without content-seeded embeddings and ε-greedy exploration, and timeouts silently flip conditional lift (+8%) into an intent-to-treat loss (−2.8%)."
+        "summary": "A two-tower retrieval + 200-candidate ranker cascade cuts scoring to 1M candidates/sec and fits raw 128-d FP16 vectors in 2.56 GB RAM, but cold-start tracks/users starve without content-seeded embeddings and \\(\\varepsilon\\)-greedy exploration, and timeouts silently flip conditional lift (+8%) into an intent-to-treat loss (−2.8%)."
       },
       {
         "stage": "3. Hardware & scaling limits",
@@ -545,7 +545,7 @@
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Replicate quantized HNSW/ScaNN indexes in RAM across stateless retrieval shards with version-pinned user/item tower manifests, run GPU-batched multi-task ranking (play + skip + finish) with fail-closed rights filtering, log exact behavior propensities (1−ε+ε/K) for counterfactual IPS/DR evaluation, and gate launches on intent-to-treat Plays/Open."
+        "summary": "Replicate quantized HNSW/ScaNN indexes in RAM across stateless retrieval shards with version-pinned user/item tower manifests, run GPU-batched multi-task ranking (play + skip + finish) with fail-closed rights filtering, log exact behavior propensities \\(1 - \\varepsilon + \\varepsilon/K\\) for counterfactual IPS/DR evaluation, and gate launches on intent-to-treat Plays/Open."
       }
     ]
   },
@@ -554,19 +554,19 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Run synchronous single-cluster GRPO where the same GPUs alternate between generating 128 × 4 × 512 = 262k tokens, blocking on serial regex verifiers, and running one learner step with per-response length normalization."
+        "summary": "Run synchronous single-cluster GRPO where the same GPUs alternate between generating \\(128 \\times 4 \\times 512 = 262\\text{k}\\) tokens, blocking on serial regex verifiers, and running one learner step with per-response length normalization."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Zero-variance groups waste rollout FLOPs, permissive regex verifiers get hacked by verbose multi-answer completions, per-response length normalization incentivizes long wrong answers, and pass@4 masks flat single-attempt pass@1 accuracy."
+        "summary": "Zero-variance groups waste rollout FLOPs, permissive regex verifiers get hacked by verbose multi-answer completions, per-response length normalization incentivizes long wrong answers, and \\(\\text{pass@}4\\) masks flat single-attempt \\(\\text{pass@}1\\) accuracy."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Synchronous generation is bounded by the single longest completion (straggler tail) while decode saturates HBM3 bandwidth (~3.35 TB/s) and leaves Tensor Cores underutilized; going asynchronous hides generation latency, but stale behavior policies (>2 updates lag) inflate importance ratios ρ_t and weight syncs require high-speed NVLink/IB RDMA broadcasts."
+        "summary": "Synchronous generation is bounded by the single longest completion (straggler tail) while decode saturates HBM3 bandwidth (~3.35 TB/s) and leaves Tensor Cores underutilized; going asynchronous hides generation latency, but stale behavior policies (>2 updates lag) inflate importance ratios \\(\\rho_t\\) and weight syncs require high-speed NVLink/IB RDMA broadcasts."
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Disaggregate specialized FP8 continuous-batching rollout nodes from FSDP2/Megatron learner nodes with bounded staleness (≤1–2 steps) and atomic NCCL weight broadcasts, apply dynamic difficulty filtering (DAPO) and global/constant token-loss normalization (Dr. GRPO), sandbox canonical verifiers, and gate progress on compute-matched paired pass@1 with family-level bootstrap CIs."
+        "summary": "Disaggregate specialized FP8 continuous-batching rollout nodes from FSDP2/Megatron learner nodes with bounded staleness (\\(\\le 1\\text{–}2\\) steps) and atomic NCCL weight broadcasts, apply dynamic difficulty filtering (DAPO) and global/constant token-loss normalization (Dr. GRPO), sandbox canonical verifiers, and gate progress on compute-matched paired \\(\\text{pass@}1\\) with family-level bootstrap CIs."
       }
     ]
   },
@@ -617,15 +617,15 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Treat KL divergence as a symmetric distance or use naive Monte Carlo `log Q(x) − log P(x)` in RL/distillation; swaps between forward and reverse KL unexpectedly blur generations (mode-covering) or collapse diversity (mode-seeking), and raw MC reverse KL can go negative with high variance."
+        "summary": "Treat KL divergence as a symmetric distance or use naive Monte Carlo \\(\\log Q(x) - \\log P(x)\\) in RL/distillation; swaps between forward and reverse KL unexpectedly blur generations (mode-covering) or collapse diversity (mode-seeking), and raw MC reverse KL can go negative with high variance."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Forward KL requires samples from P (tractable in supervised MLE/offline teacher distillation, intractable for Bayesian posteriors), whereas reverse KL requires samples from Q (tractable in VI and on-policy RLHF/GRPO, where zero-forcing keeps π_θ on the reference manifold)."
+        "summary": "Forward KL requires samples from \\(P\\) (tractable in supervised MLE/offline teacher distillation, intractable for Bayesian posteriors), whereas reverse KL requires samples from \\(Q\\) (tractable in VI and on-policy RLHF/GRPO, where zero-forcing keeps \\(\\pi_\\theta\\) on the reference manifold)."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Computing exact full-vocabulary token-level KL `Σ_v P(v) log(P(v)/Q(v))` during LLM distillation materializes two `[B, T, V]` FP32 logit tensors (at B=8, T=4k, V=128k: >32 GB HBM just for logits + softmax!), bottlenecking both HBM capacity and bandwidth."
+        "summary": "Computing exact full-vocabulary token-level KL \\(\\sum_v P(v) \\log(P(v)/Q(v))\\) during LLM distillation materializes two `[B, T, V]` FP32 logit tensors (at \\(B=8, T=4\\text{k}, V=128\\text{k}\\): >32 GB HBM just for logits + softmax!), bottlenecking both HBM capacity and bandwidth."
       },
       {
         "stage": "4. SOTA production approach",
@@ -638,15 +638,15 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Execute standard 3-kernel PyTorch attention: write S = QKᵀ/√d to HBM, read S and write P = softmax(S) to HBM, then read P and V to write O—materializing O(N²) matrices and OOMing at long context (e.g., 16k+ tokens)."
+        "summary": "Execute standard 3-kernel PyTorch attention: write \\(S = QK^\\top/\\sqrt{d}\\) to HBM, read \\(S\\) and write \\(P = \\operatorname{softmax}(S)\\) to HBM, then read \\(P\\) and \\(V\\) to write \\(O\\)—materializing \\(O(N^2)\\) matrices and OOMing at long context (e.g., 16k+ tokens)."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Standard attention performs O(N²d) FLOPs, which is fast on Tensor Cores, but O(N²) HBM reads/writes completely choke wall-clock speed; saving P for backward multiplies activation memory quadratically with sequence length."
+        "summary": "Standard attention performs \\(O(N^2 d)\\) FLOPs, which is fast on Tensor Cores, but \\(O(N^2)\\) HBM reads/writes completely choke wall-clock speed; saving \\(P\\) for backward multiplies activation memory quadratically with sequence length."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "On H100, HBM3 offers 80 GB at 3.35 TB/s while on-chip SMEM/SRAM delivers >20 TB/s (~256 KB/SM across 132 SMs); tiling Q, K, V into SRAM with exact online-softmax rescaling cuts HBM traffic from Θ(N²) to Θ(N²d² / M), and saving only O(N) log-sum-exp L_i lets backward recompute P_ij in SRAM faster than reading P from HBM."
+        "summary": "On H100, HBM3 offers 80 GB at 3.35 TB/s while on-chip SMEM/SRAM delivers >20 TB/s (~256 KB/SM across 132 SMs); tiling \\(Q, K, V\\) into SRAM with exact online-softmax rescaling cuts HBM traffic from \\(\\Theta(N^2)\\) to \\(\\Theta(N^2 d^2 / M)\\), and saving only \\(O(N)\\) log-sum-exp \\(L_i\\) lets backward recompute \\(P_{ij}\\) in SRAM faster than reading \\(P\\) from HBM."
       },
       {
         "stage": "4. SOTA production approach",
@@ -659,11 +659,11 @@
     "progression": [
       {
         "stage": "1. Brute-force baseline",
-        "summary": "Full mixed-precision AdamW fine-tuning of a 7B model requires ~16 B/param ≈ 112 GB of static HBM (weights, grads, FP32 master copy, m, v) before activations—immediately OOMing a 24 GB GPU and duplicating a full 14 GB checkpoint per customer."
+        "summary": "Full mixed-precision AdamW fine-tuning of a 7B model requires \\(\\approx 16\\text{ B/param} \\approx 112\\text{ GB}\\) of static HBM (weights, grads, FP32 master copy, \\(m, v\\)) before activations—immediately OOMing a 24 GB GPU and duplicating a full 14 GB checkpoint per customer."
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "BF16 LoRA (r = 16 on q/k/v/o) cuts trainable params to ~16.8M (~0.24%) and optimizer memory to ~0.27 GB, yet 14 GB of frozen BF16 base weights + activations still crowd a 24 GB GPU; applying LoRA only to attention Q/V also underperforms adapting all linear layers including MLP blocks."
+        "summary": "BF16 LoRA (\\(r = 16\\) on \\(q/k/v/o\\)) cuts trainable params to ~16.8M (~0.24%) and optimizer memory to ~0.27 GB, yet 14 GB of frozen BF16 base weights + activations still crowd a 24 GB GPU; applying LoRA only to attention \\(Q/V\\) also underperforms adapting all linear layers including MLP blocks."
       },
       {
         "stage": "3. Hardware & scaling limits",
@@ -671,7 +671,7 @@
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Apply LoRA/rsLoRA (α/√r scaling) or DoRA across all linear layers (attention + MLP), use Triton-fused dequant+LoRA kernels (Unsloth / bitsandbytes) for training, merge `W_0 + (α/r)BA` in BF16 for zero-overhead single-tenant serving, or serve 50+ unmerged tenant adapters simultaneously on one base model via batched SGMV/Punica kernels (vLLM/LoRAX)."
+        "summary": "Apply LoRA/rsLoRA (\\(\\alpha/\\sqrt{r}\\) scaling) or DoRA across all linear layers (attention + MLP), use Triton-fused dequant+LoRA kernels (Unsloth / bitsandbytes) for training, merge \\(W_0 + (\\alpha/r)BA\\) in BF16 for zero-overhead single-tenant serving, or serve 50+ unmerged tenant adapters simultaneously on one base model via batched SGMV/Punica kernels (vLLM/LoRAX)."
       }
     ]
   },
@@ -684,15 +684,15 @@
       },
       {
         "stage": "2. Feasibility & bottlenecks",
-        "summary": "Drafting K tokens with a small model and verifying K + 1 tokens in one parallel target forward pass yields E[N] = (1 − α^(K+1))/(1 − α) tokens/step (~2.80× net speedup at α = 0.8, K = 4, c = 0.05) with zero quality distortion—but maintaining a separate draft model with matching tokenizer and rolling back KV caches adds serving complexity."
+        "summary": "Drafting \\(K\\) tokens with a small model and verifying \\(K + 1\\) tokens in one parallel target forward pass yields \\(\\mathbb{E}[N] = (1 - \\alpha^{K+1})/(1 - \\alpha)\\) tokens/step (~2.80× net speedup at \\(\\alpha = 0.8, K = 4, c = 0.05\\)) with zero quality distortion—but maintaining a separate draft model with matching tokenizer and rolling back KV caches adds serving complexity."
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Speculative decoding works only while target verification stays below the GPU compute roofline: once serving batch size B grows so that B·(K + 1) approaches H100's ~295 FLOPs/byte BF16 ridge point, verifying K + 1 tokens scales linearly in wall-clock time, eroding speedup and wasting FLOPs on rejected tokens."
+        "summary": "Speculative decoding works only while target verification stays below the GPU compute roofline: once serving batch size \\(B\\) grows so that \\(B(K + 1)\\) approaches H100's ~295 FLOPs/byte BF16 ridge point, verifying \\(K + 1\\) tokens scales linearly in wall-clock time, eroding speedup and wasting FLOPs on rejected tokens."
       },
       {
         "stage": "4. SOTA production approach",
-        "summary": "Use self-drafting feature-level heads (EAGLE-2/3, Medusa) or prompt-lookup / suffix-tree drafting for code/RAG with tree-attention parallel verification, adapt draft length K dynamically to live serving batch size B and acceptance rate α, and pair with PagedAttention KV-cache truncation in vLLM / SGLang / TensorRT-LLM."
+        "summary": "Use self-drafting feature-level heads (EAGLE-2/3, Medusa) or prompt-lookup / suffix-tree drafting for code/RAG with tree-attention parallel verification, adapt draft length \\(K\\) dynamically to live serving batch size \\(B\\) and acceptance rate \\(\\alpha\\), and pair with PagedAttention KV-cache truncation in vLLM / SGLang / TensorRT-LLM."
       }
     ]
   }
