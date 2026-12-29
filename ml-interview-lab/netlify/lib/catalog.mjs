@@ -239,6 +239,24 @@ export const ROUNDS_CATALOG = [
     "title": "Critique a Frontier Benchmark Paper",
     "category": "Behavioral",
     "difficulty": "Hard"
+  },
+  {
+    "id": "grpo-variants",
+    "title": "GRPO variants: DAPO, Dr. GRPO, GSPO & CISPO",
+    "category": "Research",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "agentic-rl",
+    "title": "Multi-turn agentic RL: GRPO, GiGPO & SAO",
+    "category": "Research",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "mopd-pipeline",
+    "title": "On-policy distillation & 3-stage MOPD (Kimi K3)",
+    "category": "Systems",
+    "difficulty": "Hard"
   }
 ];
 
