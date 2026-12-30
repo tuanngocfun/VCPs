@@ -6,7 +6,7 @@ MLQuest is a self-contained, single-file HTML practice lab for machine learning 
 
 ## What’s Inside
 
-- **45 Staged Interview Rounds** across 6 tracks (*ML Foundations*, *ML Coding*, *Deep Learning*, *ML Systems*, *Research*, and *Behavioral*), including 10 Frontier Labs 2026 rounds (*LLM Inference Serving*, *Agentic Tool-Use & Eval Harness*, *Constitutional AI / RLHF / DPO / KTO*, *Eval Awareness & CoT Faithfulness*, *Debug a Broken Transformer & KV-Cache*, *RMSNorm vs LayerNorm & Noisy Labels*, *Critique a Frontier Benchmark Paper*, plus the 2025–2026 RL post-training trilogy: *GRPO Variants: DAPO, Dr. GRPO, GSPO & CISPO*, *Multi-Turn Agentic RL: GRPO, GiGPO & SAO*, and *On-Policy Distillation & 3-Stage MOPD (Kimi K3)*):
+- **46 Staged Interview Rounds** across 6 tracks (*ML Foundations*, *ML Coding*, *Deep Learning*, *ML Systems*, *Research*, and *Behavioral*), including 10 Frontier Labs 2026 rounds (*LLM Inference Serving*, *Agentic Tool-Use & Eval Harness*, *Constitutional AI / RLHF / DPO / KTO*, *Eval Awareness & CoT Faithfulness*, *Debug a Broken Transformer & KV-Cache*, *RMSNorm vs LayerNorm & Noisy Labels*, *Critique a Frontier Benchmark Paper*, plus the 2025–2026 RL post-training trilogy: *GRPO Variants: DAPO, Dr. GRPO, GSPO & CISPO*, *Multi-Turn Agentic RL: GRPO, GiGPO & SAO*, and *On-Policy Distillation & 3-Stage MOPD (Kimi K3)*):
   - Phased 3-stage interviewer dialogue with `"Ask the interviewer"` prompts and persisted scratchpad notes.
   - Escalating 3-level hint ladder (*Nudge → Direction → Key Step*) that avoids premature spoilers.
   - **Mock Interview Countdown Mode** (30 / 45 / 60 min presets, Start/Pause/Reset, inline hint-reveal guard while live, and an automatic **Mock Interview Debrief Card** summarizing time spent, hints used, rubric score, and follow-up status).
@@ -14,7 +14,7 @@ MLQuest is a self-contained, single-file HTML practice lab for machine learning 
 - **26+ Interactive Visual & Bug-Hunt Labs** (pure SVG/Canvas/DOM, zero external libraries) embedded directly inside key rounds — covering Top-p sampling, rotating 3D K-means, Sum of two uniforms, RoPE, KV-cache & GQA sizing, GRPO, KL divergence, FlashAttention, LoRA, speculative decoding, DDP gradient scaling, SyncBatchNorm, RMSNorm precision, NaN hunting, InfoNCE contrastive loss, causal mask leakage, async reward workers, RAG hybrid retrieval, ETA latency, LLM prefill/decode serving, DPO/RLHF alignment, an interactive **PyTorch Bug-Hunter** for debugging a broken Transformer + KV-cache, and 3 new **2025–2026 RL Post-Training labs** (GRPO variants comparator, multi-turn agentic RL credit assignment & async timeline, and 3-stage MOPD reverse-KL distillation).
 - **Quiz Arena (`#quiz`)**: 5-question sprints, Track Focus, and Retry Missed modes with 3 pixel hearts, combo streaks, optional 30s countdown timer, optional synthesized Web Audio SFX, keyboard shortcuts (`1`–`4`, `Enter`), instant explanations, and deduplicated XP tracking.
 - **Interactive C4 System Design Workshop (`#design`)**: **8 ML architecture studies (32 C4 diagrams)** — *One song at login*, *Train a math solver*, *Parcel delivery ETA*, *Research copilot*, *LLM inference serving*, *Agentic tool & eval harness*, *Fit a model on device* and *Can a tutor improve itself?* — each with 4 zoom levels (Context, Containers, Components, Code) and animated step-by-step data flow inspection.
-- **33 sourced Field Notes** (`#notes`) pair 24 interview accounts and 9 hiring or practitioner guides with original drills.
+- **43 sourced Field Notes** (`#notes`) pair 32 interview accounts and 11 hiring or practitioner guides with original drills.
 - **Spaced-Repetition Weekly Plan & Toggleable Reminders (`#weekly`, in main top nav)**: prioritizes **Quiz misses → Heavy Hint 3 dependency → 7d+ overdue completed rounds → fresh ISO-week track rotation**, with offline `.ics` calendar export, digest preview + `mailto:`, and optional Netlify scheduled email delivery.
 - **Cross-Device Portability & Print-Ready Exports**: export/import full progress as JSON (`mlquest-progress.json`), download Markdown notes (`.md`), compile-ready **LaTeX cheat sheets (`.tex`)** with equations and progressions, or **Print / Save PDF** with clean print stylesheets.
 - **WebP-Optimized Offline Bundle**: hero artwork and sprite sheets are compressed to crisp alpha-preserving WebP (`peak.webp`, `items.webp`), dramatically shrinking the single-file `index.html` bundle.
@@ -29,8 +29,9 @@ MLQuest is a self-contained, single-file HTML practice lab for machine learning 
 
 ## Run a system design interview
 
-Open **System Design** and select a case. **Architecture** traces messages across four C4 levels. **Stress test** varies one assumption under a fixed resource budget or evaluation target. Write a decision, reveal a hint, then compare the calculation and trade-offs. The trace button jumps to the responsible component. Notes stay in browser storage and are included in Markdown and JSON exports.
+Open **System Design** and choose **Switch case**. **Parts map** opens the components of a working container. Select a container, component or piece of code to follow one example through three internal operations. Search by operation or identifier such as `r44`. Use **Try failure** to see a changed input or state, predict the response and reveal it when ready. Selecting a connected message opens **C4 flow** at that relationship. C1 shows the system boundary. C2 through C4 have a total of 120 node examples, 360 operations and 120 fault paths. The values are teaching examples, and a failure demonstrates the local decision. **Stress test** varies one assumption under a fixed resource budget or evaluation target. Write a decision, reveal a hint, then compare the calculation and trade-offs. The trace button jumps to the responsible component. Notes stay in browser storage and are included in Markdown and JSON exports.
 
+- `#design/llm-serving/2/0/parts/1/1` opens the private KV page allocation inside the block manager. The three `src/parts-*.json` files follow node order at each level. Update the examples whenever nodes change.
 - `#design/compress/0/0/test` compares two distilled INT8 students on a tablet. The practice round also tests a four-bit path. The estimates include packed weights, scales, KV and temporary workspace. Device measurements are still necessary.
 - `#design/self-improve/0/0/test` audits a two-generation training run. Check which wins survive contamination and whether a control with the same budget could explain the gain. The example measures a specific arithmetic task.
 
@@ -38,8 +39,9 @@ The two case files in `src/compress.json` and `src/self-improve.json` each conta
 
 ## See the core idea
 
-All 45 rounds open with a paired animation. Two methods receive the same input and run on one clock. The FlashAttention and GRPO variant rounds also have dedicated labs. Change the query block size to trade on-chip space for repeated HBM reads. In the GRPO lab, compare the clipping decision and the normalization factor separately.
+All 46 rounds open with a paired animation. Two methods receive the same input and run on one clock. The FlashAttention and GRPO variant rounds also have dedicated labs. Change the query block size to trade on-chip space for repeated HBM reads. In the GRPO lab, compare the clipping decision and the normalization factor separately.
 
+- [CIPS](https://mlquest-lab.netlify.app/#round/cips) uses two 3D views and a step-by-step lab. Shift both log scores equally or change the hypothetical final reward. The next segment uses the preceding prefix as in [Weers et al., §3](https://arxiv.org/html/2612.36549v1#S3). Scores and the fixed coefficient in the lab are illustrative.
 - The stage plays once when it scrolls into view. Use Play, or pick a numbered step to replay only that step. **Enlarge** fills the window and Escape closes it.
 - RoPE, contrastive learning, the sum of two uniforms and RMSNorm have 3D scenes. Drag them or use the arrow keys to rotate.
 - Several scenes run a real calculation in the page: gradient descent for overfitting, KL fitting and quantile regression, Lloyd's algorithm, a serving scheduler, and 40 simulated A/A tests. Random draws use fixed seeds.
@@ -71,7 +73,7 @@ The build validates unique round IDs, 3 stages × 3 hints per round, 4 quiz opti
 
 ---
 
-After a build, run `python3 -B test_stages.py` to check the animations. It compares the claims with reference values, looks for clipped or colliding labels at 1440, 390 and 320 pixels, and exercises playback. Run `python3 -B test_workshop.py` for stress tests, diagram layout, and the FlashAttention and GRPO labs. Then run `python3 -B test_traces.py` in an environment with Python Playwright and Chromium installed. The checks exercise the offline file at 1440, 390 and 320 pixels, including both settings, row selection, C4 payloads, the 3D canvas, playback and mock mode.
+After a build, run `python3 -B test_stages.py` to check the animations. It compares the claims with reference values, looks for clipped or colliding labels at 1440, 390 and 320 pixels, and exercises playback. Run `python3 -B test_solutions.py` to execute every worked solution and recompute key figures in the Parts map. It skips NumPy and PyTorch solutions when those packages are missing. Run `python3 -B test_parts.py` for internal operations, fault paths and links. Run `python3 -B test_workshop.py` for stress tests, diagram layout, and the FlashAttention and GRPO labs. Then run `python3 -B test_traces.py` in an environment with Python Playwright and Chromium installed. The checks exercise the offline file at 1440, 390 and 320 pixels, including both settings, row selection, C4 payloads, the 3D canvas, playback and mock mode.
 
 ## Deploying to Netlify (Optional Hosted Mode + Toggleable Weekly Emails)
 
@@ -123,7 +125,7 @@ If you prefer not to deploy or configure email credentials, open **Weekly Plan (
 
 ## Sources, Attribution & Licensing
 
-- **Editorial separation:** All 45 interview rounds, worked solutions, engineering progressions, quizzes, 26+ visual labs, and 8 C4 system design studies are **original practice exercises** with hypothetical scale and latency figures. The 33 entries in **Field Notes** (`src/reports.json`) summarize public firsthand interview accounts and guides from employers and practitioners. Interview outcomes are self-reported. Each entry links to the original public source.
+- **Editorial separation:** All 46 interview rounds, worked solutions, engineering progressions, quizzes, 26+ visual labs, and 8 C4 system design studies are **original practice exercises** with hypothetical scale and latency figures. The 43 entries in **Field Notes** (`src/reports.json`) summarize public firsthand interview accounts and guides from employers and practitioners. Interview outcomes are self-reported. Each entry links to the original public source.
 - **Inspiration:** Inspired in part by Kev Lopez’s writeup on [FAANG Research Engineer Interviews in Zurich](https://kevlopez.com/posts/faang-research-engineer-interviews-zurich/).
 - **Bundled third-party assets:** KaTeX (MIT), DM Sans (OFL), and Outfit (OFL) are bundled locally in `assets/` and their license notices are embedded at the bottom of the compiled `index.html`.
 
