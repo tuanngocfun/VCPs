@@ -269,6 +269,12 @@ export const ROUNDS_CATALOG = [
     "title": "Can a tutor improve itself?",
     "category": "Systems",
     "difficulty": "Hard"
+  },
+  {
+    "id": "cips",
+    "title": "CIPS · Which tokens get credit?",
+    "category": "Research",
+    "difficulty": "Hard"
   }
 ];
 
