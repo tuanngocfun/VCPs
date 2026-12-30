@@ -1,0 +1,798 @@
+{
+  "grpo": [
+    [
+      {
+        "input": "start(g7, batch=19, policy=p19, prompts=128)",
+        "steps": [
+          [
+            "Freeze the sampler",
+            "p19 · T=1 · all tokens · max_new=512",
+            "Use one policy with no top-k or top-p filtering so stored log probabilities match the sampling distribution."
+          ],
+          [
+            "Reserve the batch",
+            "128 × 4 × 512 = 262,144 new tokens max",
+            "This ceiling covers generated tokens only, so budget for prompt processing and retries separately."
+          ],
+          [
+            "Dispatch groups",
+            "batch=19 · q37 → [s1,s2,s3,s4] · 512 draws",
+            "Each prompt owns four ordered slots and the coordinator waits for all 128 groups before advancing."
+          ]
+        ],
+        "fault": [
+          1,
+          "Draw count exceeds cap",
+          "128 × 6 × 512 = 393,216 > 262,144",
+          "Reject the plan before sampling or lower the length cap and track how often the shorter cap cuts off an answer."
+        ]
+      },
+      {
+        "input": "sample(q37, s1, prompt=\"7 × 6\", policy=p19)",
+        "steps": [
+          [
+            "Bind a draw",
+            "run=g7 · batch=19 · q37/s1 · policy=p19",
+            "Tie the draw to a specific checkpoint and sample slot so identical text from another slot remains a separate observation."
+          ],
+          [
+            "Capture token scores",
+            "prefix=\"7 × 6 =\" · token=\"42\" · logp=−1.200",
+            "Record the sampled token’s log probability before appending it to the prefix."
+          ],
+          [
+            "Seal the completion",
+            "s1 → [\"=\", \"42\", EOS] · mask=[1,1,1] · stop=EOS",
+            "Store the full generated sequence with aligned scores, then send the immutable record for grading."
+          ]
+        ],
+        "fault": [
+          0,
+          "Worker still on p18",
+          "requested=p19 · loaded=p18 · ack=false",
+          "Block this worker until it confirms p19 and regenerate the slot if it already sampled under p18."
+        ]
+      },
+      {
+        "input": "grade(q37, target=42, drafts=[42,40,42,44])",
+        "steps": [
+          [
+            "Parse final answers",
+            "s1=42 · s2=40 · s3=42 · s4=44",
+            "Apply the same one-integer contract to every completion without scanning earlier work for a matching number."
+          ],
+          [
+            "Compare with gold",
+            "s1,s3 → pass · s2,s4 → wrong · errors=0",
+            "Distinguish a successful comparison that returns false from a grader that never completed."
+          ],
+          [
+            "Return keyed rewards",
+            "q37 · p19 · v2 → {s1:1,s2:0,s3:1,s4:0}",
+            "Pair each reward with the original slot and verifier version so delivery order cannot reorder supervision."
+          ]
+        ],
+        "fault": [
+          1,
+          "Grader timeout",
+          "s2: unavailable · reward=null · retry=1",
+          "Retry the same saved completion under verifier v2 and hold the group until every comparison finishes."
+        ]
+      },
+      {
+        "input": "learn(batch=19, policy=p19, groups=128)",
+        "steps": [
+          [
+            "Assemble the groups",
+            "128 × 4 rewards · q37=[1,0,1,0]",
+            "Compute the baseline separately inside each group so easy prompts do not change the sign of another prompt’s signal."
+          ],
+          [
+            "Rescore twice",
+            "pass=2 · s1/42 · p19=−1.200 · now=−0.863528",
+            "Keep the original rollout scores fixed across passes while teacher-forcing the sampled tokens under updated weights."
+          ],
+          [
+            "Stage the checkpoint",
+            "batch=19 · candidate=p20 · shards=4 · pass=2",
+            "After finite gradient checks and the final optimizer step, send shards and resume state to the run store."
+          ]
+        ],
+        "fault": [
+          1,
+          "Behavior scores changed",
+          "pass=2 · stored_old=−0.863528 · expected=−1.2",
+          "Stop the update and reload the archived p19 scores, then confirm the ratio on this token is about 1.4."
+        ]
+      },
+      {
+        "input": "stage(g7, batch=19, p20, expected_shards=4)",
+        "steps": [
+          [
+            "Verify shard set",
+            "p20 · manifest pending · confirmed=[0,1,2,3]",
+            "Check each durable shard against its expected size and digest before advertising a restart point."
+          ],
+          [
+            "Bundle restart state",
+            "optimizer + schedule + RNG · input cursor=20",
+            "Bind the optimizer and sampling state to the same model revision and committed group IDs."
+          ],
+          [
+            "Publish once",
+            "committed=g7/19 · policy=p20 · next_batch=20",
+            "Publish the complete manifest atomically and require worker acknowledgments before sampling batch 20."
+          ]
+        ],
+        "fault": [
+          0,
+          "Incomplete checkpoint",
+          "p20 · confirmed=[0,1,3] · missing=2",
+          "Keep p19 as the last committed revision, restore missing shard 2 or resume the last complete state, and check the batch ledger before replay."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "assemble(q37, p19, received=[s4,s1,s3,s2])",
+        "steps": [
+          [
+            "Check slot keys",
+            "unique slots=4 · revisions={p19} · batch=19",
+            "Check the run, prompt and revision on each record before grouping by sample ID."
+          ],
+          [
+            "Validate token shapes",
+            "s1 · 3 generated IDs = 3 scores = 3 mask bits",
+            "Every sampled output must align with one score per generated token and at least one valid position."
+          ],
+          [
+            "Gather by slot",
+            "[s1,s2,s3,s4] → rewards=[1,0,1,0]",
+            "Restore canonical order once and use the same permutation for scores, rewards and masks."
+          ]
+        ],
+        "fault": [
+          0,
+          "Duplicate delivery",
+          "received=[s4,s1,s1,s2] · missing=s3",
+          "Deduplicate the repeated delivery by slot, fetch s3 and test that shuffled deliveries produce the same ordered batch."
+        ]
+      },
+      {
+        "input": "normalize(q37, rewards=[1,0,1,0])",
+        "steps": [
+          [
+            "Center by prompt",
+            "mean=2/4=0.5 · residuals=[.5,−.5,.5,−.5]",
+            "Subtract the mean so each outcome is judged against the alternatives for this prompt."
+          ],
+          [
+            "Measure population SD",
+            "variance=(4 × 0.25)/4=0.25 · SD=0.5",
+            "Divide by four for this population convention and explicitly handle a group with no spread."
+          ],
+          [
+            "Detach and broadcast",
+            "A=[1,−1,1,−1] · s1 generated weights=[1,1,1]",
+            "Each response shares its fixed advantage across generated positions, with padding excluded."
+          ]
+        ],
+        "fault": [
+          1,
+          "All answers tie",
+          "rewards=[1,1,1,1] · SD=0 · A=[0,0,0,0]",
+          "Set the reward term to zero, count tied groups and test the separate reference penalty instead of dividing by zero."
+        ]
+      },
+      {
+        "input": "score(s1, tokens=[\"=\", \"42\", EOS], pass=2)",
+        "steps": [
+          [
+            "Shift targets",
+            "prefix=\"7 × 6 =\" → target=\"42\"",
+            "The logits after the equals sign predict 42, so the target must not be part of its own input prefix."
+          ],
+          [
+            "Gather log scores",
+            "logp_now=−0.863528 · logp_ref=−1.200000",
+            "Use log-softmax over the vocabulary at that prefix and gather only the sampled target ID."
+          ],
+          [
+            "Join frozen behavior",
+            "s1/42 → [now=−0.863528, old=−1.2, ref=−1.2]",
+            "The rollout and reference agree on this example but play different roles in the loss."
+          ]
+        ],
+        "fault": [
+          0,
+          "One-token shift",
+          "prefix=\"7 × 6 = 42\" → target=\"42\"",
+          "Shift the target by one position, then verify ratios near one with unchanged rollout weights and identical evaluation settings."
+        ]
+      },
+      {
+        "input": "objective(q37/s1, token=\"42\", A=1, beta=0.04)",
+        "steps": [
+          [
+            "Clip the signed gain",
+            "ratio=1.4 · min(1.4,1.2)=1.2",
+            "Only the saturated positive reward branch is flat here, so check the reference path separately."
+          ],
+          [
+            "Add the reference cost",
+            "−1.2 + 0.04 × 0.050758 ≈ −1.19797",
+            "Adding the reference penalty to the negated gain gives this token’s contribution before reduction."
+          ],
+          [
+            "Average in two stages",
+            "s1≈−1.06599 · batch=19 · mean loss=−0.037",
+            "With other s1 terms of −1 each, average three valid tokens, then responses and all 128 prompt groups to obtain the illustrative batch mean."
+          ]
+        ],
+        "fault": [
+          2,
+          "Padding enters divisor",
+          "s1 · valid=3 · padded=4 · wrong mean=−0.79949",
+          "Divide by the valid count and verify that appending a masked token leaves the loss unchanged."
+        ]
+      },
+      {
+        "input": "update(g7, batch=19, pass=2, loss=−0.037)",
+        "steps": [
+          [
+            "Check the gradients",
+            "pass=2 · all ranks finite · gradients synced",
+            "Check every worker before stepping so one failed rank cannot silently diverge from the rest."
+          ],
+          [
+            "Apply one update",
+            "optimizer step=38 · batch 19 of 19 · pass 2 of 2",
+            "With two steps per batch starting at batch one, record step 38 once and advance the scheduler with it."
+          ],
+          [
+            "Request a commit",
+            "write(p20, batch=19, step=38, shards=4)",
+            "Only a complete published checkpoint permits the coordinator to move to the next behavior policy."
+          ]
+        ],
+        "fault": [
+          0,
+          "Nonfinite gradient",
+          "rank=2 · finite=false · step remains 37",
+          "Coordinate a skipped step on all ranks and inspect the first nonfinite activation or log score before retrying."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "TokenBatch(q37, s1, ids=[\"=\", \"42\", EOS, PAD])",
+        "steps": [
+          [
+            "Check dimensions",
+            "shape=[128,4,T] · T=4 in the local slice",
+            "Match current, behavior and reference score arrays to the same batch, group and token axes."
+          ],
+          [
+            "Check validity",
+            "mask=[1,1,1,0] · valid_count=3 · A=+1",
+            "Exclude the padded slot before computing exponentials and use the same valid positions for the reduction."
+          ],
+          [
+            "Read position 1",
+            "s1[1] → now=−0.863528 · old=ref=−1.2 · mask=1",
+            "Keep only the current-policy score connected to the trainable graph for this position."
+          ]
+        ],
+        "fault": [
+          1,
+          "Empty response",
+          "mask=[0,0,0,0] · valid_count=0",
+          "Reject the record before reduction and check whether truncation or an off-by-one prompt boundary consumed the completion."
+        ]
+      },
+      {
+        "input": "policyRatio(now=−0.863528, old=−1.200000)",
+        "steps": [
+          [
+            "Freeze denominator",
+            "old.detach() = −1.200000",
+            "Treat the rollout log probability as a constant even on the second pass."
+          ],
+          [
+            "Subtract log scores",
+            "delta = −0.863528 − (−1.2) = 0.336472",
+            "Subtract matched log probabilities in float32 before exponentiating to avoid dividing tiny probabilities."
+          ],
+          [
+            "Exponentiate",
+            "exp(0.336472) ≈ 1.4",
+            "The current policy gives this sampled action about 40% more probability at its original prefix."
+          ]
+        ],
+        "fault": [
+          1,
+          "Reversed subtraction",
+          "old − now = −0.336472 → ratio ≈ 0.714286",
+          "Check a known 40% increase as well as the identity case, since reversing equal inputs would go undetected."
+        ]
+      },
+      {
+        "input": "clippedGain(ratio=1.4, advantage=+1, width=0.2)",
+        "steps": [
+          [
+            "Form both candidates",
+            "raw=1.4 · bounded=clip(1.4,0.8,1.2)=1.2",
+            "Clipping creates a second candidate without discarding the raw ratio."
+          ],
+          [
+            "Apply the sign",
+            "raw × A=1.4 · bounded × A=1.2",
+            "Multiply both terms by the advantage before comparing them so a negative sign reverses their order."
+          ],
+          [
+            "Select smaller gain",
+            "gain=min(1.4,1.2)=1.2 · direct slope=0",
+            "The constant branch wins for this positive advantage above the ceiling, leaving no direct reward gradient here."
+          ]
+        ],
+        "fault": [
+          1,
+          "Minimum taken too early",
+          "try A=−1 · min(1.4,1.2) × A = −1.2",
+          "Take the minimum of signed products and assert that the negative-advantage case returns −1.4."
+        ]
+      },
+      {
+        "input": "referenceCost(ref=−1.2, now=−0.863528)",
+        "steps": [
+          [
+            "Compute log difference",
+            "d = ref − now = −0.336472",
+            "The frozen reference supplies the numerator of the probability ratio in this penalty."
+          ],
+          [
+            "Evaluate near zero",
+            "expm1(d) ≈ −0.285714",
+            "Compute the exponential minus one directly for better precision when the policies nearly agree."
+          ],
+          [
+            "Subtract the log term",
+            "cost=expm1(d) − d ≈ 0.050758",
+            "This is one sampled term, and reusing draws from an older policy may bias its estimate of current-policy KL."
+          ]
+        ],
+        "fault": [
+          0,
+          "Wrong reference source",
+          "ref mistakenly set to now · d=0 · cost=0",
+          "Reload the pinned reference and test a deliberately mismatched pair as well as equal scores."
+        ]
+      },
+      {
+        "input": "maskedLoss(gain=1.2, cost=0.050758, beta=0.04)",
+        "steps": [
+          [
+            "Combine valid terms",
+            "token loss = −1.2 + 0.04 × 0.050758 ≈ −1.19797",
+            "A minimizer subtracts the reward surrogate and adds the divergence cost."
+          ],
+          [
+            "Reduce one response",
+            "mean([−1,−1.19797,−1]) ≈ −1.06599",
+            "The equals sign and EOS each contribute −1 in this slice, while the padded fourth slot contributes nothing."
+          ],
+          [
+            "Average responses",
+            "q37 loss≈−0.0330 · 128-group batch loss=−0.037",
+            "If s1 and s3 both average −1.06599 and s2 and s4 both average +1, the group mean is −0.0330 before combining the other 127 groups."
+          ]
+        ],
+        "fault": [
+          1,
+          "Global token mean",
+          "lengths=[2,8] · long response weight=8/10",
+          "Use one valid-token mean per response and check that both responses receive weight 0.5 in this two-response test."
+        ]
+      }
+    ]
+  ],
+  "self-improve": [
+    [
+      {
+        "input": "pilot(m2, base=T0, rounds=2, train=v4)",
+        "steps": [
+          [
+            "Lock the plan",
+            "1,000 prompts · 4 draws · 256 tokens per draw",
+            "Fix sampling and grading rules before the generator sees any training problems."
+          ],
+          [
+            "Reserve two rounds",
+            "2 × 1,000 × 4 × 256 = 2,048,000 new tokens",
+            "Reserve a separate budget for training steps and blind evaluation because neither is counted in generated tokens."
+          ],
+          [
+            "Issue round one",
+            "round=1 · generator=T0 · cap=1,024,000",
+            "Write the reservation before dispatch and charge rejected samples and retries to the same allowance."
+          ]
+        ],
+        "fault": [
+          2,
+          "Budget exhausted",
+          "tokens_left=0 · retry_requested=1",
+          "Stop generation, count missing examples and record the shortfall instead of silently extending the budget."
+        ]
+      },
+      {
+        "input": "sample(T0, q17, prompt=\"6 × 7\", draws=4)",
+        "steps": [
+          [
+            "Hide the key",
+            "visible=[q17, demonstrations] · gold hidden",
+            "Keep the answer key behind the verifier boundary so the generator must solve the question itself."
+          ],
+          [
+            "Create four drafts",
+            "q17 · d1,d2,d3,d4 · cap=256 tokens each",
+            "Retain the ordered arithmetic steps as well as each answer to make step-level replay possible."
+          ],
+          [
+            "Submit the traces",
+            "q17 · T0 → [42,40,42,44] · traces=4",
+            "Send the complete records to the verifier and preserve the sample order independently of arrival time."
+          ]
+        ],
+        "fault": [
+          0,
+          "Answer in prompt",
+          "q17 · unexpected field=gold · value=42",
+          "Quarantine the affected pool and rebuild the prompt from an allowlist of question and demonstration fields."
+        ]
+      },
+      {
+        "input": "verify(q17, drafts=[d1,d2,d3,d4], key=v4)",
+        "steps": [
+          [
+            "Check final integers",
+            "gold=42 · matches=[d1,d3]",
+            "Compare exactly one parsed result per draft and discard 40 and 44 from the teaching pool."
+          ],
+          [
+            "Replay arithmetic",
+            "d1:30+12=42 · d3:6×5=31 is false",
+            "Check intermediate claims independently because a correct final integer can conceal invalid working."
+          ],
+          [
+            "Emit one lesson",
+            "q17 → d1 · 6×5 + 6×2 = 30 + 12 = 42",
+            "Keep at most one valid explanation per question so a productive easy prompt cannot dominate the training set."
+          ]
+        ],
+        "fault": [
+          1,
+          "No valid explanation",
+          "answer matches=2 · replay passes=0",
+          "Quarantine both traces and check whether the verifier rejects a known-correct teacher example before counting this as a model failure."
+        ]
+      },
+      {
+        "input": "fit(base=T0, pool=round1, max_steps=500)",
+        "steps": [
+          [
+            "Initialize fresh",
+            "base=T0 · adapter=a1 · step=0",
+            "Reset the learner to the same base each round to isolate the effect of changing the generator."
+          ],
+          [
+            "Train on accepted data",
+            "q17/d1 included · d2,d3,d4 excluded",
+            "Train only on checked demonstrations and log how many examples remain in each topic."
+          ],
+          [
+            "Record candidate",
+            "adapter=a1 · tutor=T1 · steps=500 · dev=pass",
+            "A passing development check qualifies T1 to write new examples but does not approve it for students."
+          ]
+        ],
+        "fault": [
+          0,
+          "Wrong starting point",
+          "round=2 · generator=T1 · learner_init=T1",
+          "Reset the learner to T0 and its optimizer to the initial state, keeping T1 only as the example generator."
+        ]
+      },
+      {
+        "input": "record(m2, T1, base=T0, manifest=pool1)",
+        "steps": [
+          [
+            "Bind provenance",
+            "pool1 · generator=T0 · q17/d1 · rules=v2",
+            "Keep a lineage link from every teaching record to its source model and grader."
+          ],
+          [
+            "Enforce stop rules",
+            "dev=pass · rounds_used=1/2 · next_budget=1,024,000",
+            "Open a second round only if topic coverage and development gates passed within the declared budget."
+          ],
+          [
+            "Return the next plan",
+            "round=2 · generator=T1 · learner_init=T0",
+            "After this final round, freeze the candidate for independent review instead of feeding back any blind-test scores."
+          ]
+        ],
+        "fault": [
+          0,
+          "Template contamination",
+          "T2 · 20 exposed gains · (20−10)/480 ≈ 2.08 pp",
+          "Quarantine dependent pools and checkpoints, keep T0 active and request a new sealed test because removing exposed wins after scoring is only diagnostic."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "read(q17, source=train_v4, model=T0)",
+        "steps": [
+          [
+            "Validate envelope",
+            "pilot=m2 · round=1 · question=q17 · generator=T0",
+            "Bind each record to one immutable run before comparing or selecting drafts."
+          ],
+          [
+            "Restore sample order",
+            "arrival=[d3,d4,d1,d2] → [d1,d2,d3,d4]",
+            "Order by draw ID so differences in worker latency do not determine which explanation is selected."
+          ],
+          [
+            "Forward the batch",
+            "family=mul07 · q17 · drafts=4 · complete=4",
+            "Send the declared family and source split along with all four intact traces."
+          ]
+        ],
+        "fault": [
+          1,
+          "One draft missing",
+          "IDs=[d1,d2,d2,d4] · missing=d3",
+          "Deduplicate by draw ID and recover d3 from the saved run before declaring the set complete."
+        ]
+      },
+      {
+        "input": "checkSplit(q17, family=mul07, manifest=v4)",
+        "steps": [
+          [
+            "Resolve the source",
+            "lookup(v4,q17) → train · family=mul07",
+            "Use the curriculum manifest as the source of truth for family membership."
+          ],
+          [
+            "Check family boundary",
+            "mul07 ∈ train · excluded_overlap=false",
+            "Block known overlaps using a frozen exclusion list without disclosing blind questions to the sampler."
+          ],
+          [
+            "Issue grading context",
+            "q17 · key_scope=train_only · key_version=v4",
+            "Allow only the matching training answer to be retrieved by the grader."
+          ]
+        ],
+        "fault": [
+          1,
+          "Paraphrase collision",
+          "mul07 and test family f92 share a template",
+          "Suspend release, audit expression structures across splits, and repeat on a new sealed evaluation after correcting the family map."
+        ]
+      },
+      {
+        "input": "grade(q17, fields=[\"42\",\"40\",\"42\",\"44\"])",
+        "steps": [
+          [
+            "Parse one result",
+            "parsed=[42,40,42,44] · ambiguous=0",
+            "Require a single integer in the designated final field instead of searching the explanation for the expected number."
+          ],
+          [
+            "Read teacher key",
+            "gold(v4,q17) → 42",
+            "Fetch a fixed teacher label independent of the generated answers and their frequencies."
+          ],
+          [
+            "Forward exact matches",
+            "match=[1,0,1,0] → send d1,d3 for replay",
+            "A passing final answer allows step verification without yet approving the draft as a lesson."
+          ]
+        ],
+        "fault": [
+          0,
+          "Conflicting answers",
+          "d3.final=[\"40\",\"42\"] · count=2",
+          "Reject the ambiguous record and test malformed responses separately from legitimate arithmetic mistakes."
+        ]
+      },
+      {
+        "input": "replay(q17, d1 and d3, root=6×7)",
+        "steps": [
+          [
+            "Bind both roots",
+            "d1.root=d3.root=6×7 · target=42",
+            "Require every calculation to start at the original expression even when two drafts reach the same result."
+          ],
+          [
+            "Check the rewrite",
+            "6×7 → 6×5 + 6×2 · 5+2=7",
+            "Approve distribution over addition only when the shared factor and split reconstruct the problem."
+          ],
+          [
+            "Return step verdicts",
+            "d1=pass · d3=reject · first mismatch 31 ≠ 30",
+            "Recompute each product before the final sum and identify the first incorrect claim."
+          ]
+        ],
+        "fault": [
+          1,
+          "Invalid decomposition",
+          "6×7 → 6×5 + 6×3 · 5+3=8",
+          "Reject the rewrite before checking its products and add a case where a true calculation answers a different problem."
+        ]
+      },
+      {
+        "input": "pick(q17, final_matches=[d1,d3], replay_ok=[d1])",
+        "steps": [
+          [
+            "Intersect verdicts",
+            "valid = {d1,d3} ∩ {d1} = {d1}",
+            "Require both a matching gold answer and an independently checked derivation."
+          ],
+          [
+            "Choose by draw ID",
+            "first passing distinct draft=d1",
+            "A deterministic ordering makes replay reproducible and prevents fast workers from gaining preference."
+          ],
+          [
+            "Commit the lesson",
+            "pool1[q17] = d1 · model=T0 · rules=v2",
+            "Use one record per question and preserve its verifier revision for later removal if a grading bug appears."
+          ]
+        ],
+        "fault": [
+          2,
+          "Replayed write",
+          "existing=pool1[q17]/d1 · duplicate=d1",
+          "Treat the duplicate as an idempotent success and alert on a conflicting trace under the same pool and question key."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "Trace(q17,d3,final=42,rules=v2)",
+        "steps": [
+          [
+            "Read typed root",
+            "root=Mul(6,7) · source=q17",
+            "The trusted prompt determines the starting expression for every candidate."
+          ],
+          [
+            "Read declared claims",
+            "split=[5,2] · products=[31,12] · final=42",
+            "Preserve the draft’s intermediate claims verbatim so replay can detect inconsistencies."
+          ],
+          [
+            "Freeze the record",
+            "q17/d3 → root, split, claims, final, rules=v2",
+            "Pass an immutable record downstream so the parser cannot silently repair a mistaken claim."
+          ]
+        ],
+        "fault": [
+          1,
+          "Missing intermediate",
+          "products=[31] · required=2",
+          "Flag the explanation as incomplete and keep it out of the teaching pool rather than supplying the missing product."
+        ]
+      },
+      {
+        "input": "parseSteps(d3, \"6×5 + 6×2\", claims=[31,12])",
+        "steps": [
+          [
+            "Read typed tokens",
+            "[6,×,5,+,6,×,2] · operands=4",
+            "Accept only bounded integers and the arithmetic operations supported by this exercise."
+          ],
+          [
+            "Build a small tree",
+            "Add(Mul(6,5), Mul(6,2)) · depth=3",
+            "Represent the two products as distinct children so their claims can be checked independently."
+          ],
+          [
+            "Attach claim IDs",
+            "left→step1=31 · right→step2=12 · final=42",
+            "Keep claim order explicit when returning the parsed tree to the rewrite checker."
+          ]
+        ],
+        "fault": [
+          0,
+          "Unsupported operator",
+          "tokens=[6,÷,0] · operator=÷",
+          "Mark the operation unsupported, route the trace to review and verify the supported addition and multiplication cases still pass."
+        ]
+      },
+      {
+        "input": "checkRewrite(root=Mul(6,7), split=[5,2])",
+        "steps": [
+          [
+            "Match shared factors",
+            "left.factor=6 · right.factor=6 · root.factor=6",
+            "Both product nodes must preserve the same multiplicand as the original question."
+          ],
+          [
+            "Reconstruct operand",
+            "left.other + right.other = 5 + 2 = 7",
+            "The summands must reconstruct the original multiplier before any numeric claims can be trusted."
+          ],
+          [
+            "Return obligations",
+            "pass → check products [(6,5,31),(6,2,12)]",
+            "Passing the rewrite establishes equivalence of expressions and leaves the stated product values to verify."
+          ]
+        ],
+        "fault": [
+          0,
+          "Different multiplicand",
+          "left=6×5 · right=7×2 · expected factor=6",
+          "Reject the invalid transformation and verify that an equivalent split with both factors equal to six passes."
+        ]
+      },
+      {
+        "input": "checkValues([(6,5,31),(6,2,12)], final=42)",
+        "steps": [
+          [
+            "Load first claim",
+            "step=1 · lhs=6 · rhs=5 · claimed=31",
+            "Read child nodes in dependency order so a parent cannot hide an incorrect subexpression."
+          ],
+          [
+            "Multiply independently",
+            "expected=6×5=30 · observed=31",
+            "Compute the product from trusted operands rather than using the model’s intermediate answer."
+          ],
+          [
+            "Stop at first mismatch",
+            "error(step=1, expected=30, observed=31)",
+            "Return the earliest discrepancy without allowing the correct final answer to override it."
+          ]
+        ],
+        "fault": [
+          2,
+          "Corrupted final sum",
+          "d1 variant · 30+12=42 · final=41",
+          "After both products pass, compare their sum with the submitted final value and reject this altered draft."
+        ]
+      },
+      {
+        "input": "verdict(d3, gold_ok=true, first_error=step1)",
+        "steps": [
+          [
+            "Collect gate results",
+            "parse=pass · rewrite=pass · values=fail",
+            "Inspect each required check explicitly so a correct answer never substitutes for a valid explanation."
+          ],
+          [
+            "Apply the conjunction",
+            "true AND true AND true AND false → false",
+            "A failed product blocks acceptance even if all other checks passed."
+          ],
+          [
+            "Persist the decision",
+            "reject(q17/d3, bad_product, step=1, rules=v2)",
+            "Store the failed claim with its rule revision so later audits can reproduce the exclusion."
+          ]
+        ],
+        "fault": [
+          0,
+          "Missing verdict",
+          "gold_ok=true · values=unknown",
+          "Withhold the sample and retry the saved trace under the pinned checker, then confirm that no unknown result can enter training."
+        ]
+      }
+    ]
+  ]
+}

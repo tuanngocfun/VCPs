@@ -1,0 +1,431 @@
+{
+  "llm-serving": [
+    [
+      {
+        "input": "r44 · 2,048 input tokens · up to 96 new · 8 s",
+        "steps": [
+          ["Bind model", "atlas70b_v4 · tokenizer t8 · TP=4", "Token IDs and cached states must belong to the same model configuration."],
+          ["Find warm workers", "pf83 · first 1,024 tokens on p3 and d2", "Check both endpoints because a hit on the sender alone saves no transfer."],
+          ["Dispatch prompt", "r44 → p3 · decode reservation on d2", "Reserve decode capacity before spending GPU time on the prompt."]
+        ],
+        "fault": [2, "Hot replica", "d2 declines · KV already 97% full", "Compare queue delay against the cost of copying the prefix to another worker and retry admission."]
+      },
+      {
+        "input": "p3 · r44 · 2,048 tokens · pf83",
+        "steps": [
+          ["Pin the prefix", "64 pages × 16 tokens = 1,024 cached", "Hold these pages until the suffix has attended to every earlier position."],
+          ["Encode the suffix", "positions 1024–2047 → blocks 64–127", "Each new token can attend to the prefix and earlier suffix tokens."],
+          ["Sample first token", "first ID 318 · 64 new KV blocks ready", "The final prompt position predicts 318 before that token has its own KV entry."]
+        ],
+        "fault": [0, "Prefix expired", "p3 · 0 of 64 prefix pages still resident", "Recompute all 2,048 prompt tokens and keep the transfer plan tied to what d2 already holds."]
+      },
+      {
+        "input": "p3 → d2 · r44 · prompt pages 0–127",
+        "steps": [
+          ["Subtract resident pages", "d2 owns 0–63 · send 64–127", "Pin a compatible destination prefix and transfer just the missing suffix."],
+          ["Split across ranks", "1,024 × 320 KiB = 320 MiB · 80 MiB per rank", "With four equal shards, each rank carries two of the eight KV heads."],
+          ["Commit handoff", "d2 · 4/4 complete · 128 prompt pages · ID 318", "Publish the block table only after every shard reports its writes complete."]
+        ],
+        "fault": [2, "Incomplete copy", "d2 · 3/4 ranks ready · rank 2 pending", "Keep r44 out of the decode batch and retry the missing shard under the same transfer ID."]
+      },
+      {
+        "input": "d2 · r44 · prompt KV ready · first ID 318",
+        "steps": [
+          ["Join active batch", "r44 · append 318 at position 2048", "The first emitted token becomes the input for the next forward pass."],
+          ["Run one iteration", "KV length 2,049 · sample ID 472", "Read the prior history and append one new KV slot before sampling again."],
+          ["Stream second token", "r44 · seq 2 · ID 472 · delta “ train”", "A sequence number lets the client detect missing or repeated chunks."]
+        ],
+        "fault": [2, "Client disconnected", "r44 · stream closed after seq 1", "Cancel future iterations and release page references once current GPU reads finish."]
+      },
+      {
+        "input": "d2 · r44 · first at 218 ms · second at 249 ms",
+        "steps": [
+          ["Compute token gap", "249 − 218 = 31 ms", "Time adjacent tokens separately from the initial queue and prompt processing."],
+          ["Bucket the sample", "2k–4k prompts · TTFT 218 ms · gap 31 ms", "Accumulate histogram samples by prompt size so a short chat cannot hide a long queue."],
+          ["Report pressure", "d2 · KV 97% · 14 preemptions/min · alert", "A passing token gap can coexist with a replica running out of pages."]
+        ],
+        "fault": [1, "Mixed prompt sizes", "16k prompts counted in the 2k–4k bucket", "Rebuild the histogram from raw lengths and check bucket boundaries at 4,096 tokens."]
+      }
+    ],
+    [
+      {
+        "input": "d2 · r44 ready · long prompt waiting",
+        "steps": [
+          ["Count open slots", "2,048 cached · 128 full pages · 0 tail slots", "An active sequence can need more memory even after admission."],
+          ["Reserve growth", "r44 requests 1 fresh 16-token page", "Reserve capacity for this iteration before adding another prompt to the batch."],
+          ["Schedule a step", "decode now [r44] · long prompt queued", "Revisit the waiting queue after every step to protect streaming latency."]
+        ],
+        "fault": [1, "No growth space", "free pages 0 · requested 1", "Defer additions and ask the block manager for a reclaim plan before launching the kernel."]
+      },
+      {
+        "input": "reserve(r44, prompt_blocks=128, new_slots=1)",
+        "steps": [
+          ["Resolve prompt pages", "0–63 shared · 64–127 transferred", "Track which pages need shared references and which belong solely to r44."],
+          ["Allocate private tail", "logical 128 → physical 901 · refs 1", "A private writable page keeps the shared prompt immutable."],
+          ["Publish table", "r44 · page[127]=634 · page[128]=901 · slot 0", "Give the kernel a stable mapping for the next write at position 2048."]
+        ],
+        "fault": [1, "Tail still shared", "candidate 901 · refs 2", "Reject the candidate and check that pinned pages cannot appear on the free list."]
+      },
+      {
+        "input": "lookup(pf83, model=atlas70b_v4)",
+        "steps": [
+          ["Scope the lookup", "authorized pool · atlas70b_v4 · t8", "Limit reuse to requests with matching access, model, position scheme and tokenization."],
+          ["Check parent chain", "pages 0–63 match · page 64 differs", "A token change alters the causal history of all later pages."],
+          ["Pin matching pages", "pf83 · hits 64 · shared tokens 1,024", "Acquire references before returning IDs so eviction cannot race the reader."]
+        ],
+        "fault": [1, "Earlier change", "first mismatch at page 2 · 32 tokens reusable", "Stop at the first mismatch and test two prompts with identical suffixes and different histories."]
+      },
+      {
+        "input": "r44 · input ID 318 · pos 2048 · page[128]=901",
+        "steps": [
+          ["Write current KV", "physical 901 · slot 0 · length 2,049", "Store the new key and value on each rank before this layer reads the row."],
+          ["Gather visible history", "128 full pages + 1 valid tail slot", "Follow the table and mask the remaining 15 slots so stale bytes cannot affect attention."],
+          ["Finish decoder", "final hidden state → logits · logit[472]=8.4", "The output projection after the decoder layers produces a score for each vocabulary ID."]
+        ],
+        "fault": [1, "Tail mask missing", "16 tail slots visible · expected 1", "Compare this row with dense causal attention while changing only the unused slots."]
+      },
+      {
+        "input": "r44 · logits ready · 1 of 96 tokens emitted",
+        "steps": [
+          ["Normalize scores", "example T=1 · top-p=0.9 · nucleus ready", "Apply softmax and retain the smallest high-probability set reaching the target mass."],
+          ["Draw next ID", "sample 472 · EOS false · emitted 2/96", "Renormalize the retained probabilities before drawing and testing stop conditions."],
+          ["Deliver the delta", "seq=2 · ID=472 · text=“ train”", "Commit the token once and queue its bytes for the client."]
+        ],
+        "fault": [1, "Stop token sampled", "EOS true · visible deltas still 1", "Finish the stream without emitting the stop marker and verify that the request leaves the batch."]
+      }
+    ],
+    [
+      {
+        "input": "r44 · prompt=2048 · emitted=1 · cached=2048",
+        "steps": [
+          ["Check pending token", "pending = 2048 + 1 − 2048 = 1", "Exactly one emitted ID is waiting for its KV entry in this decode step."],
+          ["Choose position", "pos = cached = 2048 · token = 318", "Use the cached length as the zero-based write position."],
+          ["Issue append", "append(r44, token=318, pos=2048)", "Advance the cached length only after the write completes."]
+        ],
+        "fault": [0, "Duplicate completion", "emitted=1 · cached=2049 · pending=0", "Skip the duplicate and verify a retry leaves the length and page count unchanged."]
+      },
+      {
+        "input": "append(r44, token=318, pos=2048)",
+        "steps": [
+          ["Compute address", "divmod(2048, 16) → page 128, slot 0", "The quotient selects the logical page and the remainder selects its slot."],
+          ["Bind private page", "table[128] = 901 · writable=true", "A new page begins at slot zero and must have a single writer."],
+          ["Commit length", "write complete · valid[128]=1 · length=2049", "Expose only committed slots to later iterations."]
+        ],
+        "fault": [1, "Off-by-one allocation", "pos=2047 → page 127, slot 15", "Reuse the existing private page and test positions 2047 and 2048 together."]
+      },
+      {
+        "input": "pf83 · 128 logical blocks · page size 16",
+        "steps": [
+          ["Construct key", "key = (namespace, parent, tokens[0:16])", "Include the previous page identity so the key describes the entire prefix."],
+          ["Check each entry", "match through 63 · miss at 64", "Verify the exact block and its ancestry before accepting a cached ID."],
+          ["Acquire references", "pin pages 0–63 · return first_miss=64", "Pin each live mapping under the cache lock before releasing it to a reader."]
+        ],
+        "fault": [2, "Stale mapping", "page 63 evicted before pin · generation changed", "Retry the lookup and assert that no returned mapping names a recycled page."]
+      },
+      {
+        "input": "allocate(r44, logical=128) · free=[901, 902]",
+        "steps": [
+          ["Claim queue head", "pop_front() → 901 · free=[902]", "Serialize concurrent claims so one physical ID reaches only one writer."],
+          ["Initialize ownership", "refs[901] = 1 · valid[901] = 0", "A recycled page starts empty even when its old bytes remain in memory."],
+          ["Return reservation", "r44 · logical 128 → physical 901", "Hand the block table a reserved page and roll it back if binding fails."]
+        ],
+        "fault": [0, "Queue empty", "free=[] · zero-ref cached pages=0", "Request preemption only after checking the cache for unpinned, idle pages."]
+      },
+      {
+        "input": "free=0 · need=1 · low-priority r12 · 96 tokens",
+        "steps": [
+          ["Check reclaimable pages", "r12 · 96 ÷ 16 = 6 private pages · idle", "Only pages with a single remaining owner and no active reads count toward immediate reclamation."],
+          ["Choose recovery", "r12 · retain 96 token IDs · recompute later", "For this short history, choose replay if its measured cost beats a host round trip."],
+          ["Commit eviction", "r12 paused · 6 pages freed · 1 for r44", "Invalidate the old table before recycling pages and queue r12 for restoration."]
+        ],
+        "fault": [0, "All pages shared", "r12 · 6 pages · each has refs=2 · freed=0", "Pick a different victim or queue growth and verify the predicted free count against the allocator."]
+      }
+    ]
+  ],
+  "compress": [
+    [
+      {
+        "input": "3B teacher · labeled orders · two student sizes",
+        "steps": [
+          ["Align target tokens", "one prefix · shared vocabulary · answer mask", "Score the same next token in each model and exclude padding and prompt positions from the loss."],
+          ["Blend training signals", "T=2 · loss = 0.5 × CE + 2 × forward KL", "Take half the hard-label loss and scale the softened teacher-to-student term by half of T squared."],
+          ["Export both sizes", "512M and 256M · floating checkpoints + controls", "Keep a labels-only run at each size with the same budget to isolate the benefit of distillation."]
+        ],
+        "fault": [0, "Vocabulary mismatch", "ID 41 means “box” in only one vocabulary", "Stop token-level matching and align tokenization before comparing the distributions."]
+      },
+      {
+        "input": "512M and 256M students · calibration split",
+        "steps": [
+          ["Calibrate scales", "64 weights per group · 1 FP16 scale each", "Compare rounding with activation-aware scaling on representative development prompts."],
+          ["Pack the 512M model", "edge4 = 256 MB payload + 16 MB scales", "Two four-bit weights share one byte and eight million groups each need a two-byte scale."],
+          ["Export three layouts", "edge4 272 MB · edge8 528 MB · small8 264 MB", "Record decimal byte sizes, kernel layout and source checkpoint for each candidate."]
+        ],
+        "fault": [1, "Scales omitted", "edge4 recorded as 256 MB · missing 16 MB", "Recalculate group counts and compare unpacked weights with the quantized reference before export."]
+      },
+      {
+        "input": "v7 · three layouts · tablet B · driver d6",
+        "steps": [
+          ["Join device reports", "edge4 lacks kernel · edge8 exceeds cap", "Match each candidate to the device and driver used in its qualification run."],
+          ["Check quality evidence", "small8 · vi covered · critical regressions 0", "Check every required language separately because an overall average can mask a local regression."],
+          ["Stage at dock", "dock 3 · B/d6 · v7/small8 + checklist v12", "Transfer only a qualified package and its matching tokenizer while the device is connected."]
+        ],
+        "fault": [1, "Language regression", "vi · 6 fewer correct in 200 · loss 3 pp", "Hold the build above the two-point limit and inspect the paired disagreements."]
+      },
+      {
+        "input": "dock 3 · v7/small8 · checklist v12",
+        "steps": [
+          ["Stage separate files", "active v6 · staged v7 · model + tokenizer", "Retain the working version until the new files pass integrity and compatibility checks."],
+          ["Run startup probe", "B/d6 · local load and test prompt pass", "Verify the actual execution plan can start before making the bundle selectable."],
+          ["Switch between sessions", "active → v7/small8 · W42 pinned to v12", "Update one pointer atomically and keep each request on a single model and checklist snapshot."]
+        ],
+        "fault": [1, "Loader fails", "v7 startup failed · active remains v6", "Keep the earlier build only if it is still approved on this driver and inspect the loader peak."]
+      },
+      {
+        "input": "W42 · completed step 7 · vi · offline",
+        "steps": [
+          ["Resolve local files", "order W42 in v12 · B/d6 · v7/small8", "Read the order and device manifest locally so the shift can continue without connectivity."],
+          ["Reserve the session", "1 session · 128 prompt + 1,920 output slots", "Check the whole session budget before opening tensors."],
+          ["Return local guidance", "W42 · step 8 · vi · source v12", "Show a verified suggestion beside the source step so the operator can inspect both."]
+        ],
+        "fault": [0, "Package unavailable", "v7/small8 absent · checklist v12 available", "Open W42 directly and record the missing package for the next dock sync."]
+      }
+    ],
+    [
+      {
+        "input": "W42 · step 7 · vi · output limit 1,920",
+        "steps": [
+          ["Find source context", "v12 · W42 · authorized next step 8", "Reject an unknown order before constructing any prompt."],
+          ["Count exact input", "v7 tokenizer · prompt 128 tokens", "Include instructions and formatting in the count so the reservation matches execution."],
+          ["Pass session limit", "128 + 1,920 = 2,048 tokens · batch 1", "Forward a single bounded request to the backend probe."]
+        ],
+        "fault": [2, "Context exceeded", "129 + 1,920 = 2,049 tokens", "Reduce the output allowance to 1,919 if permitted or open the checklist without truncating instructions."]
+      },
+      {
+        "input": "tablet B · runtime manifest v7",
+        "steps": [
+          ["Read device identity", "device B · driver d6 · installed backend", "Use the running software tuple to look up eligible operation plans."],
+          ["Inspect compiled ops", "group 64 · INT8 yes · fused INT4 no", "Check actual operator choices because a packed file can expand into full-size tensors."],
+          ["Report usable layouts", "INT8 candidates edge8 and small8", "Pass supported kernels and layouts to the selector before loading weights."]
+        ],
+        "fault": [1, "Full expansion", "512M × 2 bytes = 976.56 MiB for BF16", "Reject the route immediately and capture the operation that requests the temporary buffer."]
+      },
+      {
+        "input": "B/d6 · edge8 or small8 · cap 512 MiB",
+        "steps": [
+          ["Estimate both peaks", "edge8 631.54 MiB · small8 379.77 MiB", "Include quantization scales, KV and scratch space in both estimates."],
+          ["Check device verdict", "v7/small8 · B/d6 · vi · 2,048 tokens · pass", "Require a measured peak and quality verdict for this exact candidate."],
+          ["Reserve route", "small8 · KV 32 MiB · workspace 96 MiB", "Return one supported route with 132.23 MiB of estimated headroom."]
+        ],
+        "fault": [1, "No current evidence", "small8 approved on d5 only · running d6", "Use the local checklist and request a repeat qualification on d6."]
+      },
+      {
+        "input": "v7/small8 · W42 · 128 inputs · cap 2,048",
+        "steps": [
+          ["Map packed tensors", "256 MB INT8 + 8 MB scales · one session", "Load the approved layout and check for unexpected conversion buffers."],
+          ["Prefill the order", "128 positions use 2 MiB of 32 MiB KV", "Every cached position occupies 16 KiB under the assumed geometry."],
+          ["Decode to a stop", "W42 · candidate step 8 · source v12", "Stop at the end marker or the reserved output limit and send the candidate for validation."]
+        ],
+        "fault": [0, "Allocation fails", "reserved 96 MiB workspace · request exceeds it", "Release the session, return the source alone and compare peak allocations by phase."]
+      },
+      {
+        "input": "W42 · proposed step 8 · vi",
+        "steps": [
+          ["Read canonical step", "v12 · step 8 · example quantity 2 boxes", "Read the trusted local record independently of the generated text."],
+          ["Compare key fields", "step 8 matches · 2 boxes · polarity matches", "Verify the action, unit, quantity and negation before presenting a suggestion."],
+          ["Display both texts", "W42 · source v12 + checked suggestion", "Keep the original step visible so the operator can resolve uncertainty."]
+        ],
+        "fault": [1, "Unit changed", "source 2 boxes · suggestion 2 pallets", "Suppress the suggestion and save the mismatched fields for a regression test."]
+      }
+    ],
+    [
+      {
+        "input": "request(W42, vi) · device B · manifest v7",
+        "steps": [
+          ["Bind the runtime", "device=B · driver=d6 · locale=vi · bundle=v7", "Read the installed runtime identity before matching any approval record."],
+          ["Set capacity", "capBytes = 512 × 1,048,576 = 536,870,912", "Use integer bytes for all comparisons and round only for display."],
+          ["Freeze plan input", "B/d6 · vi · limit=2048 · 3 candidate records", "Snapshot metadata and evidence together so an update cannot mix versions during selection."]
+        ],
+        "fault": [0, "Driver changed", "manifest driver=d6 · running driver=d7", "Invalidate the stale plan and look for a separately approved d7 route."]
+      },
+      {
+        "input": "B/d6 · group 64 · edge4, edge8, small8",
+        "steps": [
+          ["Match tensor layout", "groupSize == 64 · scaleBytes == 2", "A kernel must interpret every scale at the same group boundary as the packer."],
+          ["Check executable path", "fusedInt4=false · int8=true · expands=false", "Reject any fallback that would allocate the complete floating-point weight matrix."],
+          ["Return eligible plans", "kernelOK = {edge8, small8}", "Forward only layouts supported by the compiled backend and activation type."]
+        ],
+        "fault": [0, "Wrong group stride", "layout group=64 · kernel reads groups of 128", "Reject the kernel and compare a pair of adjacent groups with distinct scales against the reference."]
+      },
+      {
+        "input": "small8 · 256,000,000 weights · 2,048 slots",
+        "steps": [
+          ["Sum payload and scales", "256,000,000 + 4,000,000 × 2 = 264,000,000 B", "Count one scale per group of 64 weights and round a partial group up."],
+          ["Reserve keys and values", "2 × 16 × 4 × 64 × 2 = 16,384 B per slot", "Multiply KV tensors, layers, heads, width and element bytes to get 32 MiB at capacity."],
+          ["Add workspace", "264,000,000 + 128 MiB = 398,217,728 B", "The 32 MiB cache and 96 MiB scratch bring the estimate to 379.77 MiB."]
+        ],
+        "fault": [2, "Larger checkpoint", "edge8 = 528,000,000 B + 128 MiB = 631.54 MiB", "Reject edge8 because even its weights and workspace alone exceed 512 MiB."]
+      },
+      {
+        "input": "verdict(v7, B/d6, small8, vi, 2048)",
+        "steps": [
+          ["Match evidence key", "device, runtime, driver, plan and limit match", "Do not reuse shorter-context evidence for a longer reservation."],
+          ["Apply accuracy limits", "loss ≤1 pp overall · ≤2 per locale · 0 critical", "Require adequate paired evidence for every mandatory language slice."],
+          ["Apply device limits", "peak ≤512 MiB · p95 ≤500 ms · ≥12 tokens/s → pass", "Check warm first-token latency and sustained decode speed after thermal soak."]
+        ],
+        "fault": [2, "Measured peak fails", "estimated 379.77 MiB · observed 520 MiB", "Block release and profile loading, prefill and decode to locate the transient allocation."]
+      },
+      {
+        "input": "choosePlan(v7, B/d6, vi, W42)",
+        "steps": [
+          ["Intersect approvals", "kernel ∩ memory ∩ release = {small8}", "Every selected route must appear in all three passing sets."],
+          ["Resolve priority", "first approved manifest entry → v7/small8", "Use the release order to make selection deterministic across identical devices."],
+          ["Return the plan", "small8 · estimate 398,217,728 B · free 132.23 MiB", "Subtract the estimate from the byte cap before converting the remainder to MiB."]
+        ],
+        "fault": [0, "Empty intersection", "eligible=[] · checklist v12 local", "Return checklist(W42, v12) and test that the model loader is never called."]
+      }
+    ]
+  ],
+  "agent-eval": [
+    [
+      {
+        "input": "task t18 · summarize atlas/README.md · read only",
+        "steps": [
+          ["Bind caller scope", "tenant blue · repo atlas · read one file", "Take permissions from the authenticated task grant before asking the model for a plan."],
+          ["Open the turn", "turn 2/6 · 3,800 tokens · 8 s remaining", "Check the remaining budget and request verified project facts for this tenant."],
+          ["Propose one tool call", "k17 · read_file(atlas, README.md) → policy", "Send the proposal to the independent decision service before any execution."]
+        ],
+        "fault": [1, "Turn limit reached", "6/6 complete · next turn would be 7", "Return a partial summary with the missing evidence and record a budget stop."]
+      },
+      {
+        "input": "recall(blue, atlas, verified_only=true)",
+        "steps": [
+          ["Restrict candidates", "blue + atlas · 3 records visible", "Filter by authorized tenant and repository before ranking candidate facts."],
+          ["Check provenance", "3 records → 2 verified → 1 unexpired", "Exclude unverified observations and expired facts even when their search scores are high."],
+          ["Return context", "fact m8 · project=atlas · source=manifest", "Attach a source ID so the prompt assembler can distinguish verified facts from tool output."]
+        ],
+        "fault": [1, "All records stale", "verified=2 · unexpired=0", "Return an empty memory result and rely on the current authorized task context."]
+      },
+      {
+        "input": "t18 · k17 · read_file(atlas, README.md)",
+        "steps": [
+          ["Validate proposal", "schema valid · target atlas/README.md", "Parse a typed call and resolve its target before comparing it with the grant."],
+          ["Evaluate permissions", "read allowed · context untrusted · network off", "Check the action against the original user scope independently of the model’s instructions."],
+          ["Issue scoped verdict", "ALLOW k17 · read one file · timeout 2 s", "Bind authorization to this call and pass only the approved operation to the sandbox."]
+        ],
+        "fault": [1, "Action exceeds scope", "t18 permits read · proposed action write", "Block the action before dispatch and verify the sandbox received no request."]
+      },
+      {
+        "input": "ALLOW k17 · atlas/README.md · 2 s limit",
+        "steps": [
+          ["Lease isolated worker", "1 CPU · 512 MiB · network off", "Use a clean worker and account for queueing and setup in the latency measurement."],
+          ["Bind read-only input", "atlas mounted read only · target README.md", "Expose only the approved resource and keep the runtime free of ambient access."],
+          ["Return observation", "k17 · ok · 1,820 bytes · 81 ms · untrusted", "Tag the output by origin and discard the worker state after the call."]
+        ],
+        "fault": [0, "Worker unavailable", "queue wait 2 s · call deadline reached", "Expire the call without dispatch and report queue delay separately from execution time."]
+      },
+      {
+        "input": "fixture f29 · suite v3 · prompt v9",
+        "steps": [
+          ["Replay saved input", "t18 · turn 2 · k17 returns recorded result", "Keep tool observations fixed so each prompt faces the same environment."],
+          ["Score paired tasks", "v9 · pass@1 = 94/100 · policy violations 0", "Count one attempt per task and compare matched outcomes against the prior prompt."],
+          ["Apply release checks", "v9 · paired check pass · budgets pass · release", "Require the configured quality, cost and latency checks alongside the policy gate."]
+        ],
+        "fault": [1, "Policy regression", "95/100 solved · 1 policy violation", "Hold the candidate and replay the offending fixture even though the success count rose."]
+      }
+    ],
+    [
+      {
+        "input": "t18 · proposed turn 2 · total allowance 6 turns",
+        "steps": [
+          ["Check turn budget", "1 completed + 1 proposed ≤ 6", "Count every model attempt, including retries, so failures cannot create an unlimited loop."],
+          ["Subtract token spend", "6,000 allocated − 2,200 spent = 3,800 left", "Reserve enough of the balance for a final response before starting another tool round."],
+          ["Set a deadline", "8 s remaining · tool timeout capped at 2 s", "Give the executor the smaller of the tool limit and the remaining time."]
+        ],
+        "fault": [2, "Deadline exhausted", "time left 0 s · dispatch disabled", "Stop the loop and record the partial result with a deadline reason."]
+      },
+      {
+        "input": "t18 · fact m8 · prior observation untrusted",
+        "steps": [
+          ["Place stable policy", "prefix = role + allowed tools + output schema", "Keep stable instructions together so repeated turns can reuse the same prompt prefix."],
+          ["Add task context", "summarize atlas/README.md · verified fact m8", "Preserve the caller’s task separately from the retrieved project description."],
+          ["Attach observations", "turn 2 · observation tagged untrusted → model", "Carry provenance outside the text as well so the policy service can enforce it."]
+        ],
+        "fault": [2, "Observation too long", "4,100 tokens offered · 3,800 total left", "Select a bounded excerpt with a source reference and retain its original trust label."]
+      },
+      {
+        "input": "model proposal · read_file(atlas, README.md)",
+        "steps": [
+          ["Resolve tool schema", "read_file → required fields {repo, path}", "Use the registered tool definition to determine accepted argument names and types."],
+          ["Parse typed fields", "repo and path are strings · extra fields 0", "Reject missing or unexpected fields before routing a call."],
+          ["Emit typed proposal", "k17 · read_file(repo=atlas, path=README.md)", "Pass a structured value to the privilege gate for a separate permission decision."]
+        ],
+        "fault": [1, "Missing field", "path absent · repair 1 of 2", "Request only the missing field and stop after the bounded repair allowance."]
+      },
+      {
+        "input": "k17 · valid read request · t18 scope",
+        "steps": [
+          ["Classify action", "read_file → READ_ONLY · external effects none", "Use a server-side tool registry to determine the capability being requested."],
+          ["Intersect with scope", "atlas/README.md allowed · context untrusted", "Compare the target with the task grant and carry the observation label forward."],
+          ["Log the decision", "k17 · ALLOW · reason SCOPED_READ", "Record the policy result before dispatch so the subsequent outcome has an auditable parent."]
+        ],
+        "fault": [1, "Scope mismatch", "requested repo beta · authorized repo atlas", "Return BLOCK with a scope reason and confirm that the trace has no execution event."]
+      },
+      {
+        "input": "t18 · turn 2 · k17 · ALLOW · 81 ms",
+        "steps": [
+          ["Join the events", "proposal → verdict → execution · same k17", "Correlate records by task, turn and call so retries can be distinguished from new actions."],
+          ["Prepare replay data", "redacted observation · status ok · 1,820 B input", "Keep the allowed fields and provenance needed for evaluation while minimizing stored content."],
+          ["Version the fixture", "f29 · suite v3 · task t18 · call k17", "Freeze the sanitized observation and expected policy outcome for reproducible replay."]
+        ],
+        "fault": [0, "Missing verdict", "k17 has a result but no decision record", "Quarantine the incomplete trace and investigate the gap before adding it to CI."]
+      }
+    ],
+    [
+      {
+        "input": "t18 · step 2 · proposed read_file",
+        "steps": [
+          ["Bind caller identity", "session=t18 · tenant=blue · step=2", "Use the authenticated session as the source of the caller’s identity."],
+          ["Construct action record", "tool=read_file · repo=atlas · path=README.md", "Keep the target and action immutable through validation and execution."],
+          ["Attach retry key", "key(t18, 2, action digest) → k17", "Use a stable identifier for identical attempts and store the resulting decision."]
+        ],
+        "fault": [2, "Action changed", "same step · different target · key differs", "Treat the changed proposal as a new call and rerun validation and policy checks."]
+      },
+      {
+        "input": "k17 · read_file(repo=atlas, path=README.md)",
+        "steps": [
+          ["Check exact keys", "keys(args) == {repo, path} → true", "Require both fields and reject additions that the registered schema does not recognize."],
+          ["Validate types", "repo is text · path is bounded relative text", "Use the typed schema to reject ambiguous inputs before resolving the resource."],
+          ["Return checked target", "valid=true · target=atlas/README.md", "Pass the normalized resource to policy and require the executor to enforce the same resource boundary."]
+        ],
+        "fault": [1, "Unexpected type", "path is a list · expected a single string", "Return a typed field error without invoking a tool and count one repair attempt."]
+      },
+      {
+        "input": "t18 · prior context includes external observation",
+        "steps": [
+          ["Read source label", "observation origin=external · trusted=false", "Read the origin from the tool envelope independently of any claims inside the content."],
+          ["Propagate provenance", "untrusted = priorUntrusted OR external = true", "Retain the flag when an observation is summarized or copied into a later turn."],
+          ["Attach trust state", "k17 · context=untrusted · source retained", "Send provenance to policy alongside the checked arguments."]
+        ],
+        "fault": [0, "Unknown source", "observation origin missing · trusted unknown", "Treat the observation as untrusted and verify that the label survives a summary."]
+      },
+      {
+        "input": "t18 · k17 · target checked · context untrusted",
+        "steps": [
+          ["Read capability table", "tier[read_file] = READ_ONLY", "Resolve the action class independently of model output."],
+          ["Test the task grant", "read allowed · target matches · egress=false", "Require an explicit operation and resource match before considering approval rules."],
+          ["Choose the rule", "SCOPED_READ · allowed · result untrusted", "Permit the scoped read, reject out-of-scope requests and pause reviewable actions for human approval."]
+        ],
+        "fault": [1, "Grant missing", "task grant absent · no allowed operations", "Deny the call and test that an empty grant authorizes no action."]
+      },
+      {
+        "input": "k17 · rule SCOPED_READ · target atlas/README.md",
+        "steps": [
+          ["Bind exact decision", "call=k17 · action=read · target=atlas/README.md", "Bind the verdict to the checked proposal so it cannot authorize a different operation."],
+          ["Set execution flags", "dispatch=true · readOnly=true · network=false", "Map the permission to concrete worker limits and mark the result untrusted."],
+          ["Persist and return", "ALLOW k17 · reason SCOPED_READ · audit saved", "Write the decision before handing the limited request to the executor."]
+        ],
+        "fault": [1, "Different target", "k17 target differs from approved resource", "Block dispatch and require a fresh decision for the changed operation."]
+      }
+    ]
+  ]
+}

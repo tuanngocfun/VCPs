@@ -1,0 +1,1196 @@
+{
+  "music": [
+    [
+      {
+        "input": "closed_window(d80, shown=t4, played=36s)",
+        "steps": [
+          [
+            "Build labels",
+            "d80 · tap=true · 36s ≥ 30s → qualified=1",
+            "Join a deliberate play to a rendered tile and count each playback once."
+          ],
+          [
+            "Freeze features",
+            "history_cutoff < shown_at(d80) · dim=128",
+            "Use only earlier listening history so the play being predicted cannot enter the input."
+          ],
+          [
+            "Publish matched models",
+            "bundle=b8 · encoder=v5 · index=i5 · ranker=r3",
+            "Export track vectors from the tower paired with the listener encoder and test the ranker on a fixed shortlist."
+          ]
+        ],
+        "fault": [
+          0,
+          "Missing impression",
+          "d80 · decision=yes · rendered=unknown",
+          "Exclude it from response labels and compare impression loss by experiment arm."
+        ]
+      },
+      {
+        "input": "stage(b8, encoder=v5, index=i5, ranker=r3)",
+        "steps": [
+          [
+            "Check dimensions",
+            "v5.output=128 · i5.width=128 · r3.inputs=16",
+            "Verify vector and feature shapes against the manifest before a live query."
+          ],
+          [
+            "Warm candidate release",
+            "test_vector(v5) → i5 · finite scores=true",
+            "Probe the new index beside the previous one so a cold load cannot stall the first listener."
+          ],
+          [
+            "Activate for one arm",
+            "arm=B → b8 · rollback=b7",
+            "Switch a single version pointer so encoder, search and scoring move together."
+          ]
+        ],
+        "fault": [
+          0,
+          "Encoder mismatch",
+          "i5.encoder=v4 · request.encoder=v5",
+          "Reject the bundle even if widths match and replay a known query against the previous release."
+        ]
+      },
+      {
+        "input": "search(u7_v5, index=i5, top_k=200, timeout=30ms)",
+        "steps": [
+          [
+            "Check query space",
+            "encoder=v5 · width=128 · index=i5",
+            "Compare the query version to the track embedding space before measuring similarity."
+          ],
+          [
+            "Search a short list",
+            "10M tracks → up to 200 nearest IDs",
+            "Use an approximate index to reduce the number of tracks scored by the downstream ranker."
+          ],
+          [
+            "Return versioned hits",
+            "i5 · hits=[t12, t54, …] · count≤200",
+            "Keep the index version so offline replay can measure which tracks retrieval omitted."
+          ]
+        ],
+        "fault": [
+          1,
+          "Retrieval timeout",
+          "elapsed=30ms · personalized_hits=[]",
+          "Use regional candidates and monitor fallback rate and exact-search recall on sampled requests."
+        ]
+      },
+      {
+        "input": "choose(u7, CH, session=s9, deadline=100ms)",
+        "steps": [
+          [
+            "Pin release",
+            "arm=B · bundle=b8 · recent=[t4, t9]",
+            "Bind the request to one release and bound the session read to 10 ms."
+          ],
+          [
+            "Build shortlist",
+            "v5 → i5 · limit=200 · search_budget=30ms",
+            "Encode the recent session once and reserve time for the policy after retrieval."
+          ],
+          [
+            "Return eligible track",
+            "decision=d81 · track=t12 · bundle=b8",
+            "Apply ranker and policy within 40 ms, leaving 20 ms for other server work in this example."
+          ]
+        ],
+        "fault": [
+          2,
+          "Deadline exhausted",
+          "remaining=0ms · reason=timeout",
+          "Return an empty tile and retain the eligible open when auditing total qualified plays."
+        ]
+      },
+      {
+        "input": "recent(listener=u7, session=s9, market=CH)",
+        "steps": [
+          [
+            "Read session key",
+            "key=(u7,s9) · events=[t4,t9]",
+            "Bind history to this listener and session to avoid borrowing another session’s recent intent."
+          ],
+          [
+            "Check freshness",
+            "updated=09:59:58 · request=10:00:00 · age=2s",
+            "Check the update timestamp against the configured freshness limit before using recent events."
+          ],
+          [
+            "Return ordered context",
+            "recent=[t4,t9] · market=CH · age=2s",
+            "Preserve playback order so the encoder sees t9 as the latest event."
+          ]
+        ],
+        "fault": [
+          0,
+          "Read timeout",
+          "elapsed=10ms · history=unavailable",
+          "Serve a cached CH candidate list under the same rights checks and count timeouts separately from new listeners."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "open_home(listener=u7, session=s9, market=CH)",
+        "steps": [
+          [
+            "Validate context",
+            "listener=u7 · market=CH · session=s9",
+            "A market is required to check licenses before returning a track."
+          ],
+          [
+            "Resolve assignment",
+            "assignment(u7)=B · bundle(B)=b8",
+            "Use listener-level assignment so revisiting Home does not switch experiment arms."
+          ],
+          [
+            "Pass remaining budget",
+            "mix(s9, CH, retrieval_ms=30, bundle=b8)",
+            "Set one absolute deadline and cap retrieval so later filters have time to run."
+          ]
+        ],
+        "fault": [
+          0,
+          "Missing market",
+          "market=null · status=no_selection",
+          "Leave the tile empty and count missing market fields by client version."
+        ]
+      },
+      {
+        "input": "mix(search=[t12,t54], CH=[t12,t39])",
+        "steps": [
+          [
+            "Merge by track ID",
+            "t12 → {search,CH} · t39 → CH · t54 → search",
+            "Retain every source while preventing duplicate tracks from gaining extra sampling chances."
+          ],
+          [
+            "Gather features",
+            "3 unique IDs × 16 features = 48 values",
+            "Read item features in a batch to avoid one network round trip per row."
+          ],
+          [
+            "Bind rows to IDs",
+            "score(r3, ids=[t12,t39,t54], shape=3×16)",
+            "Keep an explicit ID vector so the three scores can be mapped back to the right tracks."
+          ]
+        ],
+        "fault": [
+          1,
+          "Feature row missing",
+          "ids=[t12,t39,t54] · rows=[t12,t54]",
+          "Drop the incomplete row by ID, track missingness and verify t54 never receives t39’s score."
+        ]
+      },
+      {
+        "input": "score(r3, ids=[t12,t39,t54], features=3×16)",
+        "steps": [
+          [
+            "Validate columns",
+            "r3.schema=16 · rows=3 · finite=true",
+            "Verify column order as well as width so a swapped feature cannot silently change predictions."
+          ],
+          [
+            "Predict conditional play",
+            "p(play≥30s after tap | shown) · 3 estimates",
+            "Train against observed displays with a closed listening window so unseen tracks do not become negatives."
+          ],
+          [
+            "Zip scores to tracks",
+            "t12=0.81 · t39=0.69 · t54=0.86",
+            "These are separate estimates of qualified play given display and need not sum to one."
+          ]
+        ],
+        "fault": [
+          2,
+          "Invalid prediction",
+          "t39.score=NaN · valid_rows=2",
+          "Remove the invalid row before ordering and test finite outputs for every release."
+        ]
+      },
+      {
+        "input": "choose(CH, {t12:0.81,t39:0.69,t54:0.86})",
+        "steps": [
+          [
+            "Enforce rights",
+            "t54=expired · allowed=[t12,t39]",
+            "Discard the highest score when its license has expired, even on fallback requests."
+          ],
+          [
+            "Apply repeat policy",
+            "recent=[t4,t9] · top=t12 · eligible=2",
+            "Adjust only eligible tracks for repetition and break equal scores deterministically."
+          ],
+          [
+            "Sample and log mass",
+            "d81 · t12 · p(select)=0.975 · ε=0.05",
+            "The top item can win both the greedy branch and a uniform draw among two tracks."
+          ]
+        ],
+        "fault": [
+          0,
+          "Rights unavailable",
+          "verified=[] · reason=rights_unknown",
+          "Skip sampling and alert on a rise in empty tiles caused by uncertain rights."
+        ]
+      },
+      {
+        "input": "record(d81, t12, score=0.81, propensity=0.975)",
+        "steps": [
+          [
+            "Freeze decision context",
+            "d81 · s9 · b8 · pool=[t12,t39] · t54=expired",
+            "Capture the effective candidate set and versions so a later policy replay uses the original choices."
+          ],
+          [
+            "Write once",
+            "key=d81 · selected=t12 · fallback=false",
+            "Deduplicate logging retries while keeping exposure and playback as distinct later events."
+          ],
+          [
+            "Return attribution ID",
+            "response={track:t12, decision:d81}",
+            "The app attaches d81 to the impression and play event e6 so 43 seconds can be attributed later."
+          ]
+        ],
+        "fault": [
+          1,
+          "Duplicate write",
+          "existing=d81/t12 · retry=d81/t12",
+          "Acknowledge identical writes once and flag conflicting choices for the same decision ID."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "choose(ctx=CH/u7, scores=3, eps=0.05, rng)",
+        "steps": [
+          [
+            "Check policy inputs",
+            "0 ≤ eps=0.05 ≤ 1 · finite_scores=3/3",
+            "Reject nonfinite scores or an exploration probability outside the unit interval."
+          ],
+          [
+            "Freeze request context",
+            "ctx={listener:u7, market:CH, session:s9}",
+            "Pass a single context to every eligibility test so all tracks use the same request attributes."
+          ],
+          [
+            "Dispatch filter",
+            "filter(u7, CH, [t12,t39,t54])",
+            "Send all sources through the same eligibility function before any random choice."
+          ]
+        ],
+        "fault": [
+          0,
+          "Invalid exploration",
+          "eps=1.2 · valid=false",
+          "Reject the configuration, retain the last valid policy and test both endpoints 0 and 1."
+        ]
+      },
+      {
+        "input": "allow(track, market=CH, listener=u7, at=now)",
+        "steps": [
+          [
+            "Read license interval",
+            "t54.ends_at ≤ now · t12,t39 current",
+            "Use an exclusive end time so a track expires exactly at its cutoff."
+          ],
+          [
+            "Check account blocks",
+            "blocked(u7) ∩ {t12,t39} = ∅",
+            "Combine account restrictions and current market rights before scoring any repeat penalty."
+          ],
+          [
+            "Emit reasoned verdicts",
+            "allowed=[t12,t39] · rejected={t54:expired}",
+            "Return explicit reasons so a drop in availability is separable from a ranking change."
+          ]
+        ],
+        "fault": [
+          0,
+          "Unknown entitlement",
+          "rights(t39)=unknown · allow(t39)=false",
+          "Exclude t39 and verify a missing entitlement never turns into permission."
+        ]
+      },
+      {
+        "input": "build([(t12,0.81),(t39,0.69)], repeats=[])",
+        "steps": [
+          [
+            "Enforce uniqueness",
+            "unique_ids=2 · rows=2",
+            "Index by track ID so the uniform branch has one entry per permitted song."
+          ],
+          [
+            "Adjust scores",
+            "t12=0.81−0 · t39=0.69−0",
+            "Apply the repeat penalty after hard exclusions and preserve raw predictions for calibration."
+          ],
+          [
+            "Order with tie break",
+            "sort(-score, id) → [t12,t39] · K=2",
+            "A stable ID tie break gives every replay the same greedy winner."
+          ]
+        ],
+        "fault": [
+          2,
+          "No survivors",
+          "K=0 · decision=no_selection",
+          "Stop before computing a probability and assert the random source is never called."
+        ]
+      },
+      {
+        "input": "pick(pool=[t12,t39], eps=0.05, draw=0.72)",
+        "steps": [
+          [
+            "Choose branch",
+            "0.72 ≥ 0.05 → greedy → t12",
+            "A draw below epsilon instead triggers a separate uniform draw over both IDs."
+          ],
+          [
+            "Compute policy masses",
+            "t12=0.95+0.025 · t39=0.025",
+            "Include the chance of a uniform pick also landing on the greedy winner."
+          ],
+          [
+            "Return selected mass",
+            "pick=t12 · p=0.975 · sum=1.000",
+            "Log the unconditional selection probability within this pool even after observing the branch."
+          ]
+        ],
+        "fault": [
+          1,
+          "One eligible item",
+          "K=1 · p(top)=0.95+0.05=1",
+          "Return the single permitted track with probability one and test both branches."
+        ]
+      },
+      {
+        "input": "Decision(d81, t12, p=0.975, K=2, bundle=b8)",
+        "steps": [
+          [
+            "Check membership",
+            "t12 ∈ {t12,t39} · K=2",
+            "Reject a chosen ID that does not appear in the final eligible pool."
+          ],
+          [
+            "Verify probability",
+            "p=0.975 · expected=1−0.05+0.05/2",
+            "Recompute the probability from the effective policy so the play estimate 0.81 cannot replace it."
+          ],
+          [
+            "Serialize event",
+            "d81 · t12 · K=2 · p=0.975 · b8 · policy=p1",
+            "Persist the model and policy identifiers with the decision for attribution and replay."
+          ]
+        ],
+        "fault": [
+          1,
+          "Score used as mass",
+          "logged=0.81 · expected=0.975",
+          "Quarantine the bad probability for weighted analysis and check the serializer against a two-track fixture."
+        ]
+      }
+    ]
+  ],
+  "eta": [
+    [
+      {
+        "input": "scan(e82, route=r7, rev=3, stop=52)",
+        "steps": [
+          [
+            "Stamp two clocks",
+            "occurred=09:59:48Z · received=09:59:54Z",
+            "The six-second upload delay matters when reconstructing which scans were available at prediction time."
+          ],
+          [
+            "Partition by route",
+            "key=r7 · event=e82 · revision=3",
+            "Group related events for state updates while keeping their source revision and unique IDs."
+          ],
+          [
+            "Deliver scan",
+            "r7/3/e82 · stop=52 · received=09:59:54Z",
+            "Carry both clocks into the replay log so late uploads cannot rewrite an earlier forecast."
+          ]
+        ],
+        "fault": [
+          0,
+          "Late upload",
+          "occurred=09:59:48Z · received=10:00:03Z",
+          "Exclude this scan from the 10:00 snapshot and test that the next snapshot picks it up."
+        ]
+      },
+      {
+        "input": "apply(r7/3/e82, stop=52, cutoff=10:00Z)",
+        "steps": [
+          [
+            "Check duplicate IDs",
+            "seen(e82)=false · current_rev=3",
+            "Process each event once so a retried scan cannot advance the route twice."
+          ],
+          [
+            "Rebuild pending stops",
+            "70 planned − 52 completed = 18 pending",
+            "Read stop order from the current dispatch revision before deriving each parcel’s position."
+          ],
+          [
+            "Freeze snapshot",
+            "s10 · r7/3 · stops=53–70 · p64.base=40min",
+            "Persist the known routing baseline with the snapshot so historical replay uses the same travel estimate."
+          ]
+        ],
+        "fault": [
+          0,
+          "Duplicate scan",
+          "seen(e82)=true · pending=18",
+          "Keep the state unchanged and replay e82 twice in a test that checks the pending count."
+        ]
+      },
+      {
+        "input": "forecast(snapshot=s10, route=r7, rev=3)",
+        "steps": [
+          [
+            "Load matched bundle",
+            "depot=D2 · model=eta_v5 · baseline=40min",
+            "Pin the baseline definition and calibration table to the model trained on those residuals."
+          ],
+          [
+            "Score all pending stops",
+            "18 rows · p64 residuals=[−3,+12] min",
+            "Batch the route so shared traffic and pace features are computed once."
+          ],
+          [
+            "Publish versioned times",
+            "r7/3/s10/p64 · median=10:37Z · by=10:55Z",
+            "Restore baseline minutes, add the held-out correction and round the upper estimate for display."
+          ]
+        ],
+        "fault": [
+          2,
+          "Revision superseded",
+          "current_rev=4 · forecast_rev=3",
+          "Reject the stale write and queue a new forecast while monitoring time since the revision."
+        ]
+      },
+      {
+        "input": "write(r7/3/s10/p64, by=10:55Z, model=eta_v5)",
+        "steps": [
+          [
+            "Append forecast",
+            "issued=10:00Z · raw=10:52Z · shown=10:55Z",
+            "Preserve the initial display alongside later updates to evaluate the original commitment."
+          ],
+          [
+            "Join first attempt",
+            "e94 · p64 · first_attempt=10:49Z",
+            "An unsuccessful first attempt still supplies the target even if a later handoff succeeds."
+          ],
+          [
+            "Derive outcome",
+            "actual=49min · residual=+9min · on_time=true",
+            "The first attempt came nine minutes after the baseline and six minutes before the displayed promise."
+          ]
+        ],
+        "fault": [
+          1,
+          "No outcome scan",
+          "p64 · first_attempt=unknown · state=unresolved",
+          "Audit mature dispatch records and bound coverage with unresolved cases treated first as misses and then as hits."
+        ]
+      },
+      {
+        "input": "replay(history, depot=D2, route=r7, snapshot=s10)",
+        "steps": [
+          [
+            "Reconstruct examples",
+            "p64 · known_base=40 · label=49−40=+9min",
+            "Join later outcomes as targets and restrict every feature to data received by the forecast cutoff."
+          ],
+          [
+            "Separate time windows",
+            "earlier routes → calibration → later routes",
+            "Keep routes intact across splits and measure coverage, waiting time and revision frequency on untouched weeks."
+          ],
+          [
+            "Release by depot",
+            "D2 → eta_v6 · previous=eta_v5",
+            "Promote only after a paired comparison with the old model on the same later routes."
+          ]
+        ],
+        "fault": [
+          1,
+          "Missing labels cluster",
+          "D2 · observed coverage=68% · scans missing",
+          "Hold the rollout and investigate whether missing outcomes concentrate on delayed routes before widening the promise."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "check(r7, rev=3, snapshot=s10, cutoff=10:00Z)",
+        "steps": [
+          [
+            "Verify active route",
+            "requested_rev=3 · dispatch_rev=3",
+            "An outdated stop order can invalidate every downstream time on the route."
+          ],
+          [
+            "Filter by receipt time",
+            "e82.received=09:59:54Z ≤ 10:00:00Z",
+            "Apply the same cutoff to scans, traffic updates and routing corrections during live scoring and replay."
+          ],
+          [
+            "Freeze valid inputs",
+            "s10 · r7/3 · pending=18 · units=minutes",
+            "Hand the feature builder a stable set of pending parcels with one time unit."
+          ]
+        ],
+        "fault": [
+          1,
+          "Late correction",
+          "traffic.received=10:00:04Z > cutoff",
+          "Retain the prior known traffic state if fresh enough and verify the correction appears only in later snapshots."
+        ]
+      },
+      {
+        "input": "features(s10, completed=52, target_stop=64)",
+        "steps": [
+          [
+            "Locate delivery",
+            "next=53 · before p64=64−53=11 stops",
+            "Count intervening stops without counting the destination itself."
+          ],
+          [
+            "Attach route baseline",
+            "p64 · remaining=40min · depot=D2",
+            "Keep the original travel estimate both as a model input and as the offset for restoring durations."
+          ],
+          [
+            "Batch pending rows",
+            "18 rows · p64={ahead:11, base:40, depot:D2}",
+            "Share route-level context across all rows but preserve each parcel’s remaining distance and position."
+          ]
+        ],
+        "fault": [
+          0,
+          "Parcel moved",
+          "p64 ∉ r7/3 · assigned_route=unknown",
+          "Suppress that forecast until dispatch confirms ownership and track parcels absent from their assigned route."
+        ]
+      },
+      {
+        "input": "predict(eta_v5, p64, base=40min, ahead=11)",
+        "steps": [
+          [
+            "Set residual target",
+            "target=actual_minutes−40 · label pending",
+            "Learn delay relative to the known route plan and use the realized duration only during training."
+          ],
+          [
+            "Evaluate two quantiles",
+            "median=−3min · upper=+12min",
+            "The 90th-percentile loss penalizes a ten-minute underestimate by nine units and an overestimate by one."
+          ],
+          [
+            "Return signed offsets",
+            "p64 · q50=−3 · q90=+12 · units=minutes",
+            "Negative residuals are valid because the courier may arrive earlier than the planned baseline."
+          ]
+        ],
+        "fault": [
+          1,
+          "Upper estimate missing",
+          "q50=−3 · q90=null",
+          "Use a validated depot fallback and count invalid model outputs instead of substituting the median as a promise."
+        ]
+      },
+      {
+        "input": "policy(10:00Z, base=40, q50=−3, q90=12)",
+        "steps": [
+          [
+            "Restore estimates",
+            "median=40−3=37 · upper=40+12=52min",
+            "A known baseline shifts both residual quantiles by the same amount."
+          ],
+          [
+            "Correct the upper tail",
+            "D2 correction=+2 · upper=54 ≥ median=37",
+            "Apply the correction learned on separate routes and check that the bounds stay ordered."
+          ],
+          [
+            "Round only the by-time",
+            "median=10:37Z · 10:54Z → by=10:55Z",
+            "Preserve unrounded predictions for diagnosis and score the timestamp shown to the recipient."
+          ]
+        ],
+        "fault": [
+          1,
+          "Sparse depot history",
+          "D2 calibration=insufficient · use region",
+          "Load the broader region’s held-out correction and compare coverage by depot as labels accumulate."
+        ]
+      },
+      {
+        "input": "publish(p64, r7/3/s10, by=10:55Z, eta_v5)",
+        "steps": [
+          [
+            "Compare active version",
+            "current=(rev=3,snapshot=s10) · match=true",
+            "Use a conditional write to prevent an older worker from replacing a newer estimate."
+          ],
+          [
+            "Retain forecast history",
+            "key=r7/3/s10/p64 · raw=10:52Z · shown=10:55Z",
+            "Use an idempotent key so publisher retries do not create extra forecast revisions."
+          ],
+          [
+            "Send tracking update",
+            "p64 · rev=3 · as_of=10:00Z · by=10:55Z · live",
+            "Send the freshness flag and latest estimate even when a small change does not justify a notification."
+          ]
+        ],
+        "fault": [
+          0,
+          "Stale worker result",
+          "active=s11 · incoming=s10 · commit=false",
+          "Keep s11 visible and track stale write rejections alongside the 60-second update target."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "ForecastInput(p64, s10, depot=D2, rev=3)",
+        "steps": [
+          [
+            "Validate timestamps",
+            "issued=10:00:00Z · e82.received≤issued",
+            "Require a UTC instant so elapsed minutes are independent of the recipient’s local clock."
+          ],
+          [
+            "Validate numeric fields",
+            "finite(40,−3,12)=true · base≥0",
+            "Require a nonnegative baseline and finite signed residuals in the same units."
+          ],
+          [
+            "Construct immutable row",
+            "{base:40, q50:−3, q90:12, D2, fresh:true}",
+            "Carry the cohort and freshness flag with the numbers so a replay chooses the same calibration path."
+          ]
+        ],
+        "fault": [
+          1,
+          "Units mismatch",
+          "baseline=2400s · expected=minutes",
+          "Convert explicitly to 40 minutes before scoring and test that a unitless baseline is rejected."
+        ]
+      },
+      {
+        "input": "restoreMinutes(base=40, residuals=[−3,12])",
+        "steps": [
+          [
+            "Check freshness",
+            "fresh=true · use_model=true",
+            "Only use residuals matched to a current routing estimate."
+          ],
+          [
+            "Restore median",
+            "m=40+(−3)=37min",
+            "Retain the negative sign to represent an arrival three minutes ahead of baseline."
+          ],
+          [
+            "Restore upper quantile",
+            "u=40+12=52min · return [37,52]",
+            "Shift each quantile separately and leave cohort correction to the next function."
+          ]
+        ],
+        "fault": [
+          0,
+          "Stale forecast inputs",
+          "fresh=false · source=depot_fallback",
+          "Use a validated fallback pair of durations and assert the stale residuals are never added."
+        ]
+      },
+      {
+        "input": "calibrateUpper(raw=52, cohort=D2, model=eta_v5)",
+        "steps": [
+          [
+            "Select held-out errors",
+            "error=actual−raw_upper · cohort=D2/eta_v5",
+            "Select signed errors from an earlier calibration window under the same model and baseline."
+          ],
+          [
+            "Read correction",
+            "90th percentile of errors=+2min",
+            "Load a precomputed correction so a new parcel’s outcome cannot influence its own prediction."
+          ],
+          [
+            "Apply correction",
+            "adjusted=52+2=54min",
+            "Save the raw and adjusted values separately to measure the effect on later route coverage."
+          ]
+        ],
+        "fault": [
+          0,
+          "Wrong calibration model",
+          "lookup=eta_v5 · table=eta_v6",
+          "Reject the mismatched table and test version checks before activating a new bundle."
+        ]
+      },
+      {
+        "input": "orderBounds(median=37, upper=54)",
+        "steps": [
+          [
+            "Check finite durations",
+            "finite(37) and finite(54) → true",
+            "Detect invalid outputs before clamping so failures cannot masquerade as plausible times."
+          ],
+          [
+            "Clamp median",
+            "m=max(0,37)=37",
+            "A pending parcel cannot have a negative remaining duration."
+          ],
+          [
+            "Enforce ordering",
+            "u=max(m,54)=54 · return [37,54]",
+            "Guarantee that the customer’s upper time never precedes the median."
+          ]
+        ],
+        "fault": [
+          2,
+          "Quantile crossing",
+          "m=37 · u=35 → [37,37]",
+          "Clamp the upper duration to 37 and count crossings by model so repeated repairs trigger review."
+        ]
+      },
+      {
+        "input": "Promise(issued=10:00Z, median=37, upper=54)",
+        "steps": [
+          [
+            "Convert to instants",
+            "median=10:37Z · upper=10:54Z",
+            "Add durations to the frozen issue time so a later retry reproduces the original forecast."
+          ],
+          [
+            "Round upward",
+            "ceil5(10:54Z)=10:55Z · added=1min",
+            "Round only the final UTC upper instant and leave exact five-minute boundaries unchanged."
+          ],
+          [
+            "Serialize promise",
+            "p64 · rev=3 · issued=10:00Z · by=10:55Z",
+            "Preserve revision, issue time and fallback status so clients can ignore stale promises."
+          ]
+        ],
+        "fault": [
+          1,
+          "Hour boundary",
+          "ceil5(10:59Z)=11:00Z",
+          "Round timestamp units with carry and test midnight rollover as well as exact multiples of five."
+        ]
+      }
+    ]
+  ],
+  "rag": [
+    [
+      {
+        "input": "publish(P17@3, section=Evaluation, scope=vision)",
+        "steps": [
+          [
+            "Split by section",
+            "P17@3 → passages A, B · anchors retained",
+            "Preserve headings and page offsets so a reader can open the exact passage behind each claim."
+          ],
+          [
+            "Attach access metadata",
+            "B · revision=P17@3 · scope=vision · active",
+            "Associate permissions with the source revision before either index receives the text."
+          ],
+          [
+            "Upsert both indexes",
+            "P17@3 · ids=[A,B] · encoder=v6 · width=384",
+            "Write lexical postings and vectors with matching IDs so both retrieval paths refer to the same passage."
+          ]
+        ],
+        "fault": [
+          2,
+          "Partial index refresh",
+          "lexical=P17@3 · vector=P17@2",
+          "Keep the new revision out of mixed search until both writes succeed and verify revision parity."
+        ]
+      },
+      {
+        "input": "hybrid(q9, revisions=[P17@3,P24@1], scope=vision)",
+        "steps": [
+          [
+            "Constrain eligible IDs",
+            "vision ∩ active ∩ {P17@3,P24@1}",
+            "Apply the same permission and revision restrictions to lexical and vector search."
+          ],
+          [
+            "Run parallel searches",
+            "P17@3 · lexical=[A,B,…] · dense=[…, …,B]",
+            "Request bounded lists per paper so a strong match in P17 cannot consume every P24 slot."
+          ],
+          [
+            "Return ranked lists",
+            "P17@3 · A=(1,–) · B=(2,3) · P24@1 · C=(1,1)",
+            "Return one-based ranks and immutable passage IDs so fusion can be recomputed independently."
+          ]
+        ],
+        "fault": [
+          0,
+          "Permission withdrawn",
+          "P24@1 · readable=false · candidates=0",
+          "Omit the inaccessible revision from both paths and test that no restricted metadata reaches the user."
+        ]
+      },
+      {
+        "input": "answer(q9, student=u8, papers=[P17,P24])",
+        "steps": [
+          [
+            "Resolve permissions",
+            "u8 · scope=vision · revisions=P17@3,P24@1",
+            "Resolve current access before retrieving text and retain the permitted revisions for final checks."
+          ],
+          [
+            "Allocate stage budgets",
+            "search=350 · rank=350 · draft=2000 · checks=300ms",
+            "Reserve verification time inside the three-second target and measure the full request under load."
+          ],
+          [
+            "Return checked evidence",
+            "q9 · P17=test-2019 [B] · P24=test-2021 [C]",
+            "Return only claims backed by the authorized passages and leave unsupported comparisons unresolved."
+          ]
+        ],
+        "fault": [
+          1,
+          "Draft budget exhausted",
+          "draft=skipped · verified_excerpts=[B,C]",
+          "Return authorized excerpts with links and monitor the fraction of questions requiring fallback."
+        ]
+      },
+      {
+        "input": "infer(q9, rerank_pairs=24, max_context=4096)",
+        "steps": [
+          [
+            "Batch query pairs",
+            "24 query–passage pairs · 350ms ranking budget",
+            "Score each passage jointly with the question while bounding the number of expensive comparisons."
+          ],
+          [
+            "Assemble selected text",
+            "B=720 · C=664 · evidence=1384 tokens",
+            "Send the generator just the selected spans and their citation IDs."
+          ],
+          [
+            "Generate structured draft",
+            "claims=[P17:test-2019→B, P24:test-2021→C]",
+            "Require independent claim records so one unsupported comparison can be removed without losing other evidence."
+          ]
+        ],
+        "fault": [
+          2,
+          "Generation queue full",
+          "deadline insufficient · generated_tokens=0",
+          "Return a drafting timeout to the API and measure queue time separately from decoding time."
+        ]
+      },
+      {
+        "input": "trace(q9, selected=[B,C], cited=[B,C])",
+        "steps": [
+          [
+            "Record candidate IDs",
+            "q9 · P17@3=[A,B] · P24@1=[C] · sample",
+            "Record restricted IDs and versions so reviewers can trace retrieval without copying private text into analytics."
+          ],
+          [
+            "Separate evidence stages",
+            "sample · retrieved={A,B,C} · packed=cited={B,C}",
+            "Compare each stage to known supporting passages to locate dropped evidence."
+          ],
+          [
+            "Persist review record",
+            "q9 · pack=[B,C] · citations=[B,C] · fallback=false",
+            "Apply a retention limit and keep reviewer support judgments separate from automatic ID checks."
+          ]
+        ],
+        "fault": [
+          1,
+          "Dropped second source",
+          "retrieved={A,B,C} · packed={A,B} · missing=C",
+          "Flag a packing gap and compare both-paper coverage before and after evidence selection."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "plan(q9, papers=[P17,P24], field=\"test split\")",
+        "steps": [
+          [
+            "Resolve revisions",
+            "P17→P17@3 · P24→P24@1 · scope=vision",
+            "Pin active, readable revisions so two versions of one paper cannot stand in for both papers."
+          ],
+          [
+            "Name evidence needs",
+            "need(P17,split) · need(P24,split)",
+            "A dataset name alone does not establish which examples formed the test split."
+          ],
+          [
+            "Issue scoped searches",
+            "q9 · P17@3 + P24@1 · terms=\"test split\"",
+            "Run the same attribute query within each paper, including any relevant appendix sections."
+          ]
+        ],
+        "fault": [
+          0,
+          "Ambiguous title",
+          "P17 resolution=ambiguous · searches=0",
+          "Ask for a precise paper identifier and test that unresolved titles never choose a revision implicitly."
+        ]
+      },
+      {
+        "input": "retrieve(q9, P17@3, P24@1, scope=vision)",
+        "steps": [
+          [
+            "Collect separate ranks",
+            "P17 · A=(1,–) · B=(2,3) · P24 · C=(1,1)",
+            "Combine exact terminology and paraphrases while keeping each list’s original rank."
+          ],
+          [
+            "Fuse within each paper",
+            "B=1/62+1/63 · A=1/61 · C=2/61",
+            "Add reciprocal rank contributions with offset 60 and count absent passages as zero."
+          ],
+          [
+            "Return ranked candidates",
+            "P17 · B=0.0320, A=0.0164 · P24 · C=0.0328",
+            "Preserve results per paper so both evidence needs reach the re-ranker."
+          ]
+        ],
+        "fault": [
+          0,
+          "Vector timeout",
+          "mode=lexical_only · P17=[A,B]",
+          "Keep authorized lexical results and compare both-source recall for exact terms and paraphrases."
+        ]
+      },
+      {
+        "input": "pack(q9, candidates=[B,A,C], context=4096)",
+        "steps": [
+          [
+            "Reserve token space",
+            "4096−768 instructions/query−256 output=3072",
+            "Budget a response before allocating evidence and count citation headers with their spans."
+          ],
+          [
+            "Reserve both sources",
+            "P17@3→B=720 tokens · P24@1→C=664 tokens",
+            "Select one supported span for each required field before adding redundant context."
+          ],
+          [
+            "Check final token count",
+            "pack=[B,C] · used=1384 · remaining=1688",
+            "Count with the serving tokenizer and preserve complete sentences with their qualifiers."
+          ]
+        ],
+        "fault": [
+          1,
+          "Only one paper selected",
+          "pack=[A,B] · P24 evidence absent",
+          "Replace redundant P17 material with C if it supports the split, otherwise mark the second field missing."
+        ]
+      },
+      {
+        "input": "draft(q9, pack=[B,C], output_limit=256)",
+        "steps": [
+          [
+            "Bind source IDs",
+            "B→P17@3 · C→P24@1",
+            "Build a bounded list of valid citations from the selected spans to make source verification possible."
+          ],
+          [
+            "Request one fact each",
+            "fields=[paper,split,citation,missing]",
+            "Allow an explicit missing value so the model can report partial evidence."
+          ],
+          [
+            "Parse claim records",
+            "P17=test-2019 [B] · P24=test-2021 [C]",
+            "Keep each claim attached to its own passage for independent support checks."
+          ]
+        ],
+        "fault": [
+          2,
+          "Citation outside pack",
+          "claim=P24:test-2021 · cited=A · allowed=[B,C]",
+          "Discard the unsupported claim and test that references to unpacked passages are rejected."
+        ]
+      },
+      {
+        "input": "verify(q9, claims=[P17→B,P24→C])",
+        "steps": [
+          [
+            "Check current access",
+            "B∈P17@3 · C∈P24@1 · both active and readable",
+            "Recheck each source immediately before release because a revision may have been withdrawn after retrieval."
+          ],
+          [
+            "Match claims to spans",
+            "B names test-2019 · C names test-2021",
+            "Verify the split designation in each source and flag weak support for review."
+          ],
+          [
+            "Release supported claims",
+            "q9 · cited=[B,C] · split labels differ",
+            "Report what the text establishes without inferring that the two sets of examples are disjoint."
+          ]
+        ],
+        "fault": [
+          1,
+          "Dataset name only",
+          "C supports dataset · split=unknown",
+          "Keep P17’s supported detail, abstain on equivalence and score claim support separately from link validity."
+        ]
+      }
+    ],
+    [
+      {
+        "input": "SearchPlan(q9, papers=[P17@3,P24@1], scope=vision)",
+        "steps": [
+          [
+            "Freeze requested scope",
+            "allowed={P17@3,P24@1} ∩ vision ∩ active",
+            "Intersect the requested revisions with current permission and publication state."
+          ],
+          [
+            "Normalize query terms",
+            "field=\"test split\" · preserve paper IDs",
+            "Normalize whitespace in the attribute query while keeping revision IDs as exact filters."
+          ],
+          [
+            "Pass one shared deadline",
+            "q9 · limit=12 per path · deadline=search_end",
+            "Give both branches the remaining search budget so each cannot consume a fresh timeout."
+          ]
+        ],
+        "fault": [
+          0,
+          "Unknown access state",
+          "allowed=∅ · searches_dispatched=0",
+          "Fail closed and verify that neither index is queried until the access decision is known."
+        ]
+      },
+      {
+        "input": "bm25(P17@3, \"test split\", limit=12, scope=vision)",
+        "steps": [
+          [
+            "Filter eligible postings",
+            "revision=P17@3 · scope=vision · active=true",
+            "Apply the source and permission predicates before returning candidate text or IDs."
+          ],
+          [
+            "Score exact terms",
+            "terms=[test,split] · order=[A,B,…]",
+            "BM25 uses term occurrence, collection frequency and passage length to rank lexical matches."
+          ],
+          [
+            "Assign one-based ranks",
+            "lexical={A:1, B:2, …} · limit=12",
+            "Keep the original positions because downstream fusion consumes ranks rather than raw BM25 values."
+          ]
+        ],
+        "fault": [
+          1,
+          "No exact terms",
+          "lexical=[] · mode=dense_only",
+          "Preserve authorized dense candidates and test paraphrased split descriptions separately."
+        ]
+      },
+      {
+        "input": "dense(q9, P17@3, encoder=v6, limit=12)",
+        "steps": [
+          [
+            "Match embedding space",
+            "query=v6 · index=v6 · width=384",
+            "Validate encoder identity as well as vector width before searching."
+          ],
+          [
+            "Find permitted neighbors",
+            "scope=vision · revision=P17@3 · top_k=12",
+            "Search for semantically related text under the same source constraints as lexical retrieval."
+          ],
+          [
+            "Return original positions",
+            "dense={B:3,…} · A absent from top 12",
+            "Preserve B’s third-place rank even when only the example passage is displayed."
+          ]
+        ],
+        "fault": [
+          0,
+          "Encoder mismatch",
+          "query=v6 · index=v5 · dense=disabled",
+          "Return a degraded status with lexical candidates and test that a mismatched index is never queried."
+        ]
+      },
+      {
+        "input": "fuseRanks(lex={A:1,B:2}, dense={B:3}, offset=60)",
+        "steps": [
+          [
+            "Deduplicate per list",
+            "A=(1,–) · B=(2,3) · missing contribution=0",
+            "Count the best position once within each list while preserving contributions from both lists."
+          ],
+          [
+            "Accumulate scores",
+            "A=1/61 · B=1/62+1/63",
+            "A missing rank contributes zero instead of a synthetic first-place vote."
+          ],
+          [
+            "Order before rounding",
+            "B≈0.0320 > A≈0.0164 · ids=[B,A]",
+            "Sort by the full score and break exact ties by immutable passage ID."
+          ]
+        ],
+        "fault": [
+          0,
+          "Repeated passage",
+          "lex=[A,B,B] · best_rank(B)=2",
+          "Ignore B’s duplicate and test that its fused score remains 1/62 plus 1/63."
+        ]
+      },
+      {
+        "input": "CandidateSet(q9, P17=[B,A], P24=[C])",
+        "steps": [
+          [
+            "Check revision ownership",
+            "B,A∈P17@3 · C∈P24@1",
+            "Use revision-qualified passage IDs so similarly named chunks from different papers cannot collapse."
+          ],
+          [
+            "Record branch status",
+            "lexical=ok · dense=ok · degraded=false",
+            "Keep retrieval status distinct from factual support and mark timed-out paths explicitly."
+          ],
+          [
+            "Return inspectable ranks",
+            "P17=[B:0.0320,A:0.0164] · P24=[C:0.0328]",
+            "Pass source ranks and fused scores to the packer so reviewers can reproduce each ordering."
+          ]
+        ],
+        "fault": [
+          2,
+          "Required paper absent",
+          "P17=[B,A] · P24=[] · missing=P24",
+          "Preserve the valid list and mark the comparison incomplete until P24 has supporting evidence."
+        ]
+      }
+    ]
+  ]
+}

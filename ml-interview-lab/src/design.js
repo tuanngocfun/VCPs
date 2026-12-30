@@ -1,6 +1,7 @@
 // C4 workshop. The route remembers the case, scope and highlighted relationship.
-function design(id = 'music', level = '0', step = '0', mode = 'flow') {
+function design(id = 'music', level, step = '0', mode = level == null ? 'parts' : 'flow', ...partPath) {
   const study = systems.find(s => s.id === id) || systems[0];
+  level ??= '2';
   const depth = Number.isInteger(+level) && study.levels[+level] ? +level : 0;
   const view = study.levels[depth];
   const {nodes, edges} = view;
@@ -35,12 +36,13 @@ function design(id = 'music', level = '0', step = '0', mode = 'flow') {
   app.innerHTML = `<section class="c4">
     <div class="c4-heading">
       <div><span class="eyebrow">System design</span><h1>${esc(study.title)}</h1></div>
-      <button class="btn primary" data-practice>Practice this case ${icon('arrow')}</button>
+      <div class="pm-actions"><button class="btn" data-choose aria-expanded="false" aria-controls="design-cases">${icon('grid',16)} Switch case ${icon('down',15)}</button>
+      <button class="btn primary" data-practice>Practice this case ${icon('arrow')}</button></div>
     </div>
-    <nav class="c4-cases" aria-label="Choose a design case">
+    <nav class="c4-cases" id="design-cases" hidden aria-label="Choose a design case">
       ${systems.map(s=>`<button data-case="${s.id}" aria-pressed="${s===study}">${symbol(s.id,21)}<span>${esc(s.title)}</span></button>`).join('')}
     </nav>
-    <div style="margin:0 2px 20px">
+    <div style="margin:12px 2px 18px">
       <p style="font-size:clamp(15px,2.5vw,16px);color:#373a56;max-width:1000px">${richText(study.brief)}</p>
       <div class="c4-brief" style="margin:0">
         <div><strong>Assumptions</strong>${study.constraints.map(c=>`<span>${esc(c)}</span>`).join('')}</div>
@@ -48,11 +50,13 @@ function design(id = 'music', level = '0', step = '0', mode = 'flow') {
     </div>
     <div class="dx-nav">
       <div role="group" aria-label="Design activity">
-        <button data-view="flow">${symbol('layers',17)}Architecture</button>
+        <button data-view="parts">${icon('network',18)}Parts map</button>
+        <button data-view="flow">${symbol('layers',17)}C4 flow</button>
         <button data-view="test"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 5h5m4 0h7M2 15h9m4 0h3"/><circle cx="9" cy="5" r="2"/><circle cx="13" cy="15" r="2"/></svg>Stress test</button>
       </div>
       <button class="dx-scenario" data-view="test">${esc(designExperiments[study.id].title)} ${icon('arrow',16)}</button>
     </div>
+    <section class="pm panel" aria-label="Implementation and failure paths" hidden></section>
     <section class="dx-lab panel" hidden aria-label="Stress test"></section>
     <div class="c4-workshop panel">
       <nav class="c4-depths" aria-label="C4 diagram level">
@@ -196,12 +200,14 @@ function design(id = 'music', level = '0', step = '0', mode = 'flow') {
         <h3>${esc(action)}</h3>
         <div class="c4-route"><strong>${esc(nodes[a].name)}</strong>${icon('arrow',15)}<strong>${esc(nodes[b].name)}</strong></div>
         <div class="c4-packet">Example payload<code>${esc(view.examples[index])}</code></div>
-        <p>${richText(detail)}</p>`;
+        <p>${richText(detail)}</p>
+        ${depth ? `<button class="btn small" data-inside="${b}">Inside ${esc(nodes[b].name)} ${icon('arrow',15)}</button>` : ''}`;
     } else {
       const node = nodes[selected];
       $('.c4-inspect').innerHTML = `
         <div class="eyebrow">${esc(node.type)}</div><h3>${esc(node.name)}</h3>
         <p>${richText(node.detail)}</p>
+        ${depth ? `<button class="btn small primary" data-inside="${selected}">Trace 3 operations ${icon('arrow',15)}</button>` : ''}
         ${node.name===zoomTarget ? `<button class="btn small primary" data-depth="${depth+1}">Zoom into C${depth+2} ${icon('arrow',15)}</button>` : ''}
         <button class="btn small" data-return>Back to flow</button>`;
     }
@@ -244,20 +250,36 @@ function design(id = 'music', level = '0', step = '0', mode = 'flow') {
     updatePlayback();
   }
   const lab=$('.dx-lab');
-  function switchMode(next,updateHash){
-    mode=next==='test'?'test':'flow';
+  const parts=$('.pm');
+  let map;
+  function openFlow(level,edge) {
+    remember(level,edge);
+    design(study.id,level,edge,'flow');
+    const link=app.querySelector('.c4-sequence [aria-pressed=true]');
+    link.focus({preventScroll:true});
+    app.querySelector('.c4-workshop').scrollIntoView({block:'nearest'});
+  }
+  function switchMode(next,updateHash,focusNode){
+    if (mode==='parts' && next==='flow' && map) return openFlow(...map.edge());
+    mode=['parts','test'].includes(next)?next:'flow';
+    const exploring=mode==='parts';
+    parts.hidden=!exploring;
+    map?.pause();
+    if(exploring && !map) map=mountParts(parts,study,depth||2,partPath,openFlow);
+    if(exploring && focusNode!=null) map.choose(depth,focusNode);
+    if(exploring && updateHash) map.remember();
     const testing=mode==='test';
     if(testing && !lab.childElementCount)mountExperiment(lab,study);
-    $('.c4-workshop').hidden=testing;
-    $('.dx-scenario').hidden=testing;
-    $('.c4-drills').hidden=testing;
+    $('.c4-workshop').hidden=testing||exploring;
+    $('.dx-scenario').hidden=testing||exploring;
+    $('.c4-drills').hidden=testing||exploring;
     lab.hidden=!testing;
     $$('.dx-nav div button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===mode)));
     if(updateHash){
-      history.replaceState(null,'',`#design/${study.id}/${depth}/${index}${testing?'/test':''}`);
+      if(!exploring) history.replaceState(null,'',`#design/${study.id}/${depth}/${index}${testing?'/test':''}`);
       $('.dx-nav [aria-pressed=true]').focus({preventScroll:true});
     }
-    if(!testing)draw();
+    if(mode==='flow')draw();
     updatePlayback();
   }
   root.addEventListener('click', evt=>{
@@ -266,18 +288,23 @@ function design(id = 'music', level = '0', step = '0', mode = 'flow') {
     const d = b.dataset;
     if ('play' in d) return playback();
     stop();
-    if ('view' in d) return switchMode(d.view,true);
-    if ('inspectPlan' in d) {
-      const [level,edge]=designExperiments[study.id].owner;
-      remember(level,edge);
-      design(study.id,level,edge);
-      const link=app.querySelector('.c4-sequence [aria-pressed=true]');
-      link.focus({preventScroll:true});
-      app.querySelector('.c4-workshop').scrollIntoView({block:'nearest'});
+    if ('choose' in d) {
+      const cases=$('.c4-cases');
+      cases.hidden=!cases.hidden;
+      b.setAttribute('aria-expanded',String(!cases.hidden));
+      return updatePlayback();
+    }
+    if ('inside' in d) {
+      switchMode('parts',true,+d.inside);
+      parts.scrollIntoView({block:'nearest'});
       return;
     }
+    if ('view' in d) return switchMode(d.view,true);
+    if ('inspectPlan' in d) {
+      return openFlow(...designExperiments[study.id].owner);
+    }
     if ('practice' in d) return go('round/'+study.id);
-    if ('case' in d) return go('design/'+d.case+'/0/0'+(mode==='test'?'/test':''));
+    if ('case' in d) return go('design/'+d.case+(mode==='parts'?'':'/0/0'+(mode==='test'?'/test':'')));
     if ('depth' in d) {
       remember(+d.depth,0);
       design(study.id,d.depth,'0');
@@ -304,6 +331,7 @@ function design(id = 'music', level = '0', step = '0', mode = 'flow') {
   const cleanup = new MutationObserver(()=>{
     if (root.isConnected) return;
     stop();
+    map?.pause();
     resize.disconnect();
     cleanup.disconnect();
   });
@@ -311,4 +339,3 @@ function design(id = 'music', level = '0', step = '0', mode = 'flow') {
   switchMode(mode,false);
   renderInspect();
 }
-
