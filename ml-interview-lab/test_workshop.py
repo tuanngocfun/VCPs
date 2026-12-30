@@ -92,8 +92,53 @@ def check_labs(page, width):
       }
       return n;
     }""")
+    page.goto(URL+'#round/cips')
+    page.wait_for_selector('.cp-lab')
+    page.evaluate("""() => {
+      const select=s=>app.querySelector('.cp-lab '+s);
+      const read=s=>select(s+' annotation').textContent;
+      const gap=[0,0,0,-3.1,2,3.6,5.9];
+      for(const [i,v] of gap.entries()){
+        select('[data-prefix="'+i+'"]').click();
+        for(const reward of [0,1]){
+          select('[data-reward="'+reward+'"]').click();
+          for(const shift of [-2,0,2]){
+            const input=select('input');
+            input.value=shift; input.dispatchEvent(new Event('input'));
+            if(!read('.cp-gap strong').endsWith('='+v.toFixed(1)))throw Error('wrong contrast '+i);
+            if(i===6){
+              if(select('.cp-apply strong').textContent!=='Stop') throw Error('terminal credited');
+            }else if(read('.cp-apply strong')!=='A='+(reward-0.1*v).toFixed(2))throw Error('timing '+i);
+            if(select('.katex-error')||document.documentElement.scrollWidth>innerWidth+1)throw Error('credit layout');
+          }
+        }
+      }
+      select('[data-cplay]').click();
+      if(!select('[data-prefix="0"][aria-pressed="true"]'))throw Error('replay');
+      select('[data-cplay]').click();
+    }""")
+    # A generic SVG height rule once cropped these wires to 150px.
+    page.evaluate("""() => {
+      const lab=app.querySelector('.cp-lab'),svg=lab.querySelector('.cp-wires'),scene=lab.querySelector('.cp-scene');
+      if(innerWidth<=960){
+        if(getComputedStyle(svg).display!=='none')throw Error('phone wires visible');
+        return;
+      }
+      for(let i=0;i<7;i++){
+        lab.querySelector('[data-prefix="'+i+'"]').click();
+        const a=svg.getBoundingClientRect(),b=scene.getBoundingClientRect(),paths=[...svg.querySelectorAll('path')];
+        if(Math.abs(a.height-b.height)>1||Math.abs(a.width-b.width)>1)throw Error('wire overlay '+a.height+' of '+b.height);
+        if(paths.length!==4)throw Error('missing wires at '+i);
+        for(const el of paths){
+          const r=el.getBBox();
+          if(r.x<0||r.y<0||r.x+r.width>a.width||r.y+r.height>a.height)throw Error('clipped wire at '+i);
+        }
+        const pick=lab.querySelector('[data-prefix="'+i+'"]').getBoundingClientRect(),start=paths[0].getPointAtLength(0);
+        if(Math.abs(start.y+a.y-pick.y-pick.height/2)>1.5)throw Error('wire misses prefix '+i);
+      }
+    }""")
     assert count == 48
-    print(width, 'px · 36 traffic estimates and 48 GRPO selections passed')
+    print(width, 'px · 36 traffic estimates, 48 GRPO selections and 42 CIPS states passed')
 
 
 if __name__ == '__main__':
