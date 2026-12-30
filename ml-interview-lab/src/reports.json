@@ -592,5 +592,185 @@
       "Evaluation",
       "AI safety"
     ]
+  },
+  {
+    "company": "Microsoft",
+    "author": "AdditionalFeeling539 · Reddit",
+    "year": "2025",
+    "location": "India",
+    "role": "Applied scientist II",
+    "kind": "Interview",
+    "outcome": "Outcome undisclosed",
+    "title": "Knowing the algorithm was not enough",
+    "story": "The candidate coded a convolution layer with padding and stride in the first round and answered about twenty mixed questions in the second. A principal scientist then asked for proofs. Why is the mean the right centroid? Why is squared error non-convex for logistic regression? An intuitive answer did not satisfy the interviewer.",
+    "lesson": "Prove both. Expand Σ‖x − c‖² into Σ‖x − x̄‖² + n‖x̄ − c‖² and read off the minimizer. For label 1 and p = sigmoid(z), the second derivative of (1 − p)² in z is 2p(1 − p)²(3p − 1), which is negative below p = 1/3. Cross-entropy gives p(1 − p), which never is.",
+    "url": "https://www.reddit.com/r/developersIndia/comments/1ot60wt/insane_interview_with_microsoft_applied_scientist/",
+    "topics": [
+      "Proofs",
+      "K-means",
+      "Logistic regression"
+    ]
+  },
+  {
+    "company": "Meta",
+    "author": "POC-545 · Reddit",
+    "year": "2026",
+    "location": "Undisclosed",
+    "role": "ML research scientist",
+    "kind": "Interview",
+    "outcome": "No offer",
+    "title": "An AI assistant in the room, mostly unused",
+    "story": "The loop included a newer round with an existing project, failing tests and an AI assistant. The candidate fixed bugs across several files and passed 11 of 12 tests. When they turned to the assistant, the interviewer asked them to look more closely themselves. In a separate coding round they lost fifteen minutes solving a familiar problem that had been subtly changed.",
+    "lesson": "Take a small repository with one failing test. Say aloud what the test expects and which function owns that behavior. Write a smaller test that fails for the same reason before you edit. If you ask an assistant, state how you will check its answer.",
+    "url": "https://www.reddit.com/r/leetcode/comments/1r37w7q/meta_ml_research_scientist_interview_experience/",
+    "topics": [
+      "AI-assisted coding",
+      "Debugging",
+      "System design"
+    ]
+  },
+  {
+    "company": "Meta",
+    "author": "Madhav Bhardwaj",
+    "year": "2026",
+    "location": "Undisclosed",
+    "role": "AI researcher",
+    "kind": "Interview",
+    "outcome": "Outcome undisclosed",
+    "title": "A presentation is a defense",
+    "story": "Bhardwaj reached the final round and found that interviewers had read his papers beforehand. They asked what he would do differently and why he had chosen one method over another. A separate discussion asked for his own view of open problems in the field. He also describes coding a custom layer and debugging a training loop.",
+    "lesson": "Pick your strongest result. Give one minute each to its main limitation, the closest alternative you rejected and what you would redo today. Then name one popular idea in your field you find unconvincing and the experiment that would change your mind.",
+    "url": "https://dev.to/madhav_bhardwaj_1c5fc2663/what-i-learned-from-going-through-metas-ai-researcher-interview-loop-43bd",
+    "topics": [
+      "Research talk",
+      "Research taste",
+      "ML coding"
+    ]
+  },
+  {
+    "company": "Meta",
+    "author": "Aayush Agrawal",
+    "year": "2024",
+    "location": "Undisclosed",
+    "role": "ML engineer",
+    "kind": "Interview",
+    "outcome": "Joined Meta",
+    "title": "Coding gets you through, design sets the level",
+    "story": "Agrawal moved from a senior ML scientist role at Microsoft to Meta. He describes two coding rounds, ML system design and a behavioral interview, with a second design round at a higher level. In his view, coding is the minimum bar, while design and behavioral rounds decide the level. The post draws on public material.",
+    "lesson": "Design follow suggestions for a social app where following is one-way. Compare learning to rank with predicting an edge in the graph. Choose a label that survives accidental taps, such as a follow still in place after a week, and exclude accounts already followed.",
+    "url": "https://aayushmnit.com/posts/2024-12-15-MLInterviewPrep/MLInterviewPrep.html",
+    "topics": [
+      "System design",
+      "Recommendations",
+      "Leveling"
+    ]
+  },
+  {
+    "company": "Amazon",
+    "author": "KomisarRus · Reddit",
+    "year": "2025",
+    "location": "Undisclosed",
+    "role": "Applied scientist I",
+    "kind": "Interview",
+    "outcome": "Offer accepted",
+    "title": "More than half the loop was behavioral",
+    "story": "The phone screen covered a favorite ML paper, an optimization algorithm written from scratch and leadership questions. Five onsite interviews followed. The candidate estimates that over half of the time went to leadership stories, including how to interpret a model against its baseline. One weak early round did not decide the outcome.",
+    "lesson": "Implement gradient descent with momentum for least squares from memory. Check the gradient against a finite difference on three parameters. Then predict what the loss curve looks like when the learning rate is ten times too high.",
+    "url": "https://www.reddit.com/r/leetcode/comments/1jwond7/amazon_applied_scientist_interview_experience/",
+    "topics": [
+      "Optimization",
+      "Behavioral",
+      "ML breadth"
+    ]
+  },
+  {
+    "company": "TikTok",
+    "author": "Ashutosh Hathidara",
+    "year": "2022",
+    "location": "Undisclosed",
+    "role": "ML / software engineering intern",
+    "kind": "Interview",
+    "outcome": "Offer received",
+    "title": "Ten minutes over time, and still an offer",
+    "story": "After a four-problem assessment, Hathidara faced graph questions in two interviews with research scientists. One asked for the root that makes a tree as short as possible. His solution failed one test, and the interviewer stayed past the scheduled end to work through hints with him. He later received the offer.",
+    "lesson": "Find the root that minimizes a tree’s height. Remove all leaves layer by layer until one or two nodes remain. Explain why this visits each edge once, then test a path of four nodes, which has two valid roots.",
+    "url": "https://blogs.ashutoshhathidara.com/tiktok-interview-experience",
+    "topics": [
+      "Graphs",
+      "Communication",
+      "Internship"
+    ]
+  },
+  {
+    "company": "NVIDIA",
+    "author": "DeepLearningMaster · Reddit",
+    "year": "2025",
+    "location": "Undisclosed",
+    "role": "Senior deep learning engineer",
+    "kind": "Interview",
+    "outcome": "Outcome undisclosed",
+    "title": "Algorithms first, then object-oriented design",
+    "story": "The first stage paired an algorithms interview with a hiring manager conversation about past projects and NVIDIA software. The second had separate interviews on deep learning fundamentals and object-oriented programming. When they wrote the post, the candidate was still waiting for a result, with a possible third stage ahead.",
+    "lesson": "Write a Layer class with forward and backward methods, then a container that chains them. Check one gradient numerically. Add batch normalization and explain why training and evaluation must be explicit state.",
+    "url": "https://www.reddit.com/r/CUDA/comments/1oof56x/my_interview_process_with_nvidia_for_senior_deep/",
+    "topics": [
+      "Deep learning",
+      "Object-oriented design",
+      "Algorithms"
+    ]
+  },
+  {
+    "company": "PhD programs · Cambridge, Toronto, Princeton and others",
+    "author": "Hongyu Hè",
+    "year": "2024",
+    "location": "Applied from Zurich",
+    "role": "CS / EE PhD applicant",
+    "kind": "Interview",
+    "outcome": "9 program offers",
+    "title": "What PhD interviews ask you to do",
+    "story": "Hè lists the tasks at nine universities. Most asked for a research talk. Toronto added a coding question, a take-home and paper reviews. Cambridge asked for a 1,000-word proposal. Princeton turned into probing questions, and he never showed his slides. He began contacting faculty about seven months before most deadlines.",
+    "lesson": "Review one paper from a group you would join. State its contribution, the assumption it depends on and one weakness. Propose a next experiment that builds on their work, then explain it aloud in two minutes without slides.",
+    "url": "https://hongyu.nl/odyssey/",
+    "topics": [
+      "PhD",
+      "Paper review",
+      "Research talk"
+    ]
+  },
+  {
+    "company": "Anthropic",
+    "author": "Tristan Hume · Anthropic",
+    "year": "2026",
+    "location": "Company-wide",
+    "role": "Performance engineering",
+    "kind": "Guide",
+    "outcome": "Hiring guide",
+    "title": "A take-home rebuilt after the model beat it",
+    "story": "Hume designed a test in which candidates speed up code on a simulated accelerator with managed memory, vector operations and parallel instruction slots. AI tools were allowed. He redesigned it as newer Claude models matched top human results within the time limit. The original is now public as an open challenge.",
+    "lesson": "Estimate before you optimize. A kernel reads 512 MB at 2 TB/s and performs 400 billion operations at 40 trillion per second. Memory needs 0.256 ms and compute 10 ms. Say which limit to attack and how much a perfect memory layout could save.",
+    "url": "https://www.anthropic.com/research/AI-resistant-technical-evaluations",
+    "topics": [
+      "Performance",
+      "Accelerators",
+      "Take-home"
+    ]
+  },
+  {
+    "company": "Apollo Research · AI safety",
+    "author": "Marius Hobbhahn",
+    "year": "2023",
+    "location": "Cross-organization",
+    "role": "Applicant and interviewer",
+    "kind": "Guide",
+    "outcome": "Practitioner guide",
+    "title": "The same process from both sides of the table",
+    "story": "Hobbhahn applied to AI safety roles in 2022 without an offer, then ran hiring at Apollo Research. After roughly 70 to 100 interviews, he believes a good question quickly finds the limit of someone’s expertise. He recommends public work close to the target role over heavy LeetCode practice.",
+    "lesson": "For an evaluation role, publish one small, reproducible test. Include the baseline, a failure you did not expect and one claim the result cannot support. Ask a friend to rerun it from your instructions.",
+    "url": "https://www.alignmentforum.org/posts/WqYSmjSsE3hi8Lgot/experiences-and-learnings-from-both-sides-of-the-ai-safety",
+    "topics": [
+      "AI safety",
+      "Evaluation",
+      "Portfolio"
+    ]
   }
 ]
