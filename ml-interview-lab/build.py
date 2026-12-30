@@ -28,6 +28,7 @@ def datasets():
         questions.extend(json.loads(path.read_text(encoding="utf-8")))
     cases = [json.loads(read(f'{name}.json')) for name in ('compress', 'self-improve')]
     questions.extend(c['round'] for c in cases)
+    questions.append(json.loads(read('cips.json')))
     assert len({r['id'] for r in questions}) == len(questions)
 
     enrich_path = SRC / 'enrichments.json'
@@ -72,7 +73,27 @@ def datasets():
         assert case_id == case['round']['id'] and case_id not in packets
         systems.append(case['system'])
         packets[case_id] = case['packets']
+    internals = {}
+    for group in ('product', 'infra', 'training'):
+        parts = json.loads(read(f'parts-{group}.json'))
+        assert not internals.keys() & parts.keys()
+        internals.update(parts)
+    assert set(internals) == {s['id'] for s in systems}
     for system in systems:
+        # C1 defines the boundary. Only internal nodes get implementation traces.
+        traces = internals[system['id']]
+        assert len(traces) == 3
+        for level, entries in zip(system['levels'][1:], traces):
+            assert len(entries) == len(level['nodes'])
+            for node, example in zip(level['nodes'], entries):
+                where = system['id'], level['scope'], node['name']
+                assert isinstance(example['input'], str) and example['input'].strip(), where
+                steps = example['steps']
+                assert len(steps) == 3 and all(len(step) == 3 for step in steps), where
+                which, *failure = example['fault']
+                assert type(which) is int and 0 <= which < len(steps) and len(failure) == 3, where
+                assert all(isinstance(t, str) and t.strip() for a in [*steps, failure] for t in a), where
+                node['parts'] = example
         assert system['id'] in q_ids
         assert len(system['levels']) == 4
         messages = packets[system['id']]
@@ -112,13 +133,13 @@ def build():
     css = re.sub(r'src:url\((fonts/[^)]+.woff2)\)[^}]+',
                  lambda m: 'src:url('+uri('katex/'+m[1])+') format("woff2")',
                  (vendor / 'katex.min.css').read_text())
-    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage','design-lab'])
+    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage','design-lab','parts','cips'])
     css = re.sub(r'asset\(([\w.-]+)\)',lambda m: 'url('+uri(m[1])+')',css)
     ds = datasets()
     write_netlify_catalog(ds)
     data = json.dumps(ds, ensure_ascii=False, separators=(',',':')).replace('<',r'\u003c')
-    js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','round','game','weekly','design-lab','design',
-            'trace-math','trace-reasoning','trace-systems','trace-rl','trace-frontier','trace-figures','cache-volume','trace','stage','stage-math','stage-systems','stage-rl','stage-people','stage-mechanisms','stage-frontier'])
+    js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','round','game','weekly','design-lab','parts','design',
+            'trace-math','trace-reasoning','trace-systems','trace-rl','trace-frontier','trace-figures','cache-volume','trace','stage','stage-math','stage-systems','stage-rl','stage-people','stage-mechanisms','stage-frontier','cips'])
     html = read('shell.tpl').replace('/*CSS*/',css).replace('/*VENDOR*/',(vendor/'katex.min.js').read_text())
     html = html.replace('/*DATA*/',data).replace('/*SCRIPT*/',js)
     licenses = '\n'.join(p.read_text() for p in sorted(ASSETS.rglob('*LICENSE.txt')))

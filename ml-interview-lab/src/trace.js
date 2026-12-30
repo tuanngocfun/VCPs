@@ -44,6 +44,7 @@ function mountTrace(q, host) {
       ${q.id==='cache'?'<div class="tx-volume"></div>':''}
     </div>
     <div class="tx-bottom">
+      ${['grpo-variants','agentic-rl'].includes(q.id)?'<button class="textbtn" onclick="go(\'round/cips\')">Compare prefix credit '+icon('arrow',16)+'</button>':''}
       <span>${icon('target',16)} <span class="tx-hint"></span></span>
       ${q.id==='grpo'?'<button class="textbtn" data-q37>Follow q37 into the learner '+icon('network',16)+'</button>':''}
       <button class="textbtn" data-practise>Go to exercise ${icon('down',16)}</button>

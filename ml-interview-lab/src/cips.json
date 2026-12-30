@@ -1,0 +1,86 @@
+{
+  "id": "cips",
+  "title": "CIPS · Which tokens get credit?",
+  "category": "Research",
+  "difficulty": "Hard",
+  "minutes": 20,
+  "scenario": "An algebra tutor solves \\(3x+5=20\\). Midway through the solution it announces “I can give the answer now.” A scorer assigns higher likelihood to the correct answer, but it also becomes more willing to emit common mistakes. Your team wants to know whether the reasoning improved.",
+  "prompt": "Use the Correct-Incorrect Prefix Score (CIPS) to assign credit after a reasoning boundary. Show which answers the scorer sees, calculate the weight on the next tokens and test whether the baseline leaks the target’s own decisions.",
+  "stages": [
+    {
+      "name": "Build the two answer banks",
+      "ask": "How many independent attempts do we have? What does the verifier see?",
+      "context": "For this prompt the dataset supplies \\(5\\). The target rollout finishes with \\(5\\). Its peers give \\(6.66\\) and \\(15\\). The verifier grades only the final answer. These are illustrative samples.",
+      "task": "Build both banks for the target. A colleague wants to delete every occurrence of \\(5\\) because it matches the target. What would break? What changes if another peer also returns \\(5\\)?",
+      "hints": [
+        "Give each attempt an ID. Which result came from the dataset?",
+        "Exclude the target by its rollout ID before splitting the peers by reward.",
+        "Treat each bank as a list that preserves repeated entries. Count the reference answer separately."
+      ]
+    },
+    {
+      "name": "Score the prefix",
+      "ask": "Are the inputs token scores, whole-answer scores or bank aggregates?",
+      "context": "At boundary \\(s_3\\), the illustrative log-mean-exp scores are \\(-8.2\\) for the correct bank and \\(-5.1\\) for the incorrect bank. The previous coefficient is \\(0.1\\). The target earns \\(R=1\\).",
+      "task": "Explain how to get a bank score from token log probabilities. Compute \\(\\Phi\\), the baseline and the advantage. Mark the first token it affects. If a formatting cue adds \\(2\\) to every answer score, what changes?",
+      "hints": [
+        "Normalize each answer by its own token count. Then combine answers in likelihood space.",
+        "Take the correct bank minus the incorrect bank. A log score closer to zero is larger.",
+        "Subtract the scaled contrast from the terminal reward. The baseline must be available before the first action it weights."
+      ]
+    },
+    {
+      "name": "Test for leakage",
+      "ask": "When is the coefficient fitted? Can the target ever have no incorrect peer?",
+      "context": "An engineer fits \\(c\\) on the current group before computing its advantages. In a separate test, three rollouts finish with \\(5,5,15\\) and the target is the one that returned \\(15\\).",
+      "task": "Repair the update order. Compute the fallback advantage for the sole incorrect rollout. Explain when a prefix baseline preserves the expected policy gradient and where that argument stops applying.",
+      "hints": [
+        "Even a detached scalar can carry information about the current action. Trace which rewards went into it.",
+        "Use one fixed coefficient for the whole group. Pool prefix and reward pairs only for a future update.",
+        "An empty incorrect bank has no log mean. Use the Dr. GRPO fallback and count every reward in this group."
+      ]
+    }
+  ],
+  "solution": "The verifier supplies one terminal reward. CIPS changes the baseline subtracted from that reward as the reasoning unfolds. The question at each boundary is how strongly the prefix favors correct answers over the mistakes this policy actually makes.\n\nLeave out the target rollout by ID. Seed the positive bank with the dataset answer and append each verified correct peer answer. Put failed peer answers in the negative bank. Here the lists are \\([5]\\) and \\([6.66,15]\\). The reference survives because it came from the dataset. Another successful peer answering \\(5\\) would give \\([5,5]\\). Repeated answers retain their frequency weight.\n\nGive the scorer the prompt and the target prefix through \\(s_3\\). For each candidate, feed its answer tokens in order, conditioning on preceding tokens. Average their log probabilities so a longer answer does not accumulate a larger penalty solely for having more tokens. For each bank, exponentiate those per-answer scores, average them, then take the log. In code, subtract the maximum before exponentiating and add it back afterward for stability.\n\nThe incorrect bank has the larger aggregate at this boundary. The contrast is \\(-8.2-(-5.1)=-3.1\\), so the baseline is \\(-0.31\\). The tutor eventually succeeds, giving \\(1-(-0.31)=1.31\\). An advantage can exceed one because it is a training weight. Assign it to every generated token immediately after \\(s_3\\) through the next boundary. The tokens already in \\(s_3\\) keep their earlier weights. Recompute at the next boundary.\n\nAdding \\(2\\) to every answer score multiplies each mean likelihood by \\(e^2\\). Both log aggregates rise by \\(2\\), leaving the contrast unchanged. Real formatting cues can move candidates by different amounts, so this cancellation is exact only for a common shift. The authors tested this by inserting sentences such as “Now we can answer”. The correct-only score rose in 76% of cases and CIPS still rose in 60%.\n\nKeep \\(c_{g-1}\\) fixed throughout group \\(g\\). For a future update, pair each defined prefix score with its rollout’s terminal reward. Fit a slope through the origin, stabilize the denominator and clip the slope to \\([0,1]\\). The paper weights the old coefficient by \\(0.95\\) and the new estimate by \\(0.05\\). Fitting before weighting the current group would let the target’s outcome influence its own baseline.\n\nFor the sole failure in \\([5,5,15]\\), both peers are correct. The paper falls back to the Dr. GRPO group-mean advantage, \\(0-(1+1+0)/3=-2/3\\). A fabricated zero score would give a different update.\n\nWith independent on-policy rollouts, condition on the prompt, preceding prefix, peer banks and lagged coefficient. The baseline is fixed while the next action is sampled. Its product with the action’s log-policy gradient has conditional expectation zero. Treat the baseline as constant during backpropagation. This argument covers the prefix term in REINFORCE. The full-group fallback includes the target reward, and clipping or selecting only mixed-outcome groups can also change the estimator.",
+  "math": "\\begin{aligned}\n\\ell(a\\mid s)&=\\frac{\\log\\pi_\\phi(a\\mid x,s)}{|a|}\\\\\n\\operatorname{LME}(z)&=\\log\\left(\\frac{1}{n}\\sum_{j=1}^n e^{z_j}\\right)\\\\\n\\Phi_i(3)&=-8.2-(-5.1)=-3.1\\\\\nb_i(3)&=0.1(-3.1)=-0.31\\\\\nA_{i,3}&=R_i-b_i(3)=1.31\\\\[5pt]\nu_g&=\\sum_{i,k}\\Phi_i(k)R_i\\\\\nv_g&=\\sum_{i,k}\\Phi_i(k)^2\\\\\n\\hat c_g&=\\operatorname{clip}\\!\\left(\\frac{u_g}{v_g+\\varepsilon},0,1\\right)\\\\\nc_g&=0.95c_{g-1}+0.05\\hat c_g\n\\end{aligned}",
+  "pseudocode": "freeze the previous coefficient for this group\nfor each target rollout:\n    keep the gold answer and exclude the target by ID\n    split peer answers into correct and incorrect lists\n    if the incorrect list is empty:\n        use reward minus full group mean for this rollout\n        continue\n    for each prefix with a following segment:\n        average token log probabilities within each answer\n        contrast the two log-mean-exp bank scores\n        weight the next segment by reward minus scaled contrast\n        save (contrast, reward) for the later fit\nafter the group, update the coefficient for future groups",
+  "code": "from math import exp, log, isclose\nfrom statistics import mean\n\ndef lme(scores):\n    top = max(scores)\n    return top + log(mean(exp(z - top) for z in scores))\n\ndef boundary(group, target, gold, token_logs, c_prev):\n    # group entries are (answer, verifier reward).\n    # token_logs contains scores under THIS target prefix.\n    pos, neg = [gold], []\n    for j, (answer, reward) in enumerate(group):\n        if j != target:\n            (pos if reward else neg).append(answer)\n    r = group[target][1]\n    if not neg:\n        return None, r - mean(y for _, y in group)\n\n    def score(bank):\n        return lme([mean(token_logs[a]) for a in bank])\n\n    phi = score(pos) - score(neg)\n    return phi, r - c_prev * phi  # only the following segment\n\ndef after_group(c_prev, pairs, eps=1e-8):\n    # Supply all (phi, reward) pairs after assigning weights.\n    valid = [(p, r) for p, r in pairs if p is not None]\n    if not valid:\n        return c_prev\n    slope = sum(p*r for p, r in valid) / (\n        sum(p*p for p, _ in valid) + eps)\n    return 0.95*c_prev + 0.05*max(0, min(1, slope))\n\ngroup = [(\"5\", 1), (\"6.66\", 0), (\"15\", 0)]\n# Toy per-token logs. The wrong likelihood multipliers\n# average to (1.5 + 0.5)/2 = 1.\na = -5.1 + log(1.5)\nlogs = {\"5\": [-8.2], \"6.66\": [a - 1, a + 1],\n        \"15\": [-5.1 + log(0.5)]}\nphi, weight = boundary(group, 0, \"5\", logs, 0.1)\nassert isclose(phi, -3.1) and isclose(weight, 1.31)\nprint(round(phi, 2), round(weight, 2))\nonly_miss = [(\"5\", 1), (\"5\", 1), (\"15\", 0)]\nassert boundary(only_miss, 2, \"5\", {}, 0.1) == (None, -2/3)\nassert isclose(after_group(0.1, [(2, 1), (-1, 0)]), 0.115)\nshift = {a: [z+2 for z in zs] for a, zs in logs.items()}\nassert isclose(boundary(group, 0, \"5\", shift, 0.1)[1], weight)",
+  "progression": [
+    {
+      "stage": "Track answer provenance",
+      "summary": "Use the rollout ID to exclude one sample while preserving the gold answer and peer duplicates."
+    },
+    {
+      "stage": "Separate two averages",
+      "summary": "Average log probabilities over tokens within an answer. Average exponentiated scores over answers within a bank."
+    },
+    {
+      "stage": "Draw the boundary",
+      "summary": "Mark the last token visible to the scorer and the first token weighted by that baseline."
+    },
+    {
+      "stage": "Audit the update",
+      "summary": "Test a common score shift, a sole failed rollout and a coefficient fitted one group too early."
+    }
+  ],
+  "follow": "Your colleague scores the prefix ending at token \\(t\\) and uses that baseline for token \\(t\\) itself. They disable gradients through the scorer. Is this safe?",
+  "reply": "Detaching the scorer stops backpropagation through its output. The value still depends on the sampled token \\(t\\), so its product with the score gradient need not average to zero. Use a prefix ending before \\(t\\). As a test, change only that token while holding the earlier prefix, peer banks and coefficient fixed. Its baseline should stay the same.",
+  "rubric": [
+    "Excluded the target by ID, preserved repeated peers and distinguished the two averages",
+    "Calculated the signed contrast, baseline and advantage and assigned it to the correct segment",
+    "Explained coefficient lag, computed the empty-bank fallback and qualified the gradient argument"
+  ],
+  "ref": "Weers, Rueckert & Menten · CIPS, Eqs. 3–7",
+  "url": "https://arxiv.org/html/2612.36549v1#S3",
+  "quiz": {
+    "q": "A formatting cue raises both log bank aggregates by \\(2\\) at \\(s_3\\). The reward, previous coefficient and peer banks stay fixed. What happens?",
+    "options": [
+      "The next advantage falls because the gold answer became more likely.",
+      "The contrast stays fixed, so the next segment keeps its original advantage.",
+      "The contrast stays fixed, so the segment ending at this boundary gets the new weight.",
+      "The coefficient must be refitted on this rollout before any weight can be assigned."
+    ],
+    "correct": 1,
+    "why": "Subtracting the same shift from itself gives zero. The baseline at a boundary applies only to following tokens, and the coefficient stays fixed throughout the group."
+  }
+}

@@ -1,0 +1,74 @@
+.cp-lab{padding:24px;min-width:0}
+.cp-lab h2{font-size:26px;margin-top:4px}
+.cp-heading,.cp-summary,.cp-key,.cp-reward,.cp-graphs label,.cp-steps button{display:flex;align-items:center;gap:12px}
+.cp-heading,.cp-summary,.cp-graphs label{justify-content:space-between;flex-wrap:wrap}
+.cp-lab>p,.cp-lab details p{font-size:15px;color:#4e5670;line-height:1.6;margin:10px 0}
+/* Two classes: .round-lab-slot svg sets height:auto, which cropped the overlay to 150px. */
+.cp-scene>.cp-wires{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;max-width:none}
+.cp-scene{position:relative;display:grid;grid-template-columns:1fr 1fr 1.65fr;align-items:center;gap:24px;margin:18px 0;min-width:0}
+.cp-steps,.cp-scores{display:grid;min-width:0;gap:6px}
+.cp-steps button,.cp-reward button{background:#fff;border:1px solid #d8ddef;color:#4a5470;border-radius:10px;font-size:14px;padding:8px 12px;text-align:left;width:100%;line-height:1.25}
+.cp-steps button:hover{border-color:#a99bea}
+.cp-steps button[aria-pressed=true],.cp-reward button[aria-pressed=true]{color:#3b29a2;background:#f0edff;border-color:#7057db}
+.cp-steps b{display:inline-block;font:600 13px ui-monospace,monospace;background:#eef0fa;border-radius:6px;padding:6px}
+.cp-steps small{display:block;font-size:13px;margin-top:3px}
+.cp-steps button[aria-pressed=true] b{color:white;background:#6b4ddd}
+.cp-scores{gap:16px}
+.cp-scores>div{padding:12px 13px;border:1px solid currentColor;border-radius:11px;position:relative;min-width:0}
+.cp-scores>div>span:not(.eq){display:block;font-size:13px;font-weight:650;margin-bottom:5px}
+.cp-scores strong{display:block;font:700 20px Outfit,sans-serif;line-height:1.25}
+.cp-scores .eq{font-size:15px}
+.cp-apply:before{position:absolute;content:'↓';top:-19px;left:46%;color:#58638b;line-height:18px}
+.cp-positive{color:#087566;background:#e5f9f4}
+.cp-negative{color:#b1382d;background:#fff0ec}
+.cp-gap{color:#4939ad;background:#eeedff}
+.cp-apply{color:#fff;background:#19223b}
+.cp-apply strong{color:#89efd8}
+.cp-graphs{min-width:0;padding:16px;background:#f8f9ff;border:1px solid #dcdff1;border-radius:14px}
+.cp-graphs svg{display:block;width:100%;margin:10px 0}
+.cp-key{font-size:13px;gap:9px;flex-wrap:wrap}
+.cp-key b{color:#097666;display:flex;gap:4px;align-items:center}
+.cp-key b:nth-child(2){color:#b23420}
+.cp-key b:nth-child(3){color:#4f46c5}
+.cp-key b:before{content:'';width:12px;border-top:3px solid currentColor}
+.cp-key b:nth-child(2):before{border-top-style:dashed}
+.cp-graphs label{font-size:14px;font-weight:650;gap:5px}
+.cp-graphs input{width:100%;padding:0;accent-color:#6049db}
+.cp-graphs small{color:#535a79;display:block;margin-top:4px;font-size:13px}
+.cp-summary{background:#f2efff;color:#353957;border-radius:12px;padding:15px;font-size:15px;line-height:1.5}
+.cp-summary>div:first-child{flex:1 1 365px}
+.cp-summary strong{color:#523ab4;margin-right:6px}
+.cp-reward{gap:4px}
+.cp-reward button{padding:8px 12px;font-weight:700;white-space:nowrap}
+.cp-reward button:disabled{opacity:.5}
+.cp-lab details{margin-top:18px}
+.cp-lab summary{color:#5135c5;font-size:15px;cursor:pointer;font-weight:650}
+@media(max-width:960px){
+ .cp-scene>.cp-wires{display:none}
+ .cp-scene{gap:13px;grid-template-columns:1fr 1fr 1.42fr}
+ .cp-steps button{padding:8px;gap:7px}
+ .cp-scores>div{padding:10px}
+ .cp-graphs{padding:9px}
+}
+@media(max-width:790px){
+ .cp-scene{grid-template-columns:1fr 1fr}
+ .cp-graphs{grid-column:1/-1}
+ .cp-graphs svg{max-height:340px}
+}
+@media(max-width:550px){
+ .cp-lab{padding:15px}
+ .cp-lab h2{font-size:22px}
+ .cp-scene{grid-template-columns:1fr;gap:14px}
+ .cp-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cp-steps button{padding:7px 4px;font-size:13px;gap:4px}
+ .cp-steps b{font-size:12px;padding:3px}
+ .cp-steps small{font-size:12px;overflow-wrap:anywhere}
+ .cp-scores{grid-template-columns:1fr 1fr;gap:7px}
+ .cp-scores .eq{font-size:12px;overflow-wrap:anywhere}
+ .cp-scores>div{padding:8px}
+ .cp-scores div:before{display:none}
+ .cp-reward button{padding:7px 9px;font-size:13px}
+ .cp-graphs svg text{font-size:15px}
+ .cp-key{font-size:12px}
+ .cp-key b:before{width:8px}
+}
