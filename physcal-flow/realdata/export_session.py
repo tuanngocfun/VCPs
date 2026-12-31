@@ -117,7 +117,7 @@ def check_line(ink, index):
 
 def bounds(folder, target, count):
     """Segment pressure runs using the target position and the two writing blocks."""
-    touch, _ = qa.table(folder / "touch_points.csv")
+    touch = qa.crosses(folder / "touch_points.csv")
     fit = (touch["when"] == "before") & (touch["role"] == "fit")
     counts = np.column_stack((touch["x_count"], touch["y_count"]))[fit]
     coords = np.column_stack((touch["paper_x_mm"], touch["paper_y_mm"]))[fit]

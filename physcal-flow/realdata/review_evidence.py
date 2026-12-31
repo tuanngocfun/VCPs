@@ -1,10 +1,23 @@
-"""Validate the evidence for V42 and V45. Print an empty V42 form on request."""
+"""Validate the evidence for V42, V45 and V60. Print an empty V42 form on request."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
+
+
+def item_flags(raw):
+    """Use exactly the same exclusion vocabulary during review and scoring."""
+    if raw == "":
+        return set()
+    if not isinstance(raw, str):
+        raise ValueError("Missing item flag field")
+    entries = raw.split(";")
+    flags = set(entries)
+    if flags - {"unclear", "skipped", "disturbed"} or len(flags) != len(entries):
+        raise ValueError("Unrecognized or duplicate item flag")
+    return flags
 
 
 def _sha256(path):

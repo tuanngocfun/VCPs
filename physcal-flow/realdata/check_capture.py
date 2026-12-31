@@ -65,6 +65,27 @@ def calibration():
             assert "Mismatched lens calibration" in qa.acquisition_issues(folder, session)
 
 
+def strings():
+    def run(items):
+        rep = qa.Report("synthetic")
+        take = object.__new__(qa.Take)
+        take.add = lambda key, *args: rep.add(key, "T01", *args)
+        take.t = np.array([.5, 1.5, 2.5])
+        take.on = np.ones(3, dtype=bool)
+        take.items = items
+        take.strings()
+        return rep.failed
+
+    word = dict(item_id="a", pair_id="pair", kind="word", flags="", prompt_text="orange",
+                written_text="orange", start_ns=0, end_ns=10**9)
+    twin = dict(word, item_id="b", kind="shuffled", prompt_text="egnaro",
+                written_text="egnaro", start_ns=10**9, end_ns=2*10**9)
+    assert not run([word, twin])
+    assert "V60" in run([dict(word, flags="not_skipped"), twin])
+    assert "V60" in run([dict(word, pair_id=""), dict(twin, pair_id="")])
+    assert "V60" in run([word, twin, dict(word, item_id="c", start_ns=2*10**9, end_ns=3*10**9)])
+
+
 def authority():
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
@@ -99,6 +120,7 @@ if __name__ == "__main__":
     assert phone_check.evaluate(info,np.delete(pts,200),120)["timeline_failures"]
     assert phone_check.evaluate(dict(info,source_rate=44100),pts,120)["timeline_failures"]
     rates()
+    strings()
     calibration()
     authority()
     ex.check_line(np.array([[-20.,36.]]),0)

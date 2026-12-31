@@ -15,6 +15,11 @@ from pathlib import Path
 
 from scipy.stats import t
 
+if __package__:
+    from .review_evidence import item_flags
+else:
+    from review_evidence import item_flags
+
 
 def clean(text):
     return "".join(text.lower().split())
@@ -58,9 +63,7 @@ def labels(folder):
             k = (take, r["item_id"])
             if not k[1] or k in items:
                 raise ValueError("Missing or duplicate item ID")
-            flags = set(r["flags"].split(";")) - {""}
-            if flags - {"unclear", "skipped", "disturbed"}:
-                raise ValueError("Unrecognized flag")
+            flags = item_flags(r["flags"])
             if not flags and not clean(r["written_text"] or ""):
                 raise ValueError("Unflagged item needs a checked transcription")
             items[k] = r

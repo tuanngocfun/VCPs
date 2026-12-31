@@ -109,3 +109,11 @@ def test_repeat_rows_need_writing_and_paired_coordinates(labels):
     assert status() is None
     repeat["m1_u"][0] = np.nan
     assert status() is False
+
+
+@pytest.mark.parametrize("bad", [None, "not_skipped", "skipped;", ";", "unclear;unclear"])
+def test_item_flags(bad):
+    assert not evidence.item_flags("")
+    assert evidence.item_flags("unclear;disturbed") == {"unclear", "disturbed"}
+    with pytest.raises(ValueError):
+        evidence.item_flags(bad)

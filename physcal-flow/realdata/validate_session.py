@@ -23,9 +23,9 @@ from scipy.optimize import least_squares
 from scipy.signal import butter, find_peaks, medfilt, savgol_filter, sosfiltfilt
 
 if __package__:
-    from . import review_evidence, day_one
+    from . import review_evidence, day_one, touch_points
 else:
-    import review_evidence, day_one
+    import review_evidence, day_one, touch_points
 
 HERE = Path(__file__).parent
 
@@ -71,6 +71,12 @@ def table(path):
         except ValueError:
             out[k] = np.array(v)
     return out, rows
+
+
+def crosses(path, *, camera=False):
+    columns, rows = table(path)
+    touch_points.validate_roster(rows, camera=camera)
+    return columns
 
 
 def points(frames, name):
@@ -324,7 +330,12 @@ class Take:
         self.hidden, self.marked, self.view = c["hiding"] != "none", c["marks_on_pen"], c["view"]
         self.frames, _ = table(folder / "frames.csv")
         self.tablet, _ = table(folder / "tablet.csv")
-        self.touch, _ = table(folder / "touch_points.csv")
+        try:
+            self.touch = crosses(folder / "touch_points.csv")
+        except ValueError as error:
+            self.add("V20", "tablet calibration roster", str(error), "12 fit, 8 test, 4 repeats", False)
+            self.usable = False
+            return
         _, self.items = table(folder / "items.csv")
         self.marks_mm = np.array(session["pen"]["mark_from_tip_mm"], float)
         self.marks = [points(self.frames, f"m{k + 1}") for k in range(len(self.marks_mm))]
@@ -447,7 +458,11 @@ class Take:
             for check in ("V21", "V23", "V30" if not self.hidden else "V43", "V31"):
                 self.add(check, "needs camera_points.csv", "not there yet", "-", None)
             return
-        camera_points, _ = table(path)
+        try:
+            camera_points = crosses(path, camera=True)
+        except ValueError as error:
+            self.add("V21", "camera calibration roster", str(error), "12 fit, 8 test, 20 repeats", False)
+            return
         cam = Camera(self.s, camera_points)
         a, b = cam.before, cam.after
         self.add("V21", "camera to paper, unused crosses, median (mm)", np.median(a), "<= 0.3", np.median(a) <= .3)
@@ -530,13 +545,27 @@ class Take:
             self.add("V51", "writing louder than silence, 1 to 10 kHz (dB)", db, ">= 6", db >= 6)
 
     def strings(self):
-        pair, issue = {}, []
+        pair, issue, wrote = {}, [], []
         for r in self.items:
+            try:
+                flags = review_evidence.item_flags(r.get("flags"))
+            except ValueError as error:
+                issue.append(f"{r['item_id']}: {error}")
+                continue
+            if "skipped" not in flags:
+                wrote.append(r)
+            if not r["item_id"].strip():
+                issue.append("blank item ID")
             if r["kind"] not in ("word", "shuffled", "digits"):
                 issue.append(f"{r['item_id']}: unknown kind")
             if len(r["prompt_text"]) != 6:
                 issue.append(f"{r['item_id']}: not six characters")
-            if r["pair_id"]:
+            if r["kind"] == "digits":
+                if r["pair_id"] or not r["prompt_text"].isdigit():
+                    issue.append(f"{r['item_id']}: invalid digit item")
+            elif not r["pair_id"].strip() or r["kind"] in pair.get(r["pair_id"], {}):
+                issue.append(f"{r['item_id']}: missing or duplicate pair member")
+            else:
                 pair.setdefault(r["pair_id"], {})[r["kind"]] = r["prompt_text"]
         for k, v in pair.items():
             if set(v) != {"word", "shuffled"} or Counter(v["word"]) != Counter(v["shuffled"]):
@@ -545,8 +574,7 @@ class Take:
                 issue.append(f"{k}: fewer than 4 places changed")
         issue += [f"{k}: used twice" for k, n in Counter(r["item_id"] for r in self.items).items() if n > 1]
         self.add("V60", "strings and matched pairs", issue[0] if issue else "consistent", "consistent", not issue)
-        wrote = [r for r in self.items if "skipped" not in r["flags"]]
-        text = sum(bool(r["written_text"]) for r in wrote)
+        text = sum(bool(r["written_text"].strip()) for r in wrote)
         self.add("V60", "strings with their written text filled in", f"{text} of {len(wrote)}", "all", True if text == len(wrote) else False if text else None)
         span = sorted((float(r["start_ns"]) / 1e9, float(r["end_ns"]) / 1e9) for r in wrote)
         wrong = sum(not self.on[(self.t > a) & (self.t < b)].any() for a, b in span) + sum(b[0] < a[1] for a, b in zip(span, span[1:]))

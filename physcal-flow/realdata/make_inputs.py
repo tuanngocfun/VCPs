@@ -85,7 +85,7 @@ def timing(folder, session, take, tracks):
     require(len(pts) > 1 and np.all(np.diff(pts) > 0) and
             np.array_equal(marks["frame"], np.arange(len(pts))), "Invalid frame sequence")
     tablet,_ = qa.table(folder/"tablet.csv")
-    touch,_ = qa.table(folder/"touch_points.csv")
+    touch = qa.crosses(folder/"touch_points.csv")
     fit = (touch["when"] == "before") & (touch["role"] == "fit")
     cal = qa.fit_affine(np.c_[touch["x_count"],touch["y_count"]][fit],
                         np.c_[touch["paper_x_mm"],touch["paper_y_mm"]][fit])
@@ -217,7 +217,7 @@ def prepare(folder, tracks, card_file, mode, *, original=None, permission=None):
             and v["to_tablet"](pts[index]/NS) * NS < min(int(row["start_ns"]) for row in rows),
             "Band order must be verified before writing")
     windows = plan(rows,spans,review["card_present_pts_ns"],v["to_tablet"])
-    cam = qa.Camera(session,qa.table(folder/"camera_points.csv")[0])
+    cam = qa.Camera(session,qa.crosses(folder/"camera_points.csv", camera=True))
     lens = session["camera"]["intrinsics"]
     camera = dict(lens={k:lens[k] for k in ("fx","fy","cx","cy","dist")},
                   world_to_camera_R=cam.R.tolist(), world_to_camera_t_mm=cam.t.tolist(),

@@ -74,6 +74,8 @@ def block(us, *events):
     ([block(50, (0, pen.SYN_DROPPED, 0))], "SYN_DROPPED"),
     ([block(20, (0, 0, 0))], "repeated"),
     ([block(22000, (0, 0, 0)), KeyboardInterrupt], "gaps"),
+    ([block(20020, (pen.EV_ABS, pen.PRESSURE, 0), (0, 0, 0)), KeyboardInterrupt], None),
+    ([block(20021, (pen.EV_ABS, pen.PRESSURE, 0), (0, 0, 0)), KeyboardInterrupt], "gaps"),
     ([block(40, (pen.EV_ABS, pen.PRESSURE, 0)), KeyboardInterrupt], "Incomplete"),
     ([block(40, (pen.EV_ABS, pen.PRESSURE, 0), (pen.EV_KEY, pen.PEN, 0), (0, 0, 0)),
       KeyboardInterrupt], None),
@@ -175,3 +177,21 @@ def test_day_one_record(tmp_path):
         assert "D9" in check()
         record["D9"][field] = old
         record["D9"]["change_mm"] = old_change
+
+
+@pytest.mark.parametrize("camera", [False, True])
+def test_take_calibration_split(camera):
+    held_out = {1, 3, 6, 8, 11, 13, 16, 18}
+    before = [dict(when="before", point_id=f"C{i:02d}", role="test" if i in held_out else "fit")
+              for i in range(20)]
+    repeat = [dict(before[i], when="after", role=before[i]["role"] if camera else "test")
+              for i in (range(20) if camera else (0, 4, 15, 19))]
+    touch.validate_roster(repeat + before, camera=camera)
+    changed = [dict(r, role="fit") if i != 1 else r for i, r in enumerate(before)]
+    swapped = [dict(r, role="fit" if i == 1 else "test" if i == 0 else r["role"])
+               for i, r in enumerate(before)]
+    for invalid in (changed + repeat, swapped + repeat, before[1:] + repeat,
+                    before + repeat[1:], before + repeat + [repeat[0]],
+                    before + repeat + [dict(before[0], when="unexpected")]):
+        with pytest.raises(ValueError):
+            touch.validate_roster(invalid, camera=camera)

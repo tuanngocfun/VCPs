@@ -17,6 +17,19 @@ TEST = {1,3,6,8,11,13,16,18}
 HEADER = ("when","point_id","paper_x_mm","paper_y_mm","x_count","y_count","role")
 
 
+def validate_roster(rows, *, camera=False):
+    """Enforce the printed IDs and independent 12/8 split before calibration."""
+    expected = {("before", f"C{i:02d}"): "test" if i in TEST else "fit" for i in range(20)}
+    for i in (range(20) if camera else CORNERS):
+        expected["after", f"C{i:02d}"] = "test" if not camera or i in TEST else "fit"
+    for row in rows:
+        key = (row.get("when"), row.get("point_id"))
+        if key not in expected or row.get("role") != expected.pop(key):
+            raise ValueError("Unexpected or repeated calibration point, or changed fit/test role")
+    if expected:
+        raise ValueError("Missing calibration points")
+
+
 def extract(events, bars, *, day_one=False):
     if len(bars) != 2 or not all(math.isfinite(b) and b>0 for b in bars):
         raise ValueError("Measure horizontal and vertical bars")

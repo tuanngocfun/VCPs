@@ -67,7 +67,8 @@ class Reports:
             prev_ns, prev_pressure = self.previous
             if event_ns <= prev_ns:
                 raise Dropped("Device event time repeated or moved backwards")
-            if pressure > 0 and prev_pressure > 0 and event_ns - prev_ns > 20_000_000:
+            # V14 measures the whole contact, including the interval to release.
+            if prev_pressure > 0 and event_ns - prev_ns > 20_000_000:
                 self.gaps += 1
                 print(f"WARNING: contact gap {(event_ns-prev_ns)/1e6:.2f} ms", file=sys.stderr)
         self.previous = event_ns, pressure
