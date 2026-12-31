@@ -30,7 +30,6 @@ The last command prints the number of LF bytes, then words, then bytes. The last
 | `build SOURCE -o PATH` | Perform the checks and build with `-std=c11 -O2 -Werror=return-type`. The output directory is created if needed. |
 | `--cc COMPILER` | Select a compiler executable. The fallback is `CC`, then `cc` on POSIX or `clang` on Windows. |
 | `--static` | Request static linking for a Linux build. This requires static system libraries. |
-| `--linux-init-stream` | Target Linux PID 1. Requires `use input;` and `use output;`. The runtime reads `/input.u8`, encodes each `write` byte as two hex digits and reports status on the serial console before waiting. |
 | `--linux-init-stream` | For a guest PID 1 executable with input and output. Read `/input.u8` from the initramfs and frame the program's output as hexadecimal on the serial console. [Run the guest classifier](boot/digits.md). |
 | `--filter NAME SOURCE PLAN` | Bind one filter name to a Leash 1 source and its JSON plan. Repeat once per declared filter for any action. |
 

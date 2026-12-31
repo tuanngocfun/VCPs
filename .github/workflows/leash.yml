@@ -27,8 +27,18 @@ jobs:
           set -o pipefail
           mkdir -p results
           (g++ --version && python3 --version && make study) 2>&1 | tee results/study.log
+      - name: Replay the archived OS and classifier results
+        run: |
+          set -o pipefail
+          python3 -B tools/replay_native.py | tee results/native-check.txt
+          python3 -B tools/show_digits.py evidence/native/mnist results/digits.html
+      - name: Check offline interactions in Chrome
+        run: |
+          python3 -m venv build/browser
+          build/browser/bin/pip install -q playwright==1.52.0
+          build/browser/bin/python tests/browser_digits.py results
       - name: Build the technical report
-        if: ${{ hashFiles('leash/report/leash.tex') != '' }}
+        if: ${{ always() && hashFiles('leash/report/leash.tex') != '' }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends texlive-luatex texlive-latex-recommended texlive-fonts-recommended poppler-utils
