@@ -17,6 +17,7 @@ export default defineConfig({
   workers: 4,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL,
@@ -36,7 +37,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      grepInvert: /@phone/,
+      grepInvert: /@phone|@webgl/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -49,6 +50,21 @@ export default defineConfig({
       use: {
         ...devices["Desktop Firefox"],
         viewport: { width: 1440, height: 900 },
+      },
+    },
+    // SwiftShader shares the runner CPU with the browser. Serialize the
+    // graphics tests and avoid streaming a video of every rendered frame.
+    {
+      name: "webgl-chromium",
+      grep: /@webgl/,
+      workers: 1,
+      dependencies: ["chromium", "firefox", "mobile-chromium"],
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+        launchOptions,
+        video: "off",
+        trace: { mode: "retain-on-failure", screenshots: false },
       },
     },
     {
