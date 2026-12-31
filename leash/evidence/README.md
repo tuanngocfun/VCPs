@@ -1,5 +1,11 @@
 # Evidence map
 
+## Native programs, OS boots and real images
+
+[Run 53007940674](native/) includes three native platforms, two Linux boots, the complete MNIST classifier and the checked filter comparison. [Open the 10,000 paired predictions](native/mnist/mnist_paired.csv) or [read the classifier console](native/guest/serial.log).
+
+## Original synthetic filter study
+
 [Native study, commit 8bbe1ad84b3f](https://github.com/tuanngocfun/VCPs/commit/8bbe1ad84b3fc1caecb60bfbc56a1b53eba7d6b8) · [GitHub Actions run](https://github.com/tuanngocfun/VCPs/actions/runs/52998970898)
 
 The study folder holds the deterministic inputs and outputs plus an observed timing series from that run. The workflow used one CPU thread, Ubuntu 24.04, GCC 13.3, C++20 at `-O3` and Python 3.12.3. Inputs were generated from code. There was no training, GPU use, real-image dataset or model evaluation.

@@ -1,12 +1,43 @@
 # Leash
 
+Leash 2 is a typed programming language with a native compiler. Its programs count words, compress binary data, solve mazes and train a handwritten digit classifier. The classifier also ran as **PID 1** in a diskless Linux guest. The original Leash 1 compiler supplies checked image filters to Leash 2 programs.
+
+**[Runs, inputs and outputs](evidence/native/)** · [Write a program](native/) · [Technical report](report/leash.pdf) · [Offline prediction explorer](digits.html) · [GitHub Actions run](https://github.com/tuanngocfun/VCPs/actions/runs/53007940674)
+
+| Experiment | Observed outcome | Inspect the output |
+| --- | --- | --- |
+| Native OS tests | 86 checks passed on each of Ubuntu, macOS and Windows Server | [Linux](evidence/native/portable-ubuntu-24.04/transcript.txt) · [macOS](evidence/native/portable-macos-15/transcript.txt) · [Windows](evidence/native/portable-windows-2022/transcript.txt) |
+| Train on 60,000 MNIST images and predict 10,000 digits | 8,205 correct. All predictions and 7,840 model bytes agreed with NumPy | [Training log](evidence/native/mnist/mnist.log) · [Predictions](evidence/native/mnist/mnist_predictions.csv) |
+| Boot Linux and run the same classifier as `/init` | 17,840 output bytes matched the native process | [Console](evidence/native/guest/serial.log) · [Result](evidence/native/guest/guest.json) |
+| Compile three plans and filter 54,880,000 pixels | Identical output across plans. Against raw images, 17 fixes and 15 losses | [Paired rows](evidence/native/mnist/mnist_paired.csv) · [Timing log](evidence/native/mnist/mnist_combined.log) |
+
+### Try the language
+
+From `leash/` with Python 3.10+ and GCC or Clang, build the [shortest-path program](native/apps/route.lsh). The executable needs no Python at runtime.
+
+```sh
+python3 -B native/leashc.py build native/apps/route.lsh -o build/route
+./build/route < evidence/native/examples/maze-input.txt
+```
+
+```text
+14
+RRDDLLDDRRRRRR
+```
+
+Replay the archived experiments with `python3 -B tools/replay_native.py`. For fresh runs on Ubuntu use `make native-test`, `make native-mnist` and `make native-guest`. See [requirements and paths](evidence/native/README.md#reproduce-from-the-repositorys-leash-directory). Download `digits.html` and open it locally to filter the errors and compare both sets of learned templates.
+
+The compiler checks types and capabilities, emits C11 and invokes GCC or Clang. Its runtime checks arithmetic, indices, call depth and a work counter. Linux supplies the kernel. The finite filter checker covers the imported byte function and its modeled cost. General Leash 2 programs still depend on the compiler, runtime and OS. The [language reference](native/README.md) specifies those limits.
+
+## The original compiler experiment
+
 **Can six filters share 17 bytes?** A compiler can give you two defensible answers to that question. Leash makes the assumptions visible, builds the chosen lookup tables and checks the result with a second implementation.
 
-[Read the technical report](report/leash.pdf) · [Download the offline budget explorer](frontier.html) · [Inspect the recorded study](evidence/study/) · [Read the language specification](docs/DESIGN.md)
+[Download the offline budget explorer](frontier.html) · [Inspect the recorded study](evidence/study/) · [Read the filter specification](docs/DESIGN.md)
 
 Open the downloaded HTML files locally. They need no installation or network. [The single-filter demo](demo.html) covers a separate 64-program experiment.
 
-## The result in a minute
+### The result in a minute
 
 Six filters process 256 gray pixels each. Each filter adds a different amount of brightness, then maps the result to 16 tones. All share a 17-byte table budget. The goal is to minimize the total number of abstract pixel operations.
 
@@ -85,4 +116,4 @@ The pool accepts 1–6 programs, 0–1,536 bytes and 0–60,000,000,000 steps. R
 
 The report uses TeX Live with LuaLaTeX, Latin Modern and recommended LaTeX packages. [GitHub Actions](../.github/workflows/leash.yml) records the Ubuntu build steps. Repeating the study does not replace the archived measurements.
 
-Leash is an independent research prototype motivated by [Rattle's resource-contract question](https://github.com/anthropics/rattle#open-questions). OpenAI Codex assisted with the implementation, tests and writing. No private training images, user contact details or model weights are included.
+Leash is independent research motivated by [Rattle's resource-contract question](https://github.com/anthropics/rattle#open-questions). OpenAI Codex assisted with implementation, tests and writing. The digit outputs include templates learned from public MNIST data. Original scans and personal contact details stay outside this repository.
