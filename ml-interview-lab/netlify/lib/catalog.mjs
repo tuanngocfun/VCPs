@@ -275,6 +275,12 @@ export const ROUNDS_CATALOG = [
     "title": "CIPS · Which tokens get credit?",
     "category": "Research",
     "difficulty": "Hard"
+  },
+  {
+    "id": "gpu-exec",
+    "title": "GPU execution: threads, memory tiers & roofline",
+    "category": "Systems",
+    "difficulty": "Hard"
   }
 ];
 
