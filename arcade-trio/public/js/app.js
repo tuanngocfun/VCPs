@@ -6,6 +6,8 @@ import { createSettingsPanel } from "./settingsPanel.js";
 import { createTokens } from "./tokens.js";
 import { createToaster } from "./toast.js";
 import { formatStatsBadge, renderHubHtml } from "./hub.js";
+import { createWalker } from "./roomMotion.js";
+import { mountRoom, renderRoom } from "./room.js";
 
 const GAME_CATALOG = [
   {
@@ -59,7 +61,7 @@ const GAME_CATALOG = [
     route: "/play/glide-hockey",
     modulePath: "/games/glide-hockey/hockeyView.js",
     music: "hockey",
-    description: "First to seven, against the AI or a friend.",
+    description: "First to seven. Try Overdrive for speed boosts.",
     demoLabel: "Glide Hockey playing itself on the cabinet screen",
     ctaLabel: "Play Glide Hockey"
   },
@@ -137,10 +139,16 @@ function createApp() {
       toaster.showToken(token);
     }
   });
+  const walker = createWalker();
+  let inRoom = true;
+  let room = null;
   const settingsPanel = createSettingsPanel({
     settings,
     sound,
-    onOpen: () => activeModule?.pause?.()
+    onOpen() {
+      activeModule?.pause?.();
+      room?.stop();
+    }
   });
 
   function applyDisplaySettings() {
@@ -153,6 +161,7 @@ function createApp() {
     applyDisplaySettings();
     if (settings.get("reduceMotion") === stillDemos) return;
     stillDemos = settings.get("reduceMotion");
+    room?.setStill(stillDemos);
     if (screen === "hub") startAttract();
   });
 
@@ -234,6 +243,8 @@ function createApp() {
   }
 
   function leaveCurrentScreen() {
+    room?.unmount();
+    room = null;
     stopAttract?.();
     stopAttract = null;
     settingsPanel.close();
@@ -248,25 +259,56 @@ function createApp() {
     activeModule = null;
   }
 
+  function switchHubView(showRoom, showTokens = false) {
+    inRoom = showRoom;
+    sound.play("click");
+    stopAttract?.();
+    stopAttract = null;
+    room?.unmount();
+    room = null;
+    renderHub();
+    const focus = root.querySelector(showTokens ? "#token-title" : showRoom ? "[data-action=games]" : "[data-action=room]");
+    focus?.focus({ preventScroll: true });
+    if (showTokens) focus?.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+
+  function launch(gameId) {
+    sound.play("launch");
+    openGame(gameId, { pushState: true });
+  }
+
   function renderHub() {
     const stats = storage.getStats();
     screen = "hub";
     activeGameId = null;
 
-    root.innerHTML = renderHubHtml({
+    const view = inRoom ? renderRoom : renderHubHtml;
+    root.innerHTML = view({
       games: GAME_CATALOG,
       stats,
       tokens,
       muteButton: renderMuteButton(),
       settingsButton: renderSettingsButton()
     });
+    if (inRoom) {
+      room = mountRoom(root, {
+        games: GAME_CATALOG, walker, stats, sound, launch,
+        still: settings.get("reduceMotion"),
+        isPaused: () => settingsPanel.isOpen()
+      });
+      root.querySelector("[data-action=games]").addEventListener("click", () => switchHubView(false));
+      root.querySelector("[data-action=tokens]").addEventListener("click", () => switchHubView(false, true));
+    } else {
+      for (const button of root.querySelectorAll("[data-action=room], [data-action=leave-tokens]")) {
+        button.addEventListener("click", () => switchHubView(true));
+      }
+    }
     startAttract();
 
     root.querySelectorAll("[data-launch]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const gameId = btn.getAttribute("data-launch");
-        sound.play("launch");
-        openGame(gameId, { pushState: true });
+        launch(btn.getAttribute("data-launch"));
       });
       btn.addEventListener("pointerenter", (event) => {
         if (event.pointerType === "mouse") sound.play("hover");
@@ -441,8 +483,7 @@ function createApp() {
     if (!game) return;
 
     event.preventDefault();
-    sound.play("launch");
-    openGame(game.id, { pushState: true });
+    launch(game.id);
   });
 
   /**

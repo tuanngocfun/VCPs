@@ -9,6 +9,7 @@ const HOCKEY = ["/games/glide-hockey/hockeyEngine.js", "HockeyEngine"];
 /** Install the spy from the hub, before the game creates its engine. */
 async function openWithSpy(page, baseUrl, id, [path, name]) {
   await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await page.locator('[data-action="games"]').click();
   await spyOnEngine(page, path, name, ["update"]);
   await page.locator(`[data-launch="${id}"]`).click();
   await page.locator(".stage-canvas").waitFor();
@@ -131,6 +132,43 @@ export async function runActionE2E({ baseUrl, runWithErrorGuards }) {
     await page.locator('[data-testid="hockey-result"]').waitFor({ state: "visible" });
     await page.waitForTimeout(300);
     assert.deepEqual(await record(), { wins: 3, losses: 0 }, "the result card must not count the match again");
+  });
+
+  await runWithErrorGuards("Glide Hockey: Overdrive on touch, gate boost, pause and table changes", PHONE, async (page) => {
+    await openWithSpy(page, baseUrl, "glide-hockey", HOCKEY);
+    const classic = page.getByRole("button", { name: "Classic", exact: true });
+    const overdrive = page.getByRole("button", { name: "Overdrive", exact: true });
+    const boosts = page.locator('[data-role="boosts"]');
+    assert.equal(await classic.getAttribute("aria-pressed"), "true");
+    assert.equal(await boosts.isVisible(), false);
+    await overdrive.tap();
+    await assertFits(page, "Overdrive");
+    assert.equal(await overdrive.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator("#hockey-boost-rule").isVisible(), true);
+    await page.waitForFunction(() => window.__engine?.overdrive);
+    // Give the player the first serve with the gate centred at touch-down.
+    // The touch itself must move the striker, hit the puck and earn the boost.
+    await page.evaluate(() => {
+      document.querySelector(".stage-canvas").addEventListener("pointerdown", () => {
+        window.__engine.serve(0);
+        window.__engine.clock = 0;
+      }, { capture: true, once: true });
+    });
+    const box = await page.locator(".stage-canvas").boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.6);
+    await boosts.filter({ hasText: /^1$/ }).waitFor();
+    await page.keyboard.press("p");
+    const frozen = await page.evaluate(() => window.__engine.gateX());
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => window.__engine.gateX()), frozen);
+    await page.keyboard.press("r");
+    await boosts.filter({ hasText: /^0$/ }).waitFor();
+    await page.locator('[data-action="mode-duo"]').tap();
+    assert.equal(await page.evaluate(() => window.__engine.mode === "duo" && window.__engine.overdrive), true);
+    assert.equal(await page.locator('[data-role="levels"]').isVisible(), false);
+    await classic.tap();
+    assert.equal(await page.evaluate(() => window.__engine.overdrive), false);
+    assert.equal(await boosts.isVisible(), false);
   });
 
   await runWithErrorGuards("Glide Hockey: two fingers move two strikers", PHONE, async (page) => {

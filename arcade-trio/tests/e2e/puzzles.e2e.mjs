@@ -39,6 +39,7 @@ export async function runPuzzlesE2E({ baseUrl, runWithErrorGuards }) {
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await page.locator('.level-btn[aria-current="true"]').textContent(), "3");
     await page.locator('[data-action="back-hub"]').click();
+    await page.locator('[data-action="games"]').click();
     assert.match(await page.locator('[data-stats-for="signwright"]').textContent(), /1 of 10/);
   });
 
@@ -177,6 +178,7 @@ export async function runPuzzlesE2E({ baseUrl, runWithErrorGuards }) {
       window.requestAnimationFrame = (fn) => { window.__frames += 1; return real(fn); };
     });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await page.locator('[data-action="games"]').click();
     const loops = () => page.evaluate(() => new Promise((resolve) => {
       const before = window.__frames;
       let ticks = 0;

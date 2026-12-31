@@ -102,15 +102,16 @@ export function renderHubHtml({ games, stats, tokens, muteButton, settingsButton
           <h1 class="hub-title">After Hours Arcade</h1>
           <p class="hub-tagline">Seven machines, lights low, no coins needed.</p>
         </div>
-        <div class="hub-header-actions">${muteButton}${settingsButton}</div>
+        <div class="hub-header-actions"><button class="bar-btn" data-action="room" type="button">← Room</button>${muteButton}${settingsButton}</div>
       </header>
       <div class="games-grid">${cabinets}${tokenMachine}</div>
       <section class="token-tray" aria-labelledby="token-title">
         <header>
-          <h2 id="token-title">Token tray</h2>
+          <h2 id="token-title" tabindex="-1">Token tray</h2>
           <p>${earnedCount} of ${TOKENS.length} earned</p>
         </header>
         <ul>${TOKENS.map((token) => renderToken(token, tokens.has(token.id), titles.get(token.game))).join("")}</ul>
+        <button type="button" class="bar-btn" data-action="leave-tokens">← Back to room</button>
       </section>
       <footer class="hub-footer">Scores, tokens and settings stay in this browser.</footer>
     </section>`;
