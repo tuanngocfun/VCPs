@@ -1,0 +1,11 @@
+leash 1
+pixels 54880000
+steps 274400000
+table 17
+effects none
+
+add 1
+quantize 16
+invert
+muldiv 7 8
+add 8

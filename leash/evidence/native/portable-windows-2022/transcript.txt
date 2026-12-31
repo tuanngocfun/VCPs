@@ -1,0 +1,93 @@
+BUILD native/apps/wc.lsh -> wc.exe (151552 bytes)
+BUILD native/apps/rle_encode.lsh -> rle_encode.exe (147456 bytes)
+BUILD native/apps/rle_decode.lsh -> rle_decode.exe (147456 bytes)
+BUILD native/apps/route.lsh -> route.exe (155136 bytes)
+BUILD native/tests/limits.lsh -> limits.exe (153088 bytes)
+BUILD native/tests/exhaust.lsh -> exhaust.exe (151040 bytes)
+PASS wc/empty | wc exit 0 | 0 -> 6 bytes
+PASS wc/controls | wc exit 0 | 27 -> 7 bytes
+PASS wc/binary | wc exit 0 | 1280 -> 10 bytes
+PASS wc/source | wc exit 0 | 30246 -> 15 bytes
+PASS encode/empty | rle_encode exit 0 | 0 -> 0 bytes
+PASS decode/empty | rle_decode exit 0 | 0 -> 0 bytes
+PASS encode/single | rle_encode exit 0 | 1 -> 2 bytes
+PASS decode/single | rle_decode exit 0 | 2 -> 1 bytes
+PASS encode/boundaries | rle_encode exit 0 | 1786 -> 18 bytes
+PASS decode/boundaries | rle_decode exit 0 | 18 -> 1786 bytes
+PASS encode/all-values | rle_encode exit 0 | 768 -> 1536 bytes
+PASS decode/all-values | rle_decode exit 0 | 1536 -> 768 bytes
+PASS encode/random | rle_encode exit 0 | 32768 -> 65276 bytes
+PASS decode/random | rle_decode exit 0 | 65276 -> 32768 bytes
+PASS encode/long | rle_encode exit 0 | 131072 -> 1032 bytes
+PASS decode/long | rle_decode exit 0 | 1032 -> 131072 bytes
+PASS encode/source | rle_encode exit 0 | 30246 -> 50572 bytes
+PASS decode/source | rle_decode exit 0 | 50572 -> 30246 bytes
+PASS encode/sample | rle_encode exit 0 | 10 -> 12 bytes
+PASS decode/sample | rle_decode exit 0 | 12 -> 10 bytes
+PASS decode/orphan | rle_decode exit 2 | 1 -> 0 bytes
+PASS decode/zero | rle_decode exit 2 | 2 -> 0 bytes
+PASS decode/truncated-tail | rle_decode exit 2 | 3 -> 3 bytes
+PASS maze/sample | route exit 0 | 45 -> 18 bytes
+PASS maze/tie | route exit 0 | 8 -> 5 bytes
+PASS maze/blocked | route exit 3 | 3 -> 0 bytes
+PASS maze/one-column | route exit 0 | 7 -> 6 bytes
+PASS maze/one-row | route exit 0 | 4 -> 6 bytes
+PASS maze/row-wrap | route exit 3 | 5 -> 0 bytes
+PASS maze/max-size | route exit 0 | 16512 -> 259 bytes
+PASS maze/random-0 | route exit 0 | 351 -> 39 bytes
+PASS maze/random-1 | route exit 3 | 719 -> 0 bytes
+PASS maze/random-2 | route exit 0 | 1574 -> 81 bytes
+PASS maze/random-3 | route exit 3 | 1559 -> 0 bytes
+PASS maze/random-4 | route exit 3 | 224 -> 0 bytes
+PASS maze/random-5 | route exit 0 | 349 -> 52 bytes
+PASS maze/random-6 | route exit 3 | 376 -> 0 bytes
+PASS maze/random-7 | route exit 3 | 185 -> 0 bytes
+PASS maze/random-8 | route exit 3 | 1351 -> 0 bytes
+PASS maze/random-9 | route exit 3 | 195 -> 0 bytes
+PASS maze/random-10 | route exit 0 | 167 -> 30 bytes
+PASS maze/random-11 | route exit 3 | 249 -> 0 bytes
+PASS maze/random-12 | route exit 0 | 753 -> 78 bytes
+PASS maze/random-13 | route exit 0 | 692 -> 55 bytes
+PASS maze/random-14 | route exit 0 | 1539 -> 86 bytes
+PASS maze/random-15 | route exit 3 | 1215 -> 0 bytes
+PASS maze/malformed-0 | route exit 2 | 0 -> 0 bytes
+PASS maze/malformed-1 | route exit 2 | 1 -> 0 bytes
+PASS maze/malformed-2 | route exit 2 | 2 -> 0 bytes
+PASS maze/malformed-3 | route exit 2 | 3 -> 0 bytes
+PASS maze/malformed-4 | route exit 2 | 3 -> 0 bytes
+PASS maze/malformed-5 | route exit 2 | 4 -> 0 bytes
+PASS maze/malformed-6 | route exit 2 | 3 -> 0 bytes
+PASS maze/malformed-7 | route exit 2 | 4 -> 0 bytes
+PASS maze/malformed-8 | route exit 2 | 129 -> 0 bytes
+PASS maze/malformed-9 | route exit 2 | 258 -> 0 bytes
+PASS signed/truncation | limits exit 0 | 1 -> 76 bytes
+PASS boolean/short-circuit | limits exit 0 | 1 -> 14 bytes
+PASS trap/add | limits exit 70 | 1 -> 0 bytes
+PASS trap/sub | limits exit 70 | 1 -> 0 bytes
+PASS trap/mul | limits exit 70 | 1 -> 0 bytes
+PASS trap/div | limits exit 70 | 1 -> 0 bytes
+PASS trap/remainder | limits exit 70 | 1 -> 0 bytes
+PASS trap/negation | limits exit 70 | 1 -> 0 bytes
+PASS trap/zero-div | limits exit 70 | 1 -> 0 bytes
+PASS trap/zero-mod | limits exit 70 | 1 -> 0 bytes
+PASS trap/index-negative | limits exit 70 | 1 -> 0 bytes
+PASS trap/index-past | limits exit 70 | 1 -> 0 bytes
+PASS trap/depth | limits exit 70 | 1 -> 0 bytes
+PASS budget/small | exhaust exit 0 | 1 -> 2 bytes
+PASS budget/exhausted | exhaust exit 70 | 1 -> 0 bytes
+PASS reject/missing-budget | compiler rejected source with exit 1
+PASS reject/zero-budget | compiler rejected source with exit 1
+PASS reject/oversize-budget | compiler rejected source with exit 1
+PASS reject/no-entry | compiler rejected source with exit 1
+PASS reject/input | compiler rejected source with exit 1
+PASS reject/output | compiler rejected source with exit 1
+PASS reject/system | compiler rejected source with exit 1
+PASS reject/variable | compiler rejected source with exit 1
+PASS reject/bad-return | compiler rejected source with exit 1
+PASS reject/condition | compiler rejected source with exit 1
+PASS reject/assignment | compiler rejected source with exit 1
+PASS reject/scope | compiler rejected source with exit 1
+PASS reject/wide-int | compiler rejected source with exit 1
+PASS reject/wrong-arity | compiler rejected source with exit 1
+PASS reject/syntax | compiler rejected source with exit 1
+PASS 86 application and language checks

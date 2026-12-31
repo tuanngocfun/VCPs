@@ -1,0 +1,18 @@
+V1 planner -> V2 filter -> V2 classifier. 54880000 pixels, 60000 labels.
+17 table bytes and one step short: refused before native compilation.
+round 0 direct 314.405 ms 54940000 bytes agree
+round 0 offset 264.477 ms 54940000 bytes agree
+round 0 lut    264.380 ms 54940000 bytes agree
+round 1 direct 264.401 ms 54940000 bytes agree
+round 1 offset 264.537 ms 54940000 bytes agree
+round 1 lut    264.420 ms 54940000 bytes agree
+round 2 offset 264.533 ms 54940000 bytes agree
+round 2 lut    264.469 ms 54940000 bytes agree
+round 2 direct 264.396 ms 54940000 bytes agree
+round 3 lut    264.304 ms 54940000 bytes agree
+lut: model and predictions match NumPy, 184.065 ms retraining + inference
+round 3 direct 264.405 ms 54940000 bytes agree
+direct: model and predictions match NumPy, 186.581 ms retraining + inference
+round 3 offset 264.412 ms 54940000 bytes agree
+offset: model and predictions match NumPy, 179.045 ms retraining + inference
+raw 8205/10000, filtered 8207/10000, fixed 17, lost 15, changed 42

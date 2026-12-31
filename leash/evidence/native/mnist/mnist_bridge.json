@@ -1,0 +1,115 @@
+{
+  "verified": true,
+  "reference": "Python source semantics vs C++ plan execution and compiled Leash 2",
+  "kinds": 6,
+  "comparisons_per_backend": 1792,
+  "cases": [
+    {
+      "kind": "direct",
+      "source": [
+        "add -4",
+        "invert",
+        "quantize 3",
+        "muldiv 5 4",
+        "clip 20 240",
+        "threshold 122"
+      ],
+      "table_bytes": 0,
+      "steps_per_pixel": 8,
+      "exact_matches": 256,
+      "output_sha256": "df5d9a15553cf444a650a875131c7b9d8fac78756dfbd539751bae11b70e5abd",
+      "pixel_257_exit": 70
+    },
+    {
+      "kind": "lut",
+      "source": [
+        "clip 0 213",
+        "quantize 4"
+      ],
+      "table_bytes": 256,
+      "steps_per_pixel": 3,
+      "exact_matches": 256,
+      "output_sha256": "cbb5c819e4573debe11af38b3f557a8c314cebb41355fb88f13b661990549436",
+      "pixel_257_exit": 70
+    },
+    {
+      "kind": "prefix",
+      "source": [
+        "quantize 32",
+        "add 100",
+        "invert"
+      ],
+      "table_bytes": 8,
+      "steps_per_pixel": 4,
+      "exact_matches": 256,
+      "output_sha256": "3730ea048d20bfd29e7c46fde632a4acd48aa18f820c3922b38830184a9bb3a8",
+      "pixel_257_exit": 70
+    },
+    {
+      "kind": "offset",
+      "source": [
+        "add 1",
+        "quantize 16",
+        "invert",
+        "muldiv 7 8",
+        "add 8"
+      ],
+      "table_bytes": 17,
+      "steps_per_pixel": 5,
+      "exact_matches": 256,
+      "output_sha256": "9223b8418cc278941b6cdb4aa056b2117a676d9454b8cc6e6b154b1893c4bfb9",
+      "pixel_257_exit": 70
+    },
+    {
+      "kind": "runs",
+      "source": [
+        "add 2",
+        "invert",
+        "clip 98 100",
+        "muldiv 3 2",
+        "invert",
+        "add -2"
+      ],
+      "table_bytes": 5,
+      "steps_per_pixel": 7,
+      "exact_matches": 256,
+      "output_sha256": "cb638aefba525bb5c656e617a5607c8a938edf80ead459d6293b23d2dc62a017",
+      "pixel_257_exit": 70
+    },
+    {
+      "kind": "runs",
+      "source": [
+        "invert",
+        "threshold 0",
+        "add -12"
+      ],
+      "table_bytes": 1,
+      "steps_per_pixel": 3,
+      "exact_matches": 256,
+      "output_sha256": "ea8f682805de27ca3dc518c00b7e41a72f39428bd7578b2dc2a434529d4723a2",
+      "pixel_257_exit": 70
+    },
+    {
+      "kind": "threshold",
+      "source": [
+        "add 4",
+        "clip 16 239",
+        "muldiv 9 8",
+        "threshold 147"
+      ],
+      "table_bytes": 0,
+      "steps_per_pixel": 3,
+      "exact_matches": 256,
+      "output_sha256": "f653650d761c86c179b700ab1172cffaf088ccc426157120c3b261fbd7c3a7b9",
+      "pixel_257_exit": 70
+    }
+  ],
+  "threshold_checks": {
+    "changed_plan_exit": 1,
+    "missing_filter_exit": 1,
+    "budget_5_exit": 0,
+    "budget_3_exit": 70,
+    "input_minus_1_exit": 70,
+    "input_256_exit": 70
+  }
+}

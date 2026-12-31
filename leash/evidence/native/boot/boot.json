@@ -1,0 +1,23 @@
+{
+  "verified": true,
+  "kernel_release": "6.8.0-163-generic",
+  "kernel_package": "linux-image-6.8.0-163-generic=6.8.0-163.163",
+  "emulator": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "machine": "x86_64 pc, TCG, 1 vCPU, 512 MiB, no disks or NIC",
+  "init": "static Leash executable /init",
+  "observed": {
+    "PID": 1,
+    "LIMIT": 10000,
+    "COUNT": 1229,
+    "SUM": 5736396
+  },
+  "oracle": "Python trial division",
+  "seconds_to_marker": 3.909,
+  "sha256": {
+    "source": "b2d7292c56109ea51f3b855f790236a6dda80f4f8f0851f8cd75b8e52a87b37b",
+    "init": "a42782f475abc148ce920544628d9912d15f253a5ebfe1539a4dec88bb99d92e",
+    "initramfs": "0573b533dd51ff98fdfae0da7fa31fe95800c4da8e04b0653882197ebd52c0d4",
+    "kernel": "fd1bce36d1f445baf7e5c93bf05c0eb33ae48889dddc099401f7c7f3a90ceb65",
+    "serial_log": "a315a0ac3bde661b4fce10f44d20f38eb940c6bd37ee6b04f75e443f7f44eec6"
+  }
+}

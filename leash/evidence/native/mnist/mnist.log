@@ -1,0 +1,23 @@
+MNIST native Leash experiment, independent NumPy reference
+train-images-idx3-ubyte.gz checked 440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609 from https://storage.googleapis.com/cvdf-datasets/mnist/train-images-idx3-ubyte.gz
+train-labels-idx1-ubyte.gz checked 3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c from https://storage.googleapis.com/cvdf-datasets/mnist/train-labels-idx1-ubyte.gz
+t10k-images-idx3-ubyte.gz checked 8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6 from https://storage.googleapis.com/cvdf-datasets/mnist/t10k-images-idx3-ubyte.gz
+t10k-labels-idx1-ubyte.gz checked f7ae60f92e00ec6debd23a6088c31dbd2371eca3ffa0defaefb259924204aec6 from https://storage.googleapis.com/cvdf-datasets/mnist/t10k-labels-idx1-ubyte.gz
+stdin 54940000 bytes, train 60000, test 10000
+python3 native/leashc.py build native/mnist/centroid.lsh -o <out>/work/centroid
+warmup 181.343 ms, 7840 model bytes and 10000 predictions match, stdout sha256 bd12651339e6da74d13eeb04553d366ff30c1e243f94536ab08937dddcc1e97d
+trial 1 186.624 ms, 7840 model bytes and 10000 predictions match, stdout sha256 bd12651339e6da74d13eeb04553d366ff30c1e243f94536ab08937dddcc1e97d
+trial 2 181.209 ms, 7840 model bytes and 10000 predictions match, stdout sha256 bd12651339e6da74d13eeb04553d366ff30c1e243f94536ab08937dddcc1e97d
+trial 3 182.597 ms, 7840 model bytes and 10000 predictions match, stdout sha256 bd12651339e6da74d13eeb04553d366ff30c1e243f94536ab08937dddcc1e97d
+test 8205/10000 = 82.05%, median 182.597 ms
+Confusion matrix, rows true digit 0..9 and columns predictions 0..9
+ 877    0    7    2    2   59   25    1    7    0
+   0 1092    9    3    0    7    3    0   21    0
+  19   71  780   33   31    3   24   18   50    3
+   4   24   25  816    1   49    8   14   56   13
+   1   22    2    0  813    3   16    1   10  114
+  11   63    2  119   21  611   27   10   13   15
+  18   27   22    0   31   32  827    0    1    0
+   2   59   22    1   20    2    0  856   13   53
+  14   39   10   83   13   36   13    9  719   38
+  16   22    7   10   83   12    1   26   18  814

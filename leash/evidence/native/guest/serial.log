@@ -1,0 +1,393 @@
+[    0.000000] Linux version 6.8.0-163-generic (buildd@lcy02-amd64-014) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #163-Ubuntu SMP PREEMPT_DYNAMIC Mon Dec  7 15:11:42 UTC 2026 (Ubuntu 6.8.0-163.163-generic 6.8.12)
+[    0.000000] Command line: console=ttyS0,115200 rdinit=/init loglevel=7 printk.time=1
+[    0.000000] KERNEL supported cpus:
+[    0.000000]   Intel GenuineIntel
+[    0.000000]   AMD AuthenticAMD
+[    0.000000]   Hygon HygonGenuine
+[    0.000000]   Centaur CentaurHauls
+[    0.000000]   zhaoxin   Shanghai  
+[    0.000000] BIOS-provided physical RAM map:
+[    0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+[    0.000000] BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
+[    0.000000] BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
+[    0.000000] BIOS-e820: [mem 0x0000000000100000-0x000000001ffdffff] usable
+[    0.000000] BIOS-e820: [mem 0x000000001ffe0000-0x000000001fffffff] reserved
+[    0.000000] BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff] reserved
+[    0.000000] BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff] reserved
+[    0.000000] NX (Execute Disable) protection: active
+[    0.000000] APIC: Static calls initialized
+[    0.000000] SMBIOS 3.0.0 present.
+[    0.000000] DMI: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[    0.000000] tsc: Fast TSC calibration using PIT
+[    0.000000] tsc: Detected 2596.115 MHz processor
+[    0.004067] last_pfn = 0x1ffe0 max_arch_pfn = 0x10000000000
+[    0.004535] MTRR map: 4 entries (3 fixed + 1 variable; max 19), built from 8 variable MTRRs
+[    0.004696] x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+[    0.015627] found SMP MP-table at [mem 0x000f5480-0x000f548f]
+[    0.016817] Using GB pages for direct mapping
+[    0.019400] RAMDISK: [mem 0x1cab9000-0x1ffdffff]
+[    0.019801] ACPI: Early table checksum verification disabled
+[    0.020103] ACPI: RSDP 0x00000000000F52B0 000014 (v00 BOCHS )
+[    0.020334] ACPI: RSDT 0x000000001FFE1C23 000034 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.020826] ACPI: FACP 0x000000001FFE1AD7 000074 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.021328] ACPI: DSDT 0x000000001FFE0040 001A97 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.021391] ACPI: FACS 0x000000001FFE0000 000040
+[    0.021431] ACPI: APIC 0x000000001FFE1B4B 000078 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.021452] ACPI: HPET 0x000000001FFE1BC3 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.021471] ACPI: WAET 0x000000001FFE1BFB 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+[    0.021541] ACPI: Reserving FACP table memory at [mem 0x1ffe1ad7-0x1ffe1b4a]
+[    0.021561] ACPI: Reserving DSDT table memory at [mem 0x1ffe0040-0x1ffe1ad6]
+[    0.021574] ACPI: Reserving FACS table memory at [mem 0x1ffe0000-0x1ffe003f]
+[    0.021592] ACPI: Reserving APIC table memory at [mem 0x1ffe1b4b-0x1ffe1bc2]
+[    0.021601] ACPI: Reserving HPET table memory at [mem 0x1ffe1bc3-0x1ffe1bfa]
+[    0.021609] ACPI: Reserving WAET table memory at [mem 0x1ffe1bfb-0x1ffe1c22]
+[    0.023423] No NUMA configuration found
+[    0.023445] Faking a node at [mem 0x0000000000000000-0x000000001ffdffff]
+[    0.023930] NODE_DATA(0) allocated [mem 0x1ca8e000-0x1cab8fff]
+[    0.026419] Zone ranges:
+[    0.026443]   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+[    0.026510]   DMA32    [mem 0x0000000001000000-0x000000001ffdffff]
+[    0.026520]   Normal   empty
+[    0.026534]   Device   empty
+[    0.026544] Movable zone start for each node
+[    0.026567] Early memory node ranges
+[    0.026595]   node   0: [mem 0x0000000000001000-0x000000000009efff]
+[    0.026698]   node   0: [mem 0x0000000000100000-0x000000001ffdffff]
+[    0.026831] Initmem setup node 0 [mem 0x0000000000001000-0x000000001ffdffff]
+[    0.027590] On node 0, zone DMA: 1 pages in unavailable ranges
+[    0.027741] On node 0, zone DMA: 97 pages in unavailable ranges
+[    0.029453] On node 0, zone DMA32: 32 pages in unavailable ranges
+[    0.029905] ACPI: PM-Timer IO Port: 0x608
+[    0.030240] ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+[    0.030576] IOAPIC[0]: apic_id 0, version 32, address 0xfec00000, GSI 0-23
+[    0.030661] ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+[    0.030873] ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+[    0.030909] ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+[    0.030975] ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+[    0.030982] ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+[    0.031125] ACPI: Using ACPI (MADT) for SMP configuration information
+[    0.031157] ACPI: HPET id: 0x8086a201 base: 0xfed00000
+[    0.031406] smpboot: Allowing 1 CPUs, 0 hotplug CPUs
+[    0.032070] PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+[    0.032106] PM: hibernation: Registered nosave memory: [mem 0x0009f000-0x000fffff]
+[    0.032197] [mem 0x20000000-0xfffbffff] available for PCI devices
+[    0.032240] Booting paravirtualized kernel on bare hardware
+[    0.032433] clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1910969940391419 ns
+[    0.033000] setup_percpu: NR_CPUS:8192 nr_cpumask_bits:1 nr_cpu_ids:1 nr_node_ids:1
+[    0.033934] percpu: Embedded 86 pages/cpu s229376 r8192 d114688 u2097152
+[    0.035311] Kernel command line: console=ttyS0,115200 rdinit=/init loglevel=7 printk.time=1
+[    0.036639] random: crng init done
+[    0.036886] Dentry cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.036998] Inode-cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    0.038948] Fallback order for Node 0: 0 
+[    0.039250] Built 1 zonelists, mobility grouping on.  Total pages: 128736
+[    0.039275] Policy zone: DMA32
+[    0.039678] mem auto-init: stack:all(zero), heap alloc:on, heap free:off
+[    0.044562] Memory: 404648K/523768K available (22528K kernel code, 4446K rwdata, 14476K rodata, 4952K init, 4752K bss, 118916K reserved, 0K cma-reserved)
+[    0.052660] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.085228] ftrace: allocating 57959 entries in 228 pages
+[    0.085544] ftrace: allocated 228 pages with 4 groups
+[    0.092528] Dynamic Preempt: voluntary
+[    0.095070] rcu: Preemptible hierarchical RCU implementation.
+[    0.095104] rcu: 	RCU restricting CPUs from NR_CPUS=8192 to nr_cpu_ids=1.
+[    0.095181] 	Trampoline variant of Tasks RCU enabled.
+[    0.095187] 	Rude variant of Tasks RCU enabled.
+[    0.095192] 	Tracing variant of Tasks RCU enabled.
+[    0.095259] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.095277] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.096157] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.096181] RCU Tasks Rude: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.096190] RCU Tasks Trace: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.111570] NR_IRQS: 524544, nr_irqs: 256, preallocated irqs: 16
+[    0.118264] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.122732] Console: colour *CGA 80x25
+[    0.123888] printk: legacy console [ttyS0] enabled
+[    0.136802] ACPI: Core revision 20230628
+[    0.141061] clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+[    0.144895] APIC: Switch to symmetric I/O mode setup
+[    0.148269] ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+[    0.153170] clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x256be607cdc, max_idle_ns: 440795273932 ns
+[    0.153656] Calibrating delay loop (skipped), value calculated using timer frequency.. 5192.23 BogoMIPS (lpj=2596115)
+[    0.157696] x86/cpu: User Mode Instruction Prevention (UMIP) activated
+[    0.164642] Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
+[    0.164933] Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
+[    0.165916] Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+[    0.166355] Spectre V2 : Mitigation: Retpolines
+[    0.166458] Spectre V2 : Spectre v2 / SpectreRSB: Filling RSB on context switch and VMEXIT
+[    0.166723] Speculative Store Bypass: Vulnerable
+[    0.169936] x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+[    0.172556] x86/fpu: Supporting XSAVE feature 0x002: 'SSE registers'
+[    0.172698] x86/fpu: Supporting XSAVE feature 0x004: 'AVX registers'
+[    0.172815] x86/fpu: Supporting XSAVE feature 0x008: 'MPX bounds registers'
+[    0.172938] x86/fpu: Supporting XSAVE feature 0x010: 'MPX CSR'
+[    0.173082] x86/fpu: Supporting XSAVE feature 0x200: 'Protection Keys User registers'
+[    0.173329] x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+[    0.173506] x86/fpu: xstate_offset[3]:  960, xstate_sizes[3]:   64
+[    0.173619] x86/fpu: xstate_offset[4]: 1024, xstate_sizes[4]:   64
+[    0.173728] x86/fpu: xstate_offset[9]: 2688, xstate_sizes[9]:    8
+[    0.173844] x86/fpu: Enabled xstate features 0x21f, context size is 2696 bytes, using 'standard' format.
+[    0.395631] Freeing SMP alternatives memory: 48K
+[    0.396535] pid_max: default: 32768 minimum: 301
+[    0.401666] LSM: initializing lsm=lockdown,capability,landlock,yama,apparmor,integrity
+[    0.402632] landlock: Up and running.
+[    0.402719] Yama: becoming mindful.
+[    0.405908] AppArmor: AppArmor initialized
+[    0.408704] VFS: Disk quotas dquot_6.6.0
+[    0.409006] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    0.409660] Mount-cache hash table entries: 1024 (order: 1, 8192 bytes, linear)
+[    0.409849] Mountpoint-cache hash table entries: 1024 (order: 1, 8192 bytes, linear)
+[    0.534480] smpboot: CPU0: AMD QEMU TCG CPU version 2.5+ (family: 0x6, model: 0x6, stepping: 0x3)
+[    0.542170] Performance Events: PMU not available due to virtualization, using software events only.
+[    0.543265] signal: max sigframe size: 3632
+[    0.544547] rcu: Hierarchical SRCU implementation.
+[    0.544674] rcu: 	Max phase no-delay instances is 400.
+[    0.549118] NMI watchdog: Perf NMI watchdog permanently disabled
+[    0.552396] smp: Bringing up secondary CPUs ...
+[    0.554637] smp: Brought up 1 node, 1 CPU
+[    0.554757] smpboot: Max logical packages: 1
+[    0.554928] smpboot: Total of 1 processors activated (5192.23 BogoMIPS)
+[    0.565654] devtmpfs: initialized
+[    0.568361] x86/mm: Memory block size: 128MB
+[    0.574173] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.574721] futex hash table entries: 256 (order: 2, 16384 bytes, linear)
+[    0.577080] pinctrl core: initialized pinctrl subsystem
+[    0.581980] PM: RTC time: 17:25:21, date: 2026-12-31
+[    0.593555] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.596803] DMA: preallocated 128 KiB GFP_KERNEL pool for atomic allocations
+[    0.597575] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.597928] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    0.598263] audit: initializing netlink subsys (disabled)
+[    0.600809] audit: type=2000 audit(1798737920.456:1): state=initialized audit_enabled=0 res=1
+[    0.604663] thermal_sys: Registered thermal governor 'fair_share'
+[    0.604691] thermal_sys: Registered thermal governor 'bang_bang'
+[    0.604833] thermal_sys: Registered thermal governor 'step_wise'
+[    0.604936] thermal_sys: Registered thermal governor 'user_space'
+[    0.605038] thermal_sys: Registered thermal governor 'power_allocator'
+[    0.605451] cpuidle: using governor ladder
+[    0.605652] cpuidle: using governor menu
+[    0.607048] acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+[    0.609008] PCI: Using configuration type 1 for base access
+[    0.611271] kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+[    0.677077] HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+[    0.677337] HugeTLB: 16380 KiB vmemmap can be freed for a 1.00 GiB page
+[    0.677469] HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.677602] HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+[    0.693421] ACPI: Added _OSI(Module Device)
+[    0.694664] ACPI: Added _OSI(Processor Device)
+[    0.694756] ACPI: Added _OSI(Processor Aggregator Device)
+[    0.711575] ACPI: 1 ACPI AML tables successfully acquired and loaded
+[    0.723521] ACPI: _OSC evaluation for CPUs failed, trying _PDC
+[    0.725160] ACPI: Interpreter enabled
+[    0.725991] ACPI: PM: (supports S0 S3 S4 S5)
+[    0.726109] ACPI: Using IOAPIC for interrupt routing
+[    0.727184] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[    0.727369] PCI: Using E820 reservations for host bridge windows
+[    0.728667] ACPI: Enabled 2 GPEs in block 00 to 0F
+[    0.754124] ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+[    0.754906] acpi PNP0A03:00: _OSC: OS supports [ASPM ClockPM Segments MSI EDR HPX-Type3]
+[    0.755194] acpi PNP0A03:00: _OSC: not requesting OS control; OS requires [ExtendedConfig ASPM ClockPM MSI]
+[    0.755880] acpi PNP0A03:00: fail to add MMCONFIG information, can't access extended configuration space under this bridge
+[    0.760275] acpiphp: Slot [2] registered
+[    0.760446] acpiphp: Slot [3] registered
+[    0.760538] acpiphp: Slot [4] registered
+[    0.760655] acpiphp: Slot [5] registered
+[    0.760778] acpiphp: Slot [6] registered
+[    0.760893] acpiphp: Slot [7] registered
+[    0.761004] acpiphp: Slot [8] registered
+[    0.761125] acpiphp: Slot [9] registered
+[    0.761239] acpiphp: Slot [10] registered
+[    0.761353] acpiphp: Slot [11] registered
+[    0.761530] acpiphp: Slot [12] registered
+[    0.761648] acpiphp: Slot [13] registered
+[    0.761770] acpiphp: Slot [14] registered
+[    0.761887] acpiphp: Slot [15] registered
+[    0.762008] acpiphp: Slot [16] registered
+[    0.762123] acpiphp: Slot [17] registered
+[    0.762238] acpiphp: Slot [18] registered
+[    0.762351] acpiphp: Slot [19] registered
+[    0.762510] acpiphp: Slot [20] registered
+[    0.762628] acpiphp: Slot [21] registered
+[    0.762742] acpiphp: Slot [22] registered
+[    0.762875] acpiphp: Slot [23] registered
+[    0.762990] acpiphp: Slot [24] registered
+[    0.763104] acpiphp: Slot [25] registered
+[    0.763218] acpiphp: Slot [26] registered
+[    0.763330] acpiphp: Slot [27] registered
+[    0.763443] acpiphp: Slot [28] registered
+[    0.763539] acpiphp: Slot [29] registered
+[    0.763663] acpiphp: Slot [30] registered
+[    0.763786] acpiphp: Slot [31] registered
+[    0.764050] PCI host bridge to bus 0000:00
+[    0.764219] pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+[    0.764419] pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+[    0.764602] pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+[    0.764753] pci_bus 0000:00: root bus resource [mem 0x20000000-0xfebfffff window]
+[    0.764894] pci_bus 0000:00: root bus resource [mem 0x100000000-0x17fffffff window]
+[    0.765167] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    0.766196] pci 0000:00:00.0: [8086:1237] type 00 class 0x060000 conventional PCI endpoint
+[    0.769416] pci 0000:00:01.0: [8086:7000] type 00 class 0x060100 conventional PCI endpoint
+[    0.769977] pci 0000:00:01.1: [8086:7010] type 00 class 0x010180 conventional PCI endpoint
+[    0.770626] pci 0000:00:01.1: BAR 4 [io  0xc000-0xc00f]
+[    0.770801] pci 0000:00:01.1: BAR 0 [io  0x01f0-0x01f7]: legacy IDE quirk
+[    0.770934] pci 0000:00:01.1: BAR 1 [io  0x03f6]: legacy IDE quirk
+[    0.771060] pci 0000:00:01.1: BAR 2 [io  0x0170-0x0177]: legacy IDE quirk
+[    0.771187] pci 0000:00:01.1: BAR 3 [io  0x0376]: legacy IDE quirk
+[    0.771883] pci 0000:00:01.3: [8086:7113] type 00 class 0x068000 conventional PCI endpoint
+[    0.772264] pci 0000:00:01.3: quirk: [io  0x0600-0x063f] claimed by PIIX4 ACPI
+[    0.772416] pci 0000:00:01.3: quirk: [io  0x0700-0x070f] claimed by PIIX4 SMB
+[    0.776278] ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+[    0.776957] ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+[    0.777416] ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+[    0.777840] ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+[    0.778099] ACPI: PCI: Interrupt link LNKS configured for IRQ 9
+[    0.781762] iommu: Default domain type: Translated
+[    0.781902] iommu: DMA domain TLB invalidation policy: lazy mode
+[    0.784402] SCSI subsystem initialized
+[    0.785735] ACPI: bus type USB registered
+[    0.786050] usbcore: registered new interface driver usbfs
+[    0.786314] usbcore: registered new interface driver hub
+[    0.786498] usbcore: registered new device driver usb
+[    0.786856] pps_core: LinuxPPS API ver. 1 registered
+[    0.786955] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.787152] PTP clock support registered
+[    0.787902] EDAC MC: Ver: 3.0.0
+[    0.795701] NetLabel: Initializing
+[    0.795812] NetLabel:  domain hash size = 128
+[    0.795894] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+[    0.796500] NetLabel:  unlabeled traffic allowed by default
+[    0.799271] mctp: management component transport protocol core
+[    0.799396] NET: Registered PF_MCTP protocol family
+[    0.799757] PCI: Using ACPI for IRQ routing
+[    0.801122] vgaarb: loaded
+[    0.802027] hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+[    0.802198] hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+[    0.805368] clocksource: Switched to clocksource tsc-early
+[    0.813975] AppArmor: AppArmor Filesystem Enabled
+[    0.814407] pnp: PnP ACPI init
+[    0.818052] pnp: PnP ACPI: found 5 devices
+[    0.835303] clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+[    0.836259] NET: Registered PF_INET protocol family
+[    0.837163] IP idents hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.896720] tcp_listen_portaddr_hash hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.897349] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.897568] TCP established hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.898216] TCP bind hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[    0.898450] TCP: Hash tables configured (established 4096 bind 4096)
+[    0.899677] MPTCP token hash table entries: 512 (order: 2, 12288 bytes, linear)
+[    0.900048] UDP hash table entries: 256 (order: 1, 8192 bytes, linear)
+[    0.900324] UDP-Lite hash table entries: 256 (order: 1, 8192 bytes, linear)
+[    0.901324] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.901663] NET: Registered PF_XDP protocol family
+[    0.902306] pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+[    0.902445] pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+[    0.902559] pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+[    0.902684] pci_bus 0000:00: resource 7 [mem 0x20000000-0xfebfffff window]
+[    0.902820] pci_bus 0000:00: resource 8 [mem 0x100000000-0x17fffffff window]
+[    0.903395] pci 0000:00:01.0: PIIX3: Enabling Passive Release
+[    0.903567] pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+[    0.903718] PCI: CLS 0 bytes, default 64
+[    0.909367] Trying to unpack rootfs image as initramfs...
+[    0.913414] Initialise system trusted keyrings
+[    0.916955] Key type blacklist registered
+[    0.918381] workingset: timestamp_bits=36 max_order=17 bucket_order=0
+[    0.918577] zbud: loaded
+[    0.922393] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.925999] fuse: init (API version 7.39)
+[    0.930471] integrity: Platform Keyring initialized
+[    0.930848] integrity: Machine keyring initialized
+[    1.011940] Key type asymmetric registered
+[    1.012218] Asymmetric key parser 'x509' registered
+[    1.012693] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 243)
+[    1.015720] io scheduler mq-deadline registered
+[    1.020841] shpchp: Standard Hot Plug PCI Controller Driver version: 0.4
+[    1.026848] input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input0
+[    1.030935] ACPI: button: Power Button [PWRF]
+[    1.039375] Serial: 8250/16550 driver, 32 ports, IRQ sharing enabled
+[    1.087234] 00:03: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    1.120609] Linux agpgart interface v0.103
+[    1.152221] loop: module loaded
+[    1.168761] scsi host0: ata_piix
+[    1.172326] scsi host1: ata_piix
+[    1.172740] ata1: PATA max MWDMA2 cmd 0x1f0 ctl 0x3f6 bmdma 0xc000 irq 14 lpm-pol 0
+[    1.172996] ata2: PATA max MWDMA2 cmd 0x170 ctl 0x376 bmdma 0xc008 irq 15 lpm-pol 0
+[    1.175644] ACPI: bus type drm_connector registered
+[    1.184792] tun: Universal TUN/TAP device driver, 1.6
+[    1.186466] PPP generic driver version 2.4.2
+[    1.190608] i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+[    1.197159] serio: i8042 KBD port at 0x60,0x64 irq 1
+[    1.197421] serio: i8042 AUX port at 0x60,0x64 irq 12
+[    1.199647] mousedev: PS/2 mouse device common for all mice
+[    1.203790] input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input1
+[    1.204273] rtc_cmos 00:04: RTC can wake from S4
+[    1.209343] rtc_cmos 00:04: registered as rtc0
+[    1.209905] rtc_cmos 00:04: setting system clock to 2026-12-31T17:25:21 UTC (1798737921)
+[    1.211776] rtc_cmos 00:04: alarms up to one day, y3k, 242 bytes nvram, hpet irqs
+[    1.213927] i2c_dev: i2c /dev entries driver
+[    1.214320] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+[    1.214680] device-mapper: uevent: version 1.0.3
+[    1.216342] device-mapper: ioctl: 4.48.0-ioctl (2023-03-01) initialised: dm-devel@redhat.com
+[    1.216707] amd_pstate: the _CPC object is not present in SBIOS or ACPI disabled
+[    1.218048] ledtrig-cpu: registered to indicate activity on CPUs
+[    1.218866] drop_monitor: Initializing network drop monitor service
+[    1.220741] NET: Registered PF_INET6 protocol family
+[    1.342797] Freeing initrd memory: 54428K
+[    1.350690] Segment Routing with IPv6
+[    1.351156] In-situ OAM (IOAM) with IPv6
+[    1.351872] NET: Registered PF_PACKET protocol family
+[    1.352416] Key type dns_resolver registered
+[    1.354994] IPI shorthand broadcast: enabled
+[    1.367238] sched_clock: Marking stable (1342024369, 24800029)->(1422313966, -55489568)
+[    1.370347] registered taskstats version 1
+[    1.372414] Loading compiled-in X.509 certificates
+[    1.380905] Loaded X.509 cert 'Build time autogenerated kernel key: 3256409955a4e3d13895ea0bd648ff9875d11445'
+[    1.382295] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing 2025 Kmod: d541cef61dc7e793b7eb7e899970a2eef0b5dc8c'
+[    1.383464] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing: 14df34d1a87cf37625abec039ef2bf521249b969'
+[    1.384636] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing 2025 Kmod: 4627603d2357a2a3f81006370894c221175893e9'
+[    1.385935] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing: 88f752e560a1e0737e31163a466ad7b70a850c19'
+[    1.386166] blacklist: Loading compiled-in revocation X.509 certificates
+[    1.387197] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing: 61482aa2830d0ab2ad5af10b7250da9033ddcef0'
+[    1.387488] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2017): 242ade75ac4a15e50d50c84b0d45ff3eae707a03'
+[    1.387737] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (ESM 2018): 365188c1d374d6b07c3c8f240f8ef722433d6a8b'
+[    1.388073] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2019): c0746fd6c5da3ae827864651ad66ae47fe24b3e8'
+[    1.388342] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v1): a8d54bbb3825cfb94fa13c9f8a594a195c107b8d'
+[    1.388580] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v2): 4cf046892d6fd3c9a5b03f98d845f90851dc6a8c'
+[    1.388878] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v3): 100437bb6de6e469b581e61cd66bce3ef4ed53af'
+[    1.389185] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (Ubuntu Core 2019): c1d57b8f6b743f23ee41f4f7ee292f06eecadfb9'
+[    1.411742] Key type .fscrypt registered
+[    1.411919] Key type fscrypt-provisioning registered
+[    1.416967] Key type encrypted registered
+[    1.417124] AppArmor: AppArmor sha256 policy hashing enabled
+[    1.417549] ima: No TPM chip found, activating TPM-bypass!
+[    1.417714] Loading compiled-in module X.509 certificates
+[    1.419330] Loaded X.509 cert 'Build time autogenerated kernel key: 3256409955a4e3d13895ea0bd648ff9875d11445'
+[    1.419565] ima: Allocated hash algorithm: sha256
+[    1.421394] ima: No architecture policies found
+[    1.421856] evm: Initialising EVM extended attributes:
+[    1.421972] evm: security.selinux
+[    1.422044] evm: security.SMACK64
+[    1.422119] evm: security.SMACK64EXEC
+[    1.422186] evm: security.SMACK64TRANSMUTE
+[    1.422259] evm: security.SMACK64MMAP
+[    1.422325] evm: security.apparmor
+[    1.422387] evm: security.ima
+[    1.422441] evm: security.capability
+[    1.422510] evm: HMAC attrs: 0x1
+[    1.424633] PM:   Magic number: 6:546:442
+[    1.468276] RAS: Correctable Errors collector initialized.
+[    1.469911] clk: Disabling unused clocks
+[    1.520860] Freeing unused decrypted memory: 2028K
+[    1.577258] Freeing unused kernel image (initmem) memory: 4952K
+[    1.577605] Write protecting the kernel read-only data: 38912k
+[    1.579859] Freeing unused kernel image (rodata/data gap) memory: 1908K
+[    1.693238] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+[    1.693801] Run /init as init process
+LEASH_PID
+1
+LEASH_HEX
+[    1.968037] tsc: Refined TSC clocksource calibration: 2596.077 MHz
+[    1.968537] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x256bc2798cc, max_idle_ns: 440795320880 ns
+[    1.969941] clocksource: Switched to clocksource tsc
+0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001010203040505040302020100000000000000000000000000010104070e1927353f423d3224160b0401000000000000000000000102050c182c45637d90968d765939200d040100000000000000000102050d1c34537595adbcc0bcab8b653e1f0a01000000000000000001030b1a34557a99adb9bcbec0bdab8a5f36150400000000000000000207152e507697a9ada79e9a9ea9aea17c4e23070000000000000000030e25476f92a6a7998370666b829ca59166320c000000000000000107193a628aa2a693755841373f5a829f9d7a421100000000000000020d29527d9ea695714e31201b25406d96a1854f170100000000000003163c6b93a79d784d2b170e0e1833618da08a571c0100000000000005235283a2a587572d140a070814315d8a9e89581f0100000000000009326796a9996d3a18090504071737648e9b83541f010000000000000e4279a2a88954250d0503050c2246739496794a1a01000000000000134f86a8a278411a0904040918365f86998d693b130100000000000018578daa9d6f39170a080c1931567d96977c542a0c010000000000001a578caaa07442221618233a5a7c969c88633c1a0700000000000000184e84a8a98b61443a3f516a879ca18f6d48250d0300000000000000123e739fb3ad9680777b8a9ca7a691704c2b120501000000000000000b295687adc2c4bcb6b4b6b5a88e6c492a13070200000000000000000414335b87abc1cac9c2b49c7e5c3c221006020000000000000000000106122846658090938772573c251409030100000000000000000000000102060c151d2325221c140c0703010000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000102020201010100000000000000000000000000000000000102050e1b272d2c29231c130a04010000000000000000000000000001040b1b344c5959514434221207030100000000000000000000000101040c1f3f5e7070645139231107020100000000000000000000000101040b20446a81806d51341c0c04010000000000000000000000000101030a1f4878968e704a2811060201000000000000000000000001010103091e4e8aad996a3c1b09030100000000000000000000000000010103081d56a2c59b5b2a0e04010000000000000000000000000000010103071d64c2d6934518060100000000000000000000000000000001010306207ee0db802c0a0200000000000000000000000000000000010102072aa2f2d663160301000000000000000000000000000000000101020b41c2f6c4430a0100000000000000000000000000000000000101041762d3f2a62b0501000000000000000000000000000000000001030c2e7ed7e082200401000000000000000000000000000000000002071b4890d0c2681d0501010000000000000000000000000000000105112d5e97bfa35a1f070201010100000000000000000000000001040c1f416c94a88b53220a040201010100000000000000000000010309162f50728a927b50270e06030201010000000000000000000002060e203a58707d7f704f2b11070302010000000000000000000001030812263e56656c6c644a2b120703010100000000000000000000010307102034444d4f504b39200d040101000000000000000000000000010204080e1214151616100803010000000000000000000000000000000000000000000101010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001010203030404040302010000000000000000000000000000000103060c121a21272929241c120b0502010000000000000000000002050b1524364b5e6e76746b563e29170a0301000000000000000001040c192c435d768c9ca4a59b8768482c1709020000000000000000020713273e576f84919a9fa2a0957e5e3e230e030000000000000000030a192d4257687478797b80888b826a4a2c14050000000000000000030b1a2a3a4751555451535d6e7f8270513117050000000000000000030a16212a313636323033445f79827352311605000000000000000002070f151a1e1f1e1b1b243c5d7b8473502d130500000000000000000105080b0e101010101525436680836f4a260f04010000000000000001030406090b0c0e131e3554728480663f1e0b030101000000000000010204070c10161e293a526b80877959341709040301000000000000010309121c273443526578888f87704d2b140a060402010000000001030a1728394b5e7082939ea0978567452918100b080401000000000208172d455b708091a2adb0aa9b82654832241b150e070200000000041027455f74828e9ca7afaea697826b5544362b20160b02000000000619365671818c97a0a7aba79f93867767594b3c2d1c0b0100000000081e3e617d919ea6aaaba69c938a837d73685946311b0a0100000000091e3c60819bacb0aea496877b7674757065543f2a1607010000000107173050708c9e9f978774655b58595a584e3f2d1d0e040000000000030c1c324a5f6b6c6456473c35343536342d24190f07010000000000010308101a23282825201b171514141312100d090502000000000000000001010203040404050504040404030302020201000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010102040506070605040302010000000000000000000000000103080e17232f383f403c33261b110803010000000000000000000207101d3047627a8e9c9f98876b4e341e0e04010000000000000001060f1f35516f8ba0afb9bebeb49b7a57361c0a0200000000000000020a15273e566d7d878b8f96a0a69e876845250e0300000000000000030a142232404b51514f525d738992866a47260e030000000000000002070e171e242829292b344a6b879284633e1f0b02000000000000000204070b0f111418202e4667889d987a522e1406010000000000000001020405070b14243b5b7d9cafae95693e1e0b03000000000000000000010203071126476f95b3c5c6b59161371808020000000000000000000101040a1b3a6590b2c4c7bfb1956e44210d030100000000000000000102040c1e3e63859aa0a09d9c97835f3618080200000000000000010203050b172d465860626369798b8e754c260f0400000000000001020406070a101922292a2c313e587b8f805a3216070100000000000104080b0d0e0f0f10101113192b4a738c835e381a0901000000000001070f15191a1813100d0c0f172e537a8e825d381b08010000000000020a16232b2e2d261f19181d2c486e8c917c56331706010000000000030c1c2e3e494f4b433c3c465b77929c8f6d47270f04000000000000020b1a2f4960727a7b797d8797a6a9997953301707010000000000000207132540607f98a8b1b7bab8ae97755030180a030000000000000001030a1528425f7c95a5a9a492795a3d251308020100000000000000000103080f19263441494b463b2c1e1209040101000000000000000000000001020305060809090907060402010100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001010101010102010100000000000000000000000001010203040404040406080a0c0d0b0805020000000000000000010305080d101313110f10161e26282620191107010000000000000103070c141e272b2a241c1b253542453e3326190b0200000000000002050b1422323f433f33262330475a5c4f3d2b190a0200000000000103070e1c2f475659503d2a2436566e6d593f27130702000000000001030812253f5b6c6b593d24223d6781795b391f0c0301000000000001040a173051727f7355301920477c927f552e14060200000000000001040d1e3e67888d71441e11255b939e7d4a230d04010000000000000105102952819e9265351a193879aaa4743f1d0b040200000000000001061537699aae976640323b629fbfa6703f200f070301000000000001081c477dacbba684706c789bc4cdab764828160c040100000000000209224d7faabbb5a9a2a2adc4d7d0a875492b190d0501000000000001081f43698a9b9f9e9ea3b3c8d1bd92603b221309040100000000000105152c43535e63656a7995afb2976c4125140a050200000000000000030b151f25282b313e597a908f734d2c170b050201000000000000000104080a0c0e121d32506c7a755e3e231209040100000000000000000101020305080f1f3750626a6452382112090401000000000000000000000102040a15273d4f595e5849342112090402010000000000000000000102060d1b2c3e4950534e433121130a0502010000000000000000000103070f1b2a373e444642392b1e12090402000000000000000000000102060b131d23272b2c29231b120b05020100000000000000000000000102040607090b0c0c0a080603020100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000101020303030303030201010000000000000000000000010103060a0d1115191b1c1b1815120f0a050100000000000000000204080f1a26323e474d50524f4a43392e21130601000000000000010409122034495e6e7a7e7f7f7a7267594a38230e0300000000000002060f1d324c677b888d8c8b8781786c6051422d140400000000000002081428415d778587837c767069615950453a2a1404000000000000030b1a334f6d83867c6c5e544d463f38332d251c0d02000000000001040d203d607f8f877059473a3028211b1714110d06010000000000010510264973949e8d70554336291c130c08060504020100000000000106132c5584a8ae9a7e6757493929190d06030201000000000000000106132e5788aaae9f8c7b6d6052412b180b05020000000000000000010611264a748f948d837a726a61533d26130903010000000000000001050d1b334d5f636260616366665e4b311b0e05010000000000000002070e151e293134373c47525d6564533a2212070200000000000000040d171a1919191a1d2636485a6666573e26140903000000000000010616272b251e18171a25374c5f6b68563e2615090300000000000001081d374340362c282b35465a6a7168533b2413080200000000000001071c3e57615e564f4e5562717a77674d341e1006010000000000000105143457717e807e7c7f858a86775c3f27160a040100000000000000030b2040617d8f989b9b988f7d61452b180c05020000000000000000010510233c576f8088867d6a533923140a04020100000000000000000001050c1725323d4341382b1d130b06030101000000000000000000000001020407090b0b0b08060403020100000000000000000000000000000000000001010101010100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000101010202020102010101010000000000000000000000000000010204070a10161c2022201b140c06030100000000000000000000010204090f17212f3f4c514e43311e100703010000000000000000010103070e172232465a686c635038211208030100000000000000000102050a131f2e445b6e756f5c432b180d06030100000000000000000102070e1a283e586d797560452b180d070402010000000000000000010309132236516a7b7b67482b160b0604020101000000000000000001040c192c46637a8172502e160a060503020100000000000000000001061122395875877f5e361a0d0909090704020100000000000000000209162b496c878b7145231413151614100a05020000000000000000030c1c375c8093865d3321242c32312a20150b040100000000000000040f23456f9198794d363c4d5a5e584b38231308010000000000000005122c55829e946d4f546d81898579664e321c0c02000000000000000616366493a48e6a647c979f998f86775c3e220f0300000000000000061a3e719ea68b747d959c918480857f664325100400000000000000071c4478a3a89080888e806b667687836641210e0400000000000000071b4379a5b09e8b857b675d6b8796845d371a0a020000000000000106173c70a3bcb49c8a7c757f96a69a754a271105010000000000000104102d5d94c0cbbdaca3a7b3b8a781552f160802000000000000000002091b3e71a7cad5d3d0ccc1a67e522d15080301000000000000000001030b1d3d6893b1bdb8a586613d210f060201000000000000000000000002070f1e304149473b2b1b0f070301000000000000000000000000000000010204050707060403020100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000101020202020302020202010100000000000000000000000000010306090e1217191b1c1c1c1b19140f090603010000000000000103070f1b283746535d64696c6f706c604d361f0f0601000000000003091222364f698297a6afb4b7b9bab6a6875d371b0a020000000001050d1a2e4765829caeb7b8b4b2b4bdc4bd9f6f421f0b020000000001050d1a2c445e7789908c807570778fadb8a06f3e1c080100000000010409142134485b656152403533426b9db2976332140501000000000002060c17243543453a28181217326ba4af8850230c03000000000000010308101a262e2c20110908153e83b2a7743b1808020100000000000002050b121a1e1a120b080c225ea2ba9a5e2c120703010000000000000103070d1213120f0e101a4085b7b684492210080301000000000000010205080b0d0f11131a2f65a4bda06636190c0603010000000000000001030507090c0f15234986b2af804a231008040201000000000000000101020305080c17326599ae936033160a04020100000000000000000001010203060e21487a9f9b7345220f06020100000000000000000000000001040918355f8797825a34190a040101000000000000000000000001030713284b7087856b492914080301000000000000000000000001020610213b5b757e745a3c2311070301000000000000000000000102050c192e49637272644d331f0f070301000000000000000000000103081221364e60676355412d1b0e060301000000000000000000000103081222334450534e433424160c060201000000000000000000000001040a131b242b2d2b261d150d0804010100000000000000000000000000010102030405050605040302010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001010101010000000000000000000000000000000000010204070d151c22221e17110b060301010000000000000000000102050c172a435f77868a80694e3420110904010000000000000001030812233c5f829fb2bab9af9a7c5b3c2414090301000000000001020712243f61849ea8a5a09b9997886e4f331e0e0401000000000001050d1c34557890988a7365646f808574583c241106010000000000020611223f62808c8163473b465f7a85775a3c2310050100000000000207122542648087745238374d6e8989704f311a0c04010000000000020711223e607d887c5f4c53718f96805c392010070201000000000001050d1b3354748b90837989a0a48c643e2211080401000000000000010308122541648aa8b0b1bcb8986a402312090402010000000000000001040b19305587b5cfd5cfae794727150b0603010000000000000000010309142c548abdd5d4bf94603720120a060301000000000000000001040b1b386699bcbeb29e7f593923150c07040100000000000000000207142c5481a3a8948780745b402a1a0f0905020000000000000001040d21436e90988268646d6d5e48301e120a05020000000000000001071530567c8d7f624e54656c614d3521130b05010000000000000001091c3b5f7e85715a505c6d7265503722130a040100000000000000010a1f3e617d8a8379787f847d694f331e0f0702000000000000000001081b37597b97a8afafa99a81624227150a0401000000000000000000041126446688a5b6b6a487664529160b05020100000000000000000001050f1f33485a646255412d1b0f080301010000000000000000000000010103050708090909070503020100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001010100000000000000000000000000000000000000000001020407090b0b0a080503020100000000000000000000000000010308101f344d636e69573e25130802010000000000000000000002050d1c365c86aac1c7bda0784e2b14070200000000000000000001050e21406d99b5bcb4adaaa18b643d1f0c03010000000000000001040c1e3d6a97ac9f7f645f71878a7048250f040100000000000000020816305c8aa392643a28355b85947d4f270f040100000000000001040d204374999567341a1d396c9da78650240d030100000000000001061127508199804c2823365e94bbb481441c0a03000000000000000106132b5583947a54444d678fbbd0b06f33140602000000000000000106122a507c908676747f92aecfd29e55230d04010000000000000001050e214269858c8b8c8e95afcec4823e190903010000000000000001030a162d4b667579767280a6c3aa672e13070301000000000000000001050c18293a464a4950709faf8d52261006020100000000000000000102060b121920242b426f95977343210f06030100000000000000000001020406090e15264871887f5e3a1f0f06030100000000000000000001010203050b17315572786a51341e0f06030100000000000000000001010204081225415e6c685b47301c0f070301010000000000000000000103070f1e344e5f635b51422d1c100804020100000000000000000102050c17293f515a5850493d2c1c110904020100000000000000000103070f1b2d3f4c4f4a443f37291b100904020000000000000000000103060d1825313839342f2d271e140c06020100000000000000000000010103060a0d10100f0d0d0b080604020000000000000000000000000000000000000000000000000000000000000000000007020100040104090209000209000105090703040706040504000704000103010306070207010301010704010305050204040603050502050401090107080902070902040300070002080107030701070906020708040703060103060403010401010609060005040409020109040801030907090404090203040706040900050805060605070801000106040607030107010802000109090505010506000304040605040603040401040407030302010108010801080500030902030001010100090001010604020306010101030905020904050901090003050705070202070102080401070303080707090202040103030804010600020401090109050707020102000801070705010801030003000109090401080201020901050902060401050402090200040000020801090102090002090403030000050109060103030101090305090200070101010105030309070806060401030501080501090105000601080501070904060701050506030603070200080805090101040007030706010602010902080601090502050404020803090204000003010701030709070109020104020902000409010408010804040908080307060000030508000604080503030103090101050800090406060808080208050809060108040102050301090701040009090901000502030706090908060309010201030105050507010202000802060509010907010500030305010906090406040101010205040109040000020302090106060704040709060900090800090105060505090803030903030807080001020107000603040303000906030800090906080608050903060002040002080101090703080008040601060709090409080202090207030709010800020005010103070607010105080003040904050901080607010403040401040501070309070609010302080303060702040708050101040405010007070007090904080505090003020106080408000400060107030806070206090501040608050908000602010703090100030403010107040909090804000204050101060409010909020401050503030301040506080904010403080006020501020303040400080303030107030509060302060103060007020107010402040401090906010101040301070704070007030103010007070003050502070606090208030502020505000802090203020308070907030006060302010302020903000005010301040906000204010407040703040803040701010102020307030203090101040003050508060500060706010502070901010205040409050603030501080901010009010404050400060203030105010200080801020607010602080900050202000909070002030109070801000401090904090204080103070504080108010308010208080006030101010105030406090500090205040802010702040904040009090202030301030507050508010209040604090501000604050903090101080003090103060702050907090603060307040605080504010802080607060109070806010905020703010101010104070408030405040008030109050002070904080406060409090304050508070309020705020401010106090209070200010506040107000606040605010500090302020501020106010103070100030005040006080102030804000906050301010103010701050702000003080106030401090301050801000204040304090804090004060404070903040105090203050808020503050606000106000507040401020901040604090309080404050103010301070904080802040901090306000302020601030502040901060709020201010008030702040107010704070502070301070508020602080506050009020403010907060608000401030302090103000607070108050502000106000109090500090904060504090108030409040101030301090804000104080308040003050109020209090509060006020504020303010309000508050505080603070103030906010102090004030306090509010707070301090503000702070904050409030801040002030705090808000006010407030900060006060203070804070704020401060502040809010804000308040307070007080804000908080204070606050409010508020305030000030706090709090504030706010303070503060003030804030003070502000900070405090305010906010705040500050405020101090109090400080405020402010101010306080304090109080507050101080505070404070203010605080602030500050107010906070005080701070401000507020000090101000408040704000401000801010303090207040105030008010309060903050002010405010105080508060105000300050104000307020401050007000403010904070705040909030701070400020003030704040203030707000007030209050704040206060109060902090008030101060305010101030103030008020103050507040709060906090304060805010402040105010109000804090507010103050609080701010107060302020003090203010003080405040906090006010505080308020608000704060103040705020304040502090107020604010507050100010802040707060503050204020405080803040901070501060306000306070306040904060503000401000109060209080100060309050605060509040604030901010401090102010109030504050903060101050503030001030703010604010008070304000709080104090902080208070000060105080605040309010305040303050506080001030402030009090907020109070006000903020805070300030207080802050500050405080408020704050200030209010701040101010803020708070604080904080605030301000602020506090308010401070204060108040301020300080309030402050507000105080302060709010206020409080504040503000608090803020900090807010304060800090109030609040701000607010705020709010805020409040702020304090109020107040404060607010708000109070101070303030301030706010308070509000500020808070507010300080404030509020309070101070004050603090101000200000406070007010406040504040401070905030308020006020201010101010609080403070106040900040704010400070001060908060000090106080202030309030008010703040400060301070301000102030102010001080901040903030903060105030101010004010903040307090104020909050308030306000909060209060007040606080606080609010708050909000702070607000605090407020009090202090404010303020107000906040103080104060202050103070307010503000901040001050502000409070001000809050507090308030801050309000503060806070107030700050905020805030107010806050703080903030700010700000307020502010806020903070508010608050104080405010300060207030302010002030406030903040309000308000706050407030500050502050101000008040001020302010708050203070609010401060402040105040709050001050308090109040905050107040600010801000404070603080009030006010906010305010205020204030600010907060608070209050803010005070506020106090301030601000600000006030509060901050805030004000309060802030102010105060901050606050503080200010404040307080300090305010100040409000107000106010405060603070304040702050307000707090604020805090803090108090908060108090203040101080903040007090604010401030409030109070704070209030008000809000401010302010304090502010105090709040209040305090301090201040103000609080405040902090001050708060508010503050503030109020807000409010907070105020004010806030309060201090103050500010903030706050001090006090801020109050907030708000103000406010002050804040101050906060004090206020901070904000003030202030106000507010902060707070506080104060804010208020309040001070302030307030900060100080105030504010901030705070302030705010507030506050209060503060404050701050203060301090206010403080006020106090509010903010103040406050806090707080609080109040005040604010703000003060605070008060404090507080402010808050902070108030301070600010201010001030506050304020801000104020101040904040701060203090005010103040304020005010501020202010203010801000002010206000106020501070408030104050803090404070304090207030700040303010407060500060707000503080100040602090105000803000302070103060409050507020401080406080105000008070601090101020704050007070603080104020001040003070802090407010108060606040109090803060905020602040607070006060404080303030409000003020500070101010607060709060609010403010102010901000807060304000002050308070101010105010004040705040104050904030501040802070109090001000204030903030602050908030104050409080409080509070609020801020002020305040603040302040602090303090403010404070005090600040406040601020302060405090608040506050604010801030105040305040704050708010703010001030007010908070503090107050403050108010606040101040007040204000404070107050304060500010308020303050708000809070101050103070809060701010001010405010906020300020505040609070201030604010502040005010003020604040309050106050709020001060501040305010802000808090509060106030303090707070409000409000402090201010000010803010301030706010301050405010407050903010909090101040001030200090405080200020801060106080809010801030501000904040305010509070100020000000408050105040308050108020004000406020303050604080009020803020405010809040901020802000300040101050708090901090509030500040100080900080908090403050702080908000209060809090509080501000303050201060200020803050602030002020604030505010702010609010309030501060202080607010906000600050302010306030905050309050405020005060402080304090307090406070103010306060009000101090108080501060907050304070609040408060301010906090103040101090909050608010600040103070704090301000001010103010908040003060409000701060507030205010805040700050706020503010004050701050901020005060007030106030907000008040509080302070209070201010307070301020802020203080507030809080306080203090701060209020808010403090709010305010702000701010400080009030602030503050502010101010402090706050101030109090901000400020101040609010504090907050504020102080006090503090709010408050309030407090500070405080105030405090905090003060309080201010208060805000009040903050103010109010404030509010202030300020906000905060004030708040104000702010409080901010108070501090503010109040907010900090705090702000100050104090301060103020503020004020606000102000305020508070705030608090500030205010508080406080804050405030909020201020608080400030602040308080702020200090309040109080601040006090208030403010909090101080309000403070903040403060201090206000006010108070808030004070705000502040607040300070506070402030309090402010607080706090401050703000807080601030901070902010801020406080900010208040507070801010300030507000301090306030107080800080408020605020904030900090906060204070201010607090705090208020109040109060103020109090306010104060407020105010406030401010003010608040900070300040400060606030607070108060008050002040103020503090800050109050103090600010401070104080109070409090309020802070103000401000107070406040909020100010305020109070609050706010909060506020908010203050902030702010001000401020002080305010708010102090708060005000706080907070805080609080101080003010701050501020507040903050907010200010106000703090708090605080604080707090108060907020304000101030505050701040407060803050807080405090409050305060603000903010508090304090508090102080806030103070905010104070009010709050701020101030006040102090507060609080100050206000509030809060602010905010302040306010904040702050401090902010800010306010104010101050600070007030302030702090409090105010501080704000005080202090102010407020703010304090401070306030803010608040909010700070701030209000304090804010006000406080601010408090203050509040201090403090600040006000102020407080900010202040708090001020304010607080908080407010602010009070109030804070200090104010406090006020101010107020407050204040508040209070000070101010706060608020207070400020402010809060100010406090800020008020906080001020304050607000103030905060708090501020304050607080504090704070703090408030105080207040201050405050806040404010807050501060901080603030208060909060505030308010605060801090706080807090700090000030209030002000100010004000100040709060206020208080001020304050607090900010203040506070809000102030405060708070800030606000800020307070407010901070104000004010705070103030301060907040300020302060008090403050408010509000604030603030801040703070202000001070709050908090608090203060102090809050206020408040603000105060708090001020304050607080900010203040506070809070402000900010508080002070804040601000405030904020005000103020901060001010800040707060306000703050402040108030506070006070102050801090308020807060701040602090300010203040306090001020304030501020309010905090500030007070101080903060702030801020903030701070101000309020609090908070409010606000503030303090709080509060903000308090108010600000102030905060908090001020309070607010900010203090506090809030503020903020101050502030201030307020102080901080809080100000907080705000601030704060102050007090900030804010501080605090000000309010401020606000405090103080603090905090307080506040906020800090100010203040506070809000102070506000102030405060801010302060007050909060009040103020102030803020605060202070408010800050209040109020109060709000406010703080702040003080309000507010601000906030404000602030402090406000002000104030609080900010206040006070800010203090306070809080901030703020800090309090009010103080806030201080302060306000001050603010902010906000406010703080902090603080003090106010009060203090203090406000002000102030903060708090001020309030607030900010208040306070809080603000608090401090303060908090104000303020103090007060001070006080903010709080600090107070103020301040200000708090609090309040702030603060906030602090609000203030103030907030702020307090302010301030001020804050607080800010203040506070000000102030406060708000108060503000700040104030607020301060108000600010300020705070602000108000600060002000601050804030001050404080507050708030408080502000701080001000708080608040707000003040403080602000102080405060708090001020304050607080900010203040506070809000803090505020608040901070102030509060901010102090506080102000707050802090809000406070103040506000306080700040207040705040304020801050102000205060403000000030305070006040808060304060909080207070100010209040306070809000102030406060708000102030405060708020107020500080002070608030600020706060102080807070407070307040504030308040101090704030703030002060006060306060609090804010006060906080805060101090809020305050901040109030902000200040000010208040708090001020307080900010203040708090703000301080706080002060803020801020007010004040508000606030105010805090400070508080304090206020503010703000109090600030902080104000502090205080905000102040506000102030405060701020304050100040506060304040207010006040401020301090200010105070105060501010104000204000204070800070006090302080607060105010009010607020907090108040206020801090500010103070409010806080500010203040506070501050102030407080402010708090908090804080707030907060006010900010706030701070103090107060104020403000906020404070204040001020304070607080900010203040106040001040304070601030501070702010408030604080007040206030404010600010000020807010104000408030606000308040006040206010806090004000001040400080101020706080300070200010203040306070809000101030406060703090001020304050607080902010701030008000607080803000600020706040102080807070907070307040504030303040301010109070603070303000605030603010506060909080401000603090608090506010109080906030509090401010904090103070100060004050400010203040506070809000102030405060708090001020204050607080903080007010607050506090001000008030403010500000905030409030706090209050702060409080904010202030801030209040808020201020806050106070201030903080705010009040803050006060307060901040804010606060001020304050607080900010203040506070809000102030405060708090704050400010709010104020909040307080204090303060907050806070006080206080903020906010704080809000903090005010904010003070508070708020907010206040205020306060500050208010601000408010601090001040506070809010203040506070001020304010607080908040000070204030806050304060303060104070800030109000109010407000103080409020706050109090802090107040304030109000903050807000800050802070700010203090506070809000102030405060708090001020309050607080901070408010506050702080603030806050400090107020901050103020203000609080706090008080104000601020609020203050501060707090602090907000208090000080808050103070409080809000908090002060506070907050801030502010203040506010203040600010204050607080107020401040104090608040503020201030801060705060106080700010500080100010108040203050706090109000607010403050401010502070503010802020300020904090204070704010902050908030806020000010203040506070009000108030405060700090001020304050607080900000708060101030708060606060403080803000109020304010901020700010808020902070402060505090401010107060808010403010900090806080700010005050207010001020504050607080900010205040308090001020304030607080902010001030909080503070007070507090904070003040105080104080401080606040606050503030507020509060900060201020003030305000307040905000907000004060009010602050208030502010803050601000201040001020304080607080100010203040506070809000102030405060708080706040706020304080708060908030202080408000606000200010102090608020100060502090706030902070108030801090506000108080802060004080002010306070109090300030104040004090001020306060708000802020600070809000804020400070809090700090008040808000902040708040601000409040400010001060903020901060008080808070602060007020408070006070806010808080208070608080806020903000102030405060708090001060304050607080900010203040506070809080905070003010608040105060402070801030903040702000500010902030203010507080409070801010900070803040806030800090602010001000602030809000702030405050208050406060607070108020105020407090400000001020309080608080900010203090306070809000102030605060900010301050108090908080600000101090806060801040209070002010003060001040804050607080900010203040506070809000102030405060708090806050907000203040308050105020300020401030206040300070207040604000509000509050301070407060504000000000400060307070404030902080906000905030808070104000408050203090001090105010704080602010608080002020304070809000104030406070909000101030407080902040503050009050403000404060700070701060401030602030902030809010808070107010100030401060407040207040209020709020206060703040805090609000603000401060000010203040506070001040304070807000102030407020501060403090900090701060403060200090806050700000107040302040103070604070707090904030102060305080005010701030107090602000401070303090106040709080201080604010405060500010203040506070009000102030905060708090001020309050607000906090700020304030805010300010601030200070206040005090908090803010704070000060606030709020609080701090004000502030900010901050107060102010608000102030403060708090001020304050607080001020305060708010004050606030404000801000604090702090200090303090105020301060703070804000209000204070800070006090302040806000507050100080106070309070905060502060208010705030703030001010308040904050108060809000102030405060708090001020804050607080900010203040506070809030503020903020104050502030201030907020102080901080807080100000607070807050006010507040601020500070909000304040804010806050900000003070106040600040504010308060309090509020708050604070602020009040001020304050607080900010203040506070109000102030401060708090604020604070505040702090309030802000905060001000605030503080000030401050300080300060207080107010308050402000907060704010602060701090800060904090906020307010902020503070800010203040708090001020304070809000107080908090206010305040802060403040109020009090409070308070404090805080206060203010302070501090001010501000708010501040600000409010606090007060101000808080602080804010602040802020806030402010408090601070204040102000001060608030702080402010601000607080309060300010203040506070809000802050405060708040001020304000607080901060809090001020404030704090400030807050302010705030905020501010602010308060402060205050002090006030104090109020607060608070409020103030005050300030709070001070901040800030503060001020804050607080900010203040106070809000102080407080906090806080708040208080903000001000408060505080003040201030008080006010708000402060701090604040809060701020503070800010204090607080900010304050607050001030407080907050501090907010000050907010703020306080302000006010705050402090408080701000807070508050304060101050500070203060401030401050402000408060109000205060903060306000102030405060708090001020304050607080900010203050607080100090307050108060900040109030804040700010902080708020509060006050503030309040101000601000006020101030407070808070804060001000700030608070105090908070204090403060204050202050509040107020001020304050607080900010203040506070809000102030404060708090100010204050304040000060106060509020304040701040007090507020301040408090806010803080803090802040707060201090807080807020203090303050500070409060501040101060802060101000102030401010708070001020304050607080900010208040106070808000100080203070904070107010701040000080701070108010201060907010800020602080904080504080101090506050808010407050205000107080706080802030501010905020001020304010607080900010003040006070809000100030406060708080701060104000404030701020705080603000000010806000308010003050407040700090007010701060604060001070604090905030704030001050601010302010000010803040708040001080304010607080001080304070809050803090501080608040107010703050609010101080102000707010808050101070304060107000408070705040304080901010102080303010700060106010404010807070100010708090001040704010607010001020804070809070806040104090204040700010902080708020600060603080809010400060100000000010107070104060007000306080701030204090402060401070006060001080804050607080400010203040506
+LEASH_STATUS
+0
+LEASH_DONE

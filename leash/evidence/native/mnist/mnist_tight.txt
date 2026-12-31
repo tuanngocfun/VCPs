@@ -1,0 +1,6 @@
+limits: 54880000 pixels, 274399999 steps, 17 table bytes
+direct: 7 steps/pixel, 384160000 steps, 0 table bytes [work over by 109760001]
+offset: 5 steps/pixel, 274400000 steps, 17 table bytes, shift 4, bias 1 [work over by 1]
+lut: 3 steps/pixel, 164640000 steps, 256 table bytes [table over by 239]
+runs: 11 steps/pixel, 603680000 steps, 31 table bytes [table over by 14] [work over by 329280001]
+REJECT: for these plans the largest admissible batch is 54879999 pixels

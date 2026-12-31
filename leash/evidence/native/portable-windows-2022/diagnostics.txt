@@ -1,0 +1,80 @@
+trap/add
+Leash line 31: signed overflow
+
+trap/sub
+Leash line 34: signed overflow
+
+trap/mul
+Leash line 37: signed overflow
+
+trap/div
+Leash line 40: signed overflow
+
+trap/remainder
+Leash line 43: signed overflow
+
+trap/negation
+Leash line 46: signed overflow
+
+trap/zero-div
+Leash line 49: division by zero
+
+trap/zero-mod
+Leash line 52: division by zero
+
+trap/index-negative
+Leash line 55: index out of bounds
+
+trap/index-past
+Leash line 58: index out of bounds
+
+trap/depth
+Leash line 8: call depth exceeded
+
+budget/exhausted
+Leash line 8: work budget exhausted
+
+reject/missing-budget
+<tmp>\invalid.lsh:1:1: expected 'budget', got 'fn'
+
+reject/zero-budget
+<tmp>\invalid.lsh:1:8: expected an integer between 1 and 1000000000000
+
+reject/oversize-budget
+<tmp>\invalid.lsh:1:8: expected an integer between 1 and 1000000000000
+
+reject/no-entry
+<tmp>\invalid.lsh:2:1: expected fn main() -> int
+
+reject/input
+<tmp>\invalid.lsh:1:38: read requires 'use input;'
+
+reject/output
+<tmp>\invalid.lsh:1:31: print requires 'use output;'
+
+reject/system
+<tmp>\invalid.lsh:1:38: pid requires 'use system;'
+
+reject/variable
+<tmp>\invalid.lsh:1:38: unknown local unknown
+
+reject/bad-return
+<tmp>\invalid.lsh:1:38: expected int, found bool
+
+reject/condition
+<tmp>\invalid.lsh:1:35: expected bool, found int
+
+reject/assignment
+<tmp>\invalid.lsh:1:51: expected int, found bool
+
+reject/scope
+<tmp>\invalid.lsh:1:68: unknown local z
+
+reject/wide-int
+<tmp>\invalid.lsh:1:38: integer outside int64
+
+reject/wrong-arity
+<tmp>\invalid.lsh:1:38: wrong argument count for main
+
+reject/syntax
+<tmp>\invalid.lsh:1:44: expected expression

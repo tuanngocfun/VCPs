@@ -1,0 +1,869 @@
+// Read arbitrary bytes. Emit counts of LF, ASCII-whitespace-delimited words
+// and bytes on separate lines. An unterminated final line adds no LF.
+budget 1000000000;
+use input;
+use output;
+
+fn space(c: int) -> bool {
+    return c == 32 || (c >= 9 && c <= 13);
+}
+
+fn main() -> int {
+    let lines: int = 0;
+    let words: int = 0;
+    let bytes: int = 0;
+    let in_word: bool = false;
+    let c: int = read();
+    while (c != -1) {
+        if (c == 10) {
+            lines = lines + 1;
+        }
+        if (space(c)) {
+            in_word = false;
+        } else {
+            if (!in_word) {
+                words = words + 1;
+            }
+            in_word = true;
+        }
+        bytes = bytes + 1;
+        c = read();
+    }
+    print(lines);
+    print(words);
+    print(bytes);
+    return 0;
+}
+// Canonical packets are (count, value). Both fields occupy one byte.
+// A run longer than 255 is split into full packets followed by any remainder.
+budget 1000000000;
+use input;
+use output;
+
+fn main() -> int {
+    let value: int = read();
+    while (value != -1) {
+        let count: int = 1;
+        let lookahead: int = read();
+        while (lookahead == value && count < 255) {
+            count = count + 1;
+            lookahead = read();
+        }
+        write(count);
+        write(value);
+        value = lookahead;
+    }
+    return 0;
+}
+// Return 2 on a zero count or an incomplete packet. As a streaming filter
+// this can have emitted earlier, valid packets before it detects an error.
+budget 1000000000;
+use input;
+use output;
+
+fn main() -> int {
+    let count: int = read();
+    while (count != -1) {
+        let value: int = read();
+        if (count == 0 || value == -1) {
+            return 2;
+        }
+        while (count > 0) {
+            write(value);
+            count = count - 1;
+        }
+        count = read();
+    }
+    return 0;
+}
+// Shortest path through a rectangular ASCII maze, at most 128 x 128.
+// S start, G goal, . floor, # wall. Exit 2 malformed, 3 unreachable.
+// Output distance then a path using R/D/L/U. Tie order is right, down,
+// left, up. Store predecessor + 1 so that zero always means undiscovered.
+budget 10000000;
+use input;
+use output;
+
+array walls[16384];
+array parent[16384];
+array move_code[16384];
+array queue[16384];
+array backwards[16384];
+
+fn enqueue(src: int, dst: int, direction: int, tail: int) -> int {
+    if (walls[dst] != 0 || parent[dst] != 0) {
+        return tail;
+    }
+    parent[dst] = src + 1;
+    move_code[dst] = direction;
+    queue[tail] = dst;
+    return tail + 1;
+}
+
+fn main() -> int {
+    let width: int = 0;
+    let column: int = 0;
+    let cells: int = 0;
+    let start: int = -1;
+    let goal: int = -1;
+    let c: int = read();
+    while (c != -1) {
+        if (c == 13) {
+            c = read();
+            if (c != 10) {
+                return 2;
+            }
+        }
+        if (c == 10) {
+            if (width == 0) {
+                width = column;
+            }
+            if (column == 0 || column != width) {
+                return 2;
+            }
+            column = 0;
+        } else {
+            if (column >= 128 || cells >= 16384) {
+                return 2;
+            }
+            if (c == 83) {
+                if (start != -1) {
+                    return 2;
+                }
+                start = cells;
+            }
+            if (c == 71) {
+                if (goal != -1) {
+                    return 2;
+                }
+                goal = cells;
+            }
+            if (c == 35) {
+                walls[cells] = 1;
+            }
+            if (c != 83 && c != 71 && c != 35 && c != 46) {
+                return 2;
+            }
+            cells = cells + 1;
+            column = column + 1;
+        }
+        c = read();
+    }
+    if (width == 0) {
+        width = column;
+    }
+    if (column != 0 && column != width) {
+        return 2;
+    }
+    if (start == -1 || goal == -1 || width == 0) {
+        return 2;
+    }
+    if (cells / width > 128) {
+        return 2;
+    }
+
+    let head: int = 0;
+    let tail: int = 1;
+    queue[0] = start;
+    parent[start] = start + 1;
+    while (head < tail && parent[goal] == 0) {
+        let u: int = queue[head];
+        head = head + 1;
+        if (u % width + 1 < width) {
+            tail = enqueue(u, u + 1, 82, tail);
+        }
+        if (u + width < cells) {
+            tail = enqueue(u, u + width, 68, tail);
+        }
+        if (u % width != 0) {
+            tail = enqueue(u, u - 1, 76, tail);
+        }
+        if (u >= width) {
+            tail = enqueue(u, u - width, 85, tail);
+        }
+    }
+    if (parent[goal] == 0) {
+        return 3;
+    }
+    let cursor: int = goal;
+    let length: int = 0;
+    while (cursor != start) {
+        backwards[length] = move_code[cursor];
+        length = length + 1;
+        cursor = parent[cursor] - 1;
+    }
+    print(length);
+    while (length > 0) {
+        length = length - 1;
+        write(backwards[length]);
+    }
+    write(10);
+    return 0;
+}
+#pragma once
+#include <cstdint>
+#include <iosfwd>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace leash {
+using Byte = std::uint8_t;
+using Size = std::uint64_t;
+
+enum class Code { Invert, Add, MulDiv, Clip, Threshold, Quantize };
+struct Op {
+    Code code;
+    int a = 0, b = 0;
+};
+
+struct Program {
+    Size pixels, steps, table;
+    std::vector<Op> ops;
+};
+
+enum class Kind { Direct, Lut, Prefix, Offset, Runs, Threshold };
+struct Plan {
+    Kind kind;
+    unsigned shift = 0;
+    std::vector<Byte> keys, values;
+    unsigned bias = 0;
+    unsigned threshold = 0;
+
+    Size bytes() const { return keys.size() + values.size(); }
+    Size cost(const Program&) const;  // abstract steps per pixel
+    bool fits(const Program&) const;
+};
+
+Program parse(std::istream&);
+std::string_view name(Kind);
+Byte apply(Op, Byte);
+Byte interpret(const Program&, Byte);
+std::vector<Plan> candidates(const Program&);
+const Plan* select(const Program&, std::span<const Plan>);
+std::string certificate(const Program&, const Plan&);
+
+// Supply a plan from candidates(program). Does not allocate pixel buffers.
+void execute(const Program&, const Plan&, std::span<Byte>);
+
+// Non-owning kernel. Callers retain the checked key/value storage for the
+// duration of execution, either in a Plan or a single shared byte array.
+struct Kernel {
+    Kind kind;
+    unsigned shift, bias, threshold;
+    std::span<const Byte> keys, values;
+};
+void apply_kernel(const Program&, const Kernel&, std::span<Byte>);
+}  // namespace leash
+#include "leash.hpp"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <charconv>
+#include <istream>
+#include <sstream>
+#include <stdexcept>
+#include <tuple>
+#include <utility>
+
+namespace leash {
+namespace {
+struct Signature {
+    std::string_view word;
+    int arity;
+    Code code;
+};
+constexpr Signature signatures[] = {
+    {"invert", 0, Code::Invert}, {"add", 1, Code::Add},
+    {"muldiv", 2, Code::MulDiv}, {"clip", 2, Code::Clip},
+    {"threshold", 1, Code::Threshold}, {"quantize", 1, Code::Quantize}
+};
+constexpr std::array<std::string_view, 5> header = {
+    "leash", "pixels", "steps", "table", "effects"
+};
+
+[[noreturn]] void reject(unsigned line, std::string why) {
+    throw std::runtime_error("line " + std::to_string(line) + ": " + why);
+}
+
+long long number(const std::string& token, long long lo, long long hi, unsigned line) {
+    long long n = 0;
+    const auto* end = token.data() + token.size();
+    auto [pos, err] = std::from_chars(token.data(), end, n);
+    if (err != std::errc{} || pos != end || std::to_string(n) != token || n < lo || n > hi)
+        reject(line, "expected a decimal integer in [" + std::to_string(lo) + ", " +
+                     std::to_string(hi) + "]");
+    return n;
+}
+
+Op operation(const std::vector<std::string>& t, unsigned line) {
+    for (auto [word, arity, code] : signatures) {
+        if (word != t[0]) continue;
+        if (t.size() != static_cast<unsigned>(arity + 1)) reject(line, "wrong operand count");
+        Op op{code};
+        if (arity > 0) {
+            const int minimum = code == Code::Add ? -255 : (code == Code::Quantize ? 1 : 0);
+            op.a = static_cast<int>(number(t[1], minimum, 255, line));
+        }
+        if (arity > 1) {
+            const int minimum = code == Code::Clip ? op.a : 1;
+            op.b = static_cast<int>(number(t[2], minimum, 255, line));
+        }
+        return op;
+    }
+    reject(line, "unknown operation (only pointwise byte transforms are permitted)");
+}
+
+Byte search_runs(const Kernel& plan, Byte x) {
+    // Each key is the first x in a new run. Each iteration reads one key
+    // and makes one data comparison. R runs take at most ceil(log2 R) tests.
+    std::size_t lo = 0, hi = plan.keys.size();
+    while (lo < hi) {
+        auto mid = (lo + hi) / 2;
+        if (x < plan.keys[mid]) hi = mid;
+        else lo = mid + 1;
+    }
+    return plan.values[lo];
+}
+
+void write_bytes(std::ostream& out, const std::vector<Byte>& data) {
+    out << '[';
+    for (std::size_t i = 0; i < data.size(); ++i)
+        out << (i ? "," : "") << unsigned(data[i]);
+    out << ']';
+}
+}  // namespace
+
+Program parse(std::istream& input) {
+    // Bound reads before tokenizing, including for an unterminated line.
+    std::array<char, 8193> buffer;
+    input.read(buffer.data(), buffer.size());
+    if (input.bad() || (input.fail() && !input.eof())) throw std::runtime_error("source read failed");
+    if (input.gcount() > 8192) throw std::runtime_error("source exceeds 8192 bytes");
+    std::istringstream source(std::string(buffer.data(), input.gcount()));
+    Program p{};
+    unsigned line = 0, field = 0;
+    for (std::string row; std::getline(source, row); ) {
+        ++line;
+        for (unsigned char ch : row)
+            if (ch != '\t' && ch != '\r' && (ch < 32 || ch > 126))
+                reject(line, "use printable ASCII, tab, CR or LF");
+        row = row.substr(0, row.find('#'));
+        std::istringstream words(row);
+        std::vector<std::string> t;
+        for (std::string word; words >> word; ) t.push_back(word);
+        if (t.empty()) continue;
+        if (field < header.size()) {
+            if (t.size() != 2 || t[0] != header[field])
+                reject(line, "expected " + std::string(header[field]) + " and one value");
+            switch (field++) {
+            case 0: if (t[1] != "1") reject(line, "expected leash 1"); break;
+            case 1: p.pixels = number(t[1], 1, 67108864, line); break;
+            case 2: p.steps = number(t[1], 0, 10000000000LL, line); break;
+            case 3: p.table = number(t[1], 0, 256, line); break;
+            case 4: if (t[1] != "none") reject(line, "expected effects none"); break;
+            }
+        } else {
+            if (p.ops.size() >= 64) reject(line, "at most 64 operations");
+            p.ops.push_back(operation(t, line));
+        }
+    }
+    if (p.ops.empty()) throw std::runtime_error("need all five headers and at least one operation");
+    return p;
+}
+
+Byte apply(Op op, Byte x) {
+    switch (op.code) {
+    case Code::Invert:    return Byte(255 - x);
+    case Code::Add:       return Byte(std::clamp(x + op.a, 0, 255));
+    case Code::MulDiv:    return Byte(std::min(x * op.a / op.b, 255));
+    case Code::Clip:      return Byte(std::clamp<int>(x, op.a, op.b));
+    case Code::Threshold: return x >= op.a ? 255 : 0;
+    case Code::Quantize:  return Byte(x / op.a * op.a);
+    }
+    throw std::logic_error("invalid operator");
+}
+
+Byte interpret(const Program& program, Byte x) {
+    for (Op op : program.ops) x = apply(op, x);
+    return x;
+}
+
+std::string_view name(Kind k) {
+    switch (k) {
+    case Kind::Direct: return "direct";
+    case Kind::Lut:    return "lut";
+    case Kind::Prefix: return "prefix";
+    case Kind::Offset: return "offset";
+    case Kind::Runs:   return "runs";
+    case Kind::Threshold: return "threshold";
+    }
+    throw std::logic_error("invalid plan");
+}
+
+Size Plan::cost(const Program& p) const {
+    switch (kind) {
+    case Kind::Direct: return 2 + p.ops.size();
+    case Kind::Lut:    return 3;
+    case Kind::Prefix: return 4;
+    case Kind::Offset: return 5;
+    case Kind::Runs:   return 3 + 2 * std::bit_width(keys.size());
+    case Kind::Threshold: return 3;
+    }
+    throw std::logic_error("invalid plan");
+}
+
+bool Plan::fits(const Program& p) const {
+    return bytes() <= p.table && cost(p) * p.pixels <= p.steps;
+}
+
+std::vector<Plan> candidates(const Program& p) {
+    // The domain is finite. Compute the truth table using source semantics.
+    Plan lut{Kind::Lut, 0, {}, {}}, runs{Kind::Runs, 0, {}, {}};
+    for (unsigned x = 0; x < 256; ++x) {
+        Byte y = interpret(p, Byte(x));
+        lut.values.push_back(y);
+        if (!x || runs.values.back() != y) {
+            if (x) runs.keys.push_back(Byte(x));
+            runs.values.push_back(y);
+        }
+    }
+
+    std::vector<Plan> options;
+    options.push_back({Kind::Direct, 0, {}, {}});
+    // Exactly two runs, black then white, are a single comparison.
+    if (runs.keys.size() == 1 && runs.values[0] == 0 && runs.values[1] == 255)
+        options.push_back({Kind::Threshold, 0, {}, {}, 0, runs.keys[0]});
+    // A shift by s is exact iff every change occurs on a multiple of 2^s.
+    // Smaller shifts cost the same work and store at least as many bytes.
+    unsigned shift = 8;
+    for (Byte key : runs.keys)
+        shift = std::min(shift, unsigned(std::countr_zero(unsigned(key))));
+    if (shift) {
+        Plan prefix{Kind::Prefix, shift, {}, {}};
+        for (unsigned x = 0; x < 256; x += 1u << shift)
+            prefix.values.push_back(lut.values[x]);
+        options.push_back(std::move(prefix));
+    }
+    // For shifted buckets, all transition positions must have the same
+    // residue modulo the bucket width. Keep the widest exact partition.
+    // Promote before adding: index 256 must never wrap back to index 0.
+    if (!runs.keys.empty()) {
+        const unsigned first = runs.keys.front();
+        unsigned bits = 8;
+        for (unsigned key : runs.keys)
+            bits = std::min(bits, unsigned(std::countr_zero(key - first)));
+        if (bits > shift) {
+            const unsigned width = 1u << bits;
+            const unsigned bias = width - first % width;
+            Plan offset{Kind::Offset, bits, {}, {}, bias};
+            for (unsigned x = 0; x < 256; ++x)
+                if (((x + bias) >> bits) == offset.values.size())
+                    offset.values.push_back(lut.values[x]);
+            options.push_back(std::move(offset));
+        }
+    }
+    options.push_back(std::move(lut));
+    options.push_back(std::move(runs));
+    return options;
+}
+
+const Plan* select(const Program& p, std::span<const Plan> options) {
+    auto score = [&](const Plan& q) { return std::tuple{q.cost(p), q.bytes(), q.kind}; };
+    const Plan* winner = nullptr;
+    for (const Plan& q : options)
+        if (q.fits(p) && (!winner || score(q) < score(*winner))) winner = &q;
+    return winner;
+}
+
+std::string certificate(const Program& p, const Plan& q) {
+    std::ostringstream out;
+    out << "{\n  \"format\":\"leash-1\",\n  \"pixels\":" << p.pixels
+        << ",\"steps\":" << p.steps << ",\"table\":" << p.table
+        << ",\"effects\":\"none\",\n  \"ops\":[";
+    for (std::size_t i = 0; i < p.ops.size(); ++i) {
+        auto op = p.ops[i];
+        for (auto [word, arity, code] : signatures) {
+            if (code != op.code) continue;
+            out << (i ? "," : "") << "[\"" << word << '"';
+            if (arity >= 1) out << ',' << op.a;
+            if (arity >= 2) out << ',' << op.b;
+            out << ']';
+        }
+    }
+    out << "],\n  \"kind\":\"" << name(q.kind) << "\",\"shift\":" << q.shift
+        << ",\"bias\":" << q.bias << ",\"threshold\":" << q.threshold
+        << ",\"keys\":";
+    write_bytes(out, q.keys);
+    out << ",\"values\":";
+    write_bytes(out, q.values);
+    out << ",\n  \"steps_per_pixel\":" << q.cost(p)
+        << ",\"worst_steps\":" << q.cost(p) * p.pixels
+        << ",\"table_bytes\":" << q.bytes() << "\n}\n";
+    return out.str();
+}
+
+void execute(const Program& p, const Plan& q, std::span<Byte> data) {
+    if (!q.fits(p) || data.size() > p.pixels) throw std::runtime_error("execution exceeds contract");
+    apply_kernel(p, {q.kind, q.shift, q.bias, q.threshold, q.keys, q.values}, data);
+}
+
+void apply_kernel(const Program& p, const Kernel& q, std::span<Byte> data) {
+    switch (q.kind) {
+    case Kind::Direct:
+        for (auto& x : data) x = interpret(p, x);
+        break;
+    case Kind::Lut:
+        for (auto& x : data) x = q.values[x];
+        break;
+    case Kind::Prefix:
+        for (auto& x : data) x = q.values[x >> q.shift];
+        break;
+    case Kind::Offset:
+        for (auto& x : data) x = q.values[(unsigned(x) + q.bias) >> q.shift];
+        break;
+    case Kind::Runs:
+        for (auto& x : data) x = search_runs(q, x);
+        break;
+    case Kind::Threshold:
+        for (auto& x : data) x = x >= q.threshold ? 255 : 0;
+        break;
+    }
+}
+}  // namespace leash
+#include "leash.hpp"
+
+#include <algorithm>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+using namespace leash;
+
+namespace {
+void report(std::ostream& out, const Program& p, const std::vector<Plan>& options,
+            const Plan* winner) {
+    out << "limits: " << p.pixels << " pixels, " << p.steps
+        << " steps, " << p.table << " table bytes\n";
+    for (const Plan& q : options) {
+        out << name(q.kind) << ": " << q.cost(p) << " steps/pixel, "
+            << q.cost(p) * p.pixels << " steps, " << q.bytes() << " table bytes";
+        if (q.shift) out << ", shift " << q.shift;
+        if (q.bias) out << ", bias " << q.bias;
+        if (q.threshold) out << ", threshold " << q.threshold;
+        if (&q == winner) out << " [selected]";
+        else if (q.fits(p)) out << " [fits]";
+        else {
+            if (q.bytes() > p.table) out << " [table over by " << q.bytes() - p.table << ']';
+            if (q.cost(p) * p.pixels > p.steps)
+                out << " [work over by " << q.cost(p) * p.pixels - p.steps << ']';
+        }
+        out << '\n';
+    }
+    if (!winner) {
+        Size largest = 0;
+        for (const Plan& q : options)
+            if (q.bytes() <= p.table) largest = std::max(largest, p.steps / q.cost(p));
+        out << "REJECT: for these plans the largest admissible batch is "
+            << largest << " pixels\n";
+    }
+}
+
+void match_file(const char* path, const std::string& expected) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("cannot open plan");
+    std::string got(expected.size() + 1, '\0');
+    file.read(got.data(), got.size());
+    got.resize(file.gcount());
+    if (file.bad() || !file.eof() || got != expected)
+        throw std::runtime_error("plan differs from the canonical plan for this source");
+}
+
+void run(const Program& p, const Plan& plan) {
+    // The host reserves one input/output buffer. Reject overflow before
+    // transforming a single pixel or writing anything to stdout.
+    std::vector<Byte> data(p.pixels);
+    std::cin.read(reinterpret_cast<char*>(data.data()), data.size());
+    const auto count = std::cin.gcount();
+    if (std::cin.bad() || (std::cin.fail() && !std::cin.eof()))
+        throw std::runtime_error("input read failed");
+    if (!std::cin.eof() && std::cin.peek() != std::char_traits<char>::eof())
+        throw std::runtime_error("input exceeds pixel limit");
+    if (std::cin.bad()) throw std::runtime_error("input read failed");
+    data.resize(count);
+    execute(p, plan, data);
+    std::cout.write(reinterpret_cast<const char*>(data.data()), count);
+}
+}  // namespace
+
+int main(int argc, char** argv) try {
+    std::ios::sync_with_stdio(false);
+    const std::string_view action = argc > 1 ? argv[1] : "";
+    if ((argc != 3 && !(argc == 4 && action == "run")) ||
+        (action != "plan" && action != "run" && action != "explain")) {
+        std::cerr << "usage: leash {plan|explain} SOURCE\n"
+                     "       leash run SOURCE [PLAN.json] < input.u8 > output.u8\n";
+        return 2;
+    }
+    std::ifstream file(argv[2], std::ios::binary);
+    if (!file) throw std::runtime_error("cannot open source");
+    const Program p = parse(file);
+    auto options = candidates(p);
+    const Plan* winner = select(p, options);
+    if (action == "explain") report(std::cout, p, options, winner);
+    else if (!winner) report(std::cerr, p, options, nullptr);
+    if (!winner) return 3;
+    if (action == "plan") std::cout << certificate(p, *winner);
+    if (action == "run") {
+        if (argc == 4) match_file(argv[3], certificate(p, *winner));
+        // Discard scratch from planning, including unselected tables.
+        Plan chosen = std::move(options[static_cast<std::size_t>(winner - options.data())]);
+        options.clear();
+        run(p, chosen);
+    }
+    std::cout.flush();
+    if (!std::cout) throw std::runtime_error("output write failed");
+    return 0;
+} catch (const std::exception& e) {
+    std::cerr << "leash: " << e.what() << '\n';
+    return 1;
+}
+// Joint admission for up to six byte programs. Optimize every budget in one pass.
+#include "leash.hpp"
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
+
+namespace {
+using namespace leash;
+using Mask = std::uint64_t;
+using Programs = std::vector<Program>;
+
+Size limit(std::string_view s, Size high) {
+    Size n{};
+    auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), n);
+    if (ec != std::errc{} || end != s.data() + s.size() || n > high || std::to_string(n) != s)
+        throw std::runtime_error("invalid pool limit");
+    return n;
+}
+
+struct State {
+    Mask resident{};
+    Size work{};
+    std::array<const Plan*, 6> choice{};
+};
+
+// A table is identified by its key and value arrays, never by a hash.
+// For prefix sharing, retain only the maximal keyless arrays.
+struct Tables {
+    bool prefix;
+    std::vector<const Plan*> entries;
+
+    bool covers(const Plan& large, const Plan& small) const {
+        if (prefix && large.keys.empty() && small.keys.empty())
+            return large.values.size() >= small.values.size() &&
+                   std::equal(small.values.begin(), small.values.end(), large.values.begin());
+        return large.keys == small.keys && large.values == small.values;
+    }
+
+    Mask insert(Mask mask, const Plan& added) const {
+        if (!added.bytes()) return mask;
+        Mask own = 0;
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            const Mask bit = Mask{1} << i;
+            if (entries[i] == &added) own = bit;
+            if (!(mask & bit)) continue;
+            if (covers(*entries[i], added)) return mask;
+            if (covers(added, *entries[i])) mask &= ~bit;
+        }
+        if (!own) throw std::logic_error("unknown table");
+        return mask | own;
+    }
+
+    Size bytes(Mask mask) const {
+        Size total = 0;
+        for (std::size_t i = 0; i < entries.size(); ++i)
+            if (mask & (Mask{1} << i)) total += entries[i]->bytes();
+        return total;
+    }
+};
+
+struct Solution {
+    std::string json;
+    bool feasible{};
+    std::vector<Byte> arena;
+    std::vector<Kernel> kernels;
+    Solution() = default;
+    Solution(Solution&&) = default;
+    Solution(const Solution&) = delete;
+
+    void pack(const Tables& tables, const State& state, std::size_t count) {
+        const auto size = tables.bytes(state.resident);
+        arena.reserve(size);
+        for (std::size_t i = 0; i < tables.entries.size(); ++i) {
+            if (!(state.resident & (Mask{1} << i))) continue;
+            const auto& q = *tables.entries[i];
+            arena.insert(arena.end(), q.keys.begin(), q.keys.end());
+            arena.insert(arena.end(), q.values.begin(), q.values.end());
+        }
+        if (arena.size() != size) throw std::logic_error("pool size mismatch");
+        const std::span<const Byte> pool(arena);
+        for (std::size_t j = 0; j < count; ++j) {
+            const Plan& q = *state.choice[j];
+            Size start = 0;
+            if (q.bytes()) {
+                for (std::size_t i = 0; i < tables.entries.size(); ++i) {
+                    if (!(state.resident & (Mask{1} << i))) continue;
+                    if (tables.covers(*tables.entries[i], q)) break;
+                    start += tables.entries[i]->bytes();
+                }
+            }
+            if (start + q.bytes() > size) throw std::logic_error("missing backing table");
+            kernels.push_back({q.kind, q.shift, q.bias, q.threshold,
+                               pool.subspan(start, q.keys.size()),
+                               pool.subspan(start + q.keys.size(), q.values.size())});
+        }
+    }
+};
+
+Solution solve(const Programs& programs, Size bytes, Size steps, bool prefix) {
+    std::vector<std::vector<Plan>> menus;
+    for (const auto& p : programs) menus.push_back(candidates(p));
+    Tables tables{prefix, {}};
+    // Give identical payloads a single stable bit, even for different kernels.
+    for (auto& menu : menus) for (auto& q : menu) {
+        if (!q.bytes()) continue;
+        auto same = [&](const Plan* other) {
+            return other->keys == q.keys && other->values == q.values;
+        };
+        if (!std::any_of(tables.entries.begin(), tables.entries.end(), same))
+            tables.entries.push_back(&q);
+    }
+    if (tables.entries.size() > 64) throw std::logic_error("table ID overflow");
+
+    std::map<Mask, State> layer{{0, State{}}};
+    for (std::size_t i = 0; i < programs.size(); ++i) {
+        std::map<Mask, State> next;
+        const Program& p = programs[i];
+        for (const Plan& q : menus[i]) {
+            if (!q.fits(p)) continue;
+            const Plan* payload = &q;
+            if (q.bytes()) {
+                payload = *std::find_if(tables.entries.begin(), tables.entries.end(),
+                    [&](const Plan* t) { return t->keys == q.keys && t->values == q.values; });
+            }
+            for (const auto& [mask, partial] : layer) {
+                Mask joined = tables.insert(mask, *payload);
+                Size work = partial.work + q.cost(p) * p.pixels;
+                auto [it, fresh] = next.try_emplace(joined);
+                if (fresh || work < it->second.work) {
+                    it->second = partial;
+                    it->second.resident = joined;
+                    it->second.work = work;
+                    it->second.choice[i] = &q;
+                }
+            }
+        }
+        layer.swap(next);
+    }
+
+    // Only after the final stage is it safe to collapse equal-sized pools.
+    std::map<Size, const State*> by_size;
+    for (const auto& [mask, s] : layer) {
+        auto& best = by_size[tables.bytes(mask)];
+        if (!best || s.work < best->work) best = &s;
+    }
+    std::ostringstream out;
+    out << "{\"format\":\"" << (prefix ? "leash-pool-prefix-1" : "leash-pool-1")
+        << "\",\"table\":" << bytes << ",\"steps\":" << steps << ",\"frontier\":[";
+    const State* chosen = nullptr;
+    Size record = std::numeric_limits<Size>::max();
+    bool first = true;
+    for (const auto& [size, s] : by_size) {
+        if (s->work >= record) continue;
+        out << (first ? "" : ",") << '[' << size << ',' << s->work << ']';
+        record = s->work;
+        first = false;
+        if (size <= bytes && s->work <= steps) chosen = s;
+    }
+    Solution result;
+    out << "],\"choice\":";
+    if (!chosen) {
+        out << "null,\"table_bytes\":null,\"worst_steps\":null}\n";
+    } else {
+        result.pack(tables, *chosen, programs.size());
+        result.feasible = true;
+        out << '[';
+        for (std::size_t i = 0; i < programs.size(); ++i)
+            out << (i ? "," : "") << certificate(programs[i], *chosen->choice[i]);
+        out << "],\"table_bytes\":" << result.arena.size()
+            << ",\"worst_steps\":" << chosen->work << "}\n";
+    }
+    result.json = out.str();
+    return result;
+}
+
+void run(const char* path, const Programs& programs, const Solution& s) {
+    std::ifstream claim(path, std::ios::binary);
+    std::string text(s.json.size() + 1, '\0');
+    claim.read(text.data(), text.size());
+    text.resize(claim.gcount());
+    if (claim.bad() || !claim.eof() || text != s.json)
+        throw std::runtime_error("expected the canonical pool claim");
+    Size size = 0;
+    for (const auto& p : programs) size += p.pixels;
+    std::vector<Byte> data(size);
+    std::cin.read(reinterpret_cast<char*>(data.data()), size);
+    if (!std::cin || std::cin.peek() != std::char_traits<char>::eof() || std::cin.bad())
+        throw std::runtime_error("expected the exact concatenated input length");
+    Size start = 0;
+    for (std::size_t i = 0; i < programs.size(); ++i) {
+        const auto& p = programs[i];
+        apply_kernel(p, s.kernels[i], std::span(data).subspan(start, p.pixels));
+        start += p.pixels;
+    }
+    std::cout.write(reinterpret_cast<const char*>(data.data()), size);
+}
+}  // namespace
+
+int main(int argc, char** argv) try {
+    int arg = 1;
+    bool prefix = arg < argc && std::string_view(argv[arg]) == "--prefix-sharing";
+    if (prefix) ++arg;
+    const char* path = nullptr;
+    if (arg + 1 < argc && std::string_view(argv[arg]) == "--run") {
+        path = argv[arg + 1];
+        arg += 2;
+    }
+    if (argc - arg < 3 || argc - arg > 8) {
+        std::cerr << "usage: leash-pool [--prefix-sharing] [--run CLAIM] BYTES STEPS SRC [SRC ...]\n";
+        return 2;
+    }
+    const Size bytes = limit(argv[arg++], 1536);
+    const Size steps = limit(argv[arg++], 60000000000ULL);
+    Programs programs;
+    for (; arg < argc; ++arg) {
+        std::ifstream source(argv[arg], std::ios::binary);
+        if (!source) throw std::runtime_error("cannot open source");
+        programs.push_back(parse(source));
+    }
+    const auto s = solve(programs, bytes, steps, prefix);
+    if (!path) std::cout << s.json;
+    else if (!s.feasible) return 3;
+    else run(path, programs, s);
+    std::cout.flush();
+    if (!std::cout) throw std::runtime_error("output write failed");
+    return 0;
+} catch (const std::exception& e) {
+    std::cerr << "leash-pool: " << e.what() << '\n';
+    return 1;
+}

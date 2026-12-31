@@ -1,0 +1,36 @@
+{
+  "workflow": "https://github.com/tuanngocfun/VCPs/actions/runs/53007940674",
+  "revision": "da4cbb0f43b08f1b692b1b59e5dd093c13e45714",
+  "archives": [
+    {
+      "name": "guest",
+      "id": 18347478099,
+      "digest": "sha256:75901a4f5005543793acb3a0d99173f46215e028e261b366be26e8d0734ee8c9"
+    },
+    {
+      "name": "portable-macos-15",
+      "id": 18346848394,
+      "digest": "sha256:d7fccd350888aa83d189ca0fbf6e57c38cc3351c1398df68199a45a34b7e626a"
+    },
+    {
+      "name": "portable-ubuntu-24.04",
+      "id": 18346478414,
+      "digest": "sha256:7baf91be00cd0ce426c7cd31bf9a98e4302c0f50557a0773b19d21ae4b35eb0d"
+    },
+    {
+      "name": "mnist",
+      "id": 18346374180,
+      "digest": "sha256:97aad4bbc44dbc8223af7849518a7b6bffbf1209c257c540654bef26252e058c"
+    },
+    {
+      "name": "portable-windows-2022",
+      "id": 18346199532,
+      "digest": "sha256:064116c3076835df87b9c8fb6c0460bd10627f0caede4231f0fd34dba7e426fa"
+    },
+    {
+      "name": "boot",
+      "id": 18346104084,
+      "digest": "sha256:5260b671fc260f38ce72d8512aad10384538f11a44f0a404d7681e2c26f7e931"
+    }
+  ]
+}
