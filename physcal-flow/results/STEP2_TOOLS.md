@@ -1,5 +1,7 @@
 # Step 2 · Software checks repaired and passing, physical gate open
 
+**31 December update.** The [independent review](../docs/DEC31_AUDIT.md) added regression tests and corrected three validation defects. The expanded suite passed 163 tests, 12 clean synthetic cases, 29 planted faults and 7 film checks. The 154-test count below records the earlier run.
+
 **No real hidden-tip clips and no participant sessions.** No new training, thresholds or study endpoints. The [Linux recording guide](../realdata/LINUX.md) covers local operation. All figures below are software checks. No result measures reading accuracy.
 
 > **Gate 2:** `validate_session.py` ends with **exit code 0 for both days**. That includes the leak review (V42) and the second marking (V45). V30 is the important one: the filmed tip and the tablet tip must agree within 0.5 mm.

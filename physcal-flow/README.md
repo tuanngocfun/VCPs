@@ -1,5 +1,7 @@
 # PhysCal-Flow
 
+**[Explore the 3D dice and pen lab](lab/README.md)** · [128-trial benchmark](lab/BENCHMARK.md) · [Independent review and repairs](docs/DEC31_AUDIT.md)
+
 **Equipment checks only.** Gate 1 failed in simulation. Gate 2 remains open. Start with the [phone check and software repairs](docs/STEP2_READINESS.md). Both recording days are on hold. [Scientific plan](docs/STUDY_PLAN.md) · [Linux kit](realdata/LINUX.md) · [Software checks](results/STEP2_TOOLS.md)
 
 **Can someone read what you write from video and sound, even when the pen tip is hidden?** A small study suggests yes. In [MotionLeak](https://arxiv.org/abs/2612.35017), an AI model read 15 of 20 handwritten messages exactly from silent video in which the page and the pen tip were hidden. Its authors recommend shielding your hand and pen when you write something sensitive.
