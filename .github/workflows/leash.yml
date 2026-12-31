@@ -1,0 +1,46 @@
+name: Leash
+on:
+  push:
+    branches: [research/leash-checked-plans, projects]
+    paths:
+      - "leash/**"
+      - ".github/workflows/leash.yml"
+  pull_request:
+    paths:
+      - "leash/**"
+      - ".github/workflows/leash.yml"
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: leash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile, test and measure
+        run: |
+          set -o pipefail
+          mkdir -p results
+          (g++ --version && python3 --version && make study) 2>&1 | tee results/study.log
+      - name: Build the technical report
+        if: ${{ hashFiles('leash/report/leash.tex') != '' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends texlive-luatex texlive-latex-recommended texlive-fonts-recommended poppler-utils
+          make report
+          cp build/leash.pdf results/
+          pdfinfo build/leash.pdf
+          pdftotext -layout build/leash.pdf results/report.txt
+          pdftoppm -scale-to 850 -png build/leash.pdf results/page
+          cp build/leash.log results/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leash-evidence
+          path: leash/results/
+          retention-days: 14

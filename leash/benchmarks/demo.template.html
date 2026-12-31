@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash · How far can 17 bytes go?</title>
+<style>
+*{box-sizing:border-box}body{--ink:#142e2b;--light:#faf9f3;--accent:#046657;--lime:#cbed89;--line:#d3d8cd;
+margin:0;background:var(--light);color:var(--ink);font:16px/1.48 system-ui,sans-serif}main{width:min(1050px,92%);margin:0 auto 3rem}
+header,.line,.legend{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid var(--line)}header b{font-size:23px;letter-spacing:-1px}
+.tag,small,code,pre,output,td,th,button{font:13px/1.45 ui-monospace,"DejaVu Sans Mono",monospace}
+.tag{letter-spacing:.1em;font-size:11px;text-transform:uppercase;font-weight:bold}
+header span{color:var(--accent)}h1{letter-spacing:-.055em;font-size:clamp(35px,5.6vw,62px);line-height:1.05;margin:0 0 .7rem}
+h2{font-size:20px;line-height:1.2;letter-spacing:-.025em;margin:0 0 10px}p{margin:.45rem 0}
+.lede{max-width:680px}.intro{display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px;margin:30px 0}
+.stat{border-left:1px solid var(--line);padding-left:28px;min-width:206px}.stat strong{font-size:42px;display:block;letter-spacing:-.06em;color:var(--accent);line-height:1.1}
+.stat small{font-size:12px}section{border-top:1px solid var(--line);padding:22px 0}
+#grid{display:grid;grid-template-columns:48px repeat(16,1fr);gap:4px;align-items:center;text-align:center;margin:16px 0}
+#grid small{color:#455b59}button{height:35px;border:1px solid transparent;border-radius:4px;cursor:pointer;font-weight:700;transition:transform .1s}
+button:hover{transform:translateY(-2px)}button:focus-visible,button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px;z-index:1}
+.reject{background:#ece8e1;color:#836149}.basic{background:var(--lime);color:#234034}.added{background:var(--accent);color:white}
+.legend{justify-content:flex-start;gap:10px 22px;font-size:13px}.legend b{display:inline-block;text-align:center;width:23px;border-radius:3px}
+.detail{display:grid;grid-template-columns:30% 1fr;gap:28px;padding:23px 26px;margin-bottom:26px;background:var(--ink);color:#fff;border-radius:12px}
+.detail .tag,output{color:var(--lime)}pre{margin:12px 0 0;font-size:14px}code{font-size:.9em}
+#decision{margin:5px 0;font-weight:600;font-size:21px}#explanation{font-size:14px;color:#dbeae4}
+input{width:100%;margin:9px 0 0;accent-color:var(--lime)}canvas{display:block;width:100%;height:37px;image-rendering:pixelated;margin-top:13px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:36px}.note,footer{font-size:14px;color:#41524d}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 2px;text-align:left}th{font-size:12px}td:last-child,th:last-child{text-align:right}
+footer{border-top:1px solid var(--line);padding-top:15px}
+@media(max-width:730px){.intro,.detail,.bottom{grid-template-columns:1fr;gap:16px}.stat{padding:0;border:none}.stat strong{display:inline;font-size:28px;margin-right:10px}#grid{grid-template-columns:27px repeat(16,1fr);gap:3px}
+#grid small,button{font-size:10px;padding:0;min-width:0}button{height:30px}.detail{padding:18px}.tag{font-size:10px}.legend{gap:8px 12px}header{padding:12px 0}.intro{margin:22px 0}pre{font-size:13px}}
+</style>
+<main>
+<header><b><span>▮▮▮</span> Leash</b><span class="tag">Compiler experiment &nbsp; / &nbsp; unsigned 8-bit pixels</span></header>
+<div class="intro"><div><h1>How far can 17 bytes go?</h1>
+<p class="lede">A small change in brightness can make an exact lookup table too big. Leash tries different ways to index the table before processing a single image.</p></div>
+<div class="stat"><strong id="accepted"></strong><small id="baseline"></small></div></div>
+<section>
+<div class="line"><h2>Pick a transform</h2><span class="tag">17 table bytes &nbsp; · &nbsp; 5 abstract steps per pixel</span></div>
+<p class="note">Columns add brightness before grouping pixels. Rows give the group width. Every cell comes from a compiler run.</p>
+<div id="grid" role="group" aria-label="Choose a group width and brightness"></div>
+<div class="legend"><span><b class="basic">P</b> Fits with a simple shift</span><span><b class="added">+</b> Needs offset indexing</span><span><b class="reject">×</b> No supported plan fits</span></div>
+</section>
+<div class="detail">
+<div><div class="tag">Source operations</div><pre id="source"></pre></div>
+<div aria-live="polite"><div class="tag" id="kind"></div><p id="decision"></p><p id="explanation"></p>
+<canvas width="256" height="2" id="ramp" aria-label="Input gradient above, source output below"></canvas>
+<input id="pixel" type="range" min="0" max="255" value="15" aria-label="Inspect a gray level">
+<div class="line"><small>Inspect a gray level</small><output id="value" for="pixel"></output></div>
+</div></div>
+<section class="bottom">
+<div><h2>Where the numbers come from</h2><p class="note">Each synthetic program can process up to 1,048,576 pixels. A Python reference enumerates all 256 gray levels and checks the results and costs of every accepted plan. It also tries every supported shift and offset to check the admission decision.</p>
+<p class="note">The grid deliberately tests shifted bins. It shows which plans fit this family, with no estimate of how often they occur in real workloads.</p></div>
+<div><h2>Speed on one CPU</h2>
+<table><thead><tr><th>16 tones, brightness +1</th><th>Median ms</th></tr></thead><tbody id="times"></tbody></table>
+<p class="note">13 timed calls on 1,048,576 bytes per method. The interpreter and full table use relaxed budgets. The hand-written loop is a separate baseline. Timing excludes setup and checking.</p></div>
+</section>
+<footer>The limits count lookup payload and abstract pixel operations. They exclude other memory, I/O and system overhead. This offline page displays saved measurements. It does not execute submitted code.</footer>
+</main>
+<script>
+const rows=__GRID__, report=__REPORT__;
+const el=id=>document.getElementById(id);
+el("accepted").textContent=report.accepted+" / "+report.cases+" fit";
+el("baseline").textContent=report.baseline+" fit without offset indexing";
+const grid=el("grid"), buttons=[];
+function label(text){const s=document.createElement("small");s.textContent=text;grid.append(s)}
+label("bin");for(let i=0;i<16;i++)label(i);
+let active;
+function inspect(){const x=Number(el("pixel").value);el("value").textContent="Input "+x+" → output "+active.truth[x]}
+function selectRow(index){
+  active=rows[index];const r=active;
+  buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+  el("source").textContent=["add "+r.add,"quantize "+r.quantize,"invert","muldiv 7 8","add 8"].join("\n");
+  const ok=r.kind!=="reject";
+  el("kind").textContent=ok?r.kind+" plan · 256 of 256 outputs checked":"Rejected · showing source values only";
+  el("decision").textContent=ok?r.table_bytes+" table bytes · "+r.steps_per_pixel+" steps per pixel":"Both limits cannot be met";
+  const rule=r.bias?"(x + "+r.bias+") >> "+r.shift:"x >> "+r.shift;
+  el("explanation").textContent=ok?"The table index is "+rule+". The two strips show the input and exact output.":"The direct plan takes seven steps. No supported table fits both limits. The strips show the input and requested output.";
+  const ctx=el("ramp").getContext("2d");
+  r.truth.forEach((v,x)=>[x,v].forEach((g,y)=>{ctx.fillStyle="rgb("+[g,g,g].join(",")+")";ctx.fillRect(x,y,1,1)}));
+  inspect();
+}
+rows.forEach((r,i)=>{
+  if(!r.add)label(r.quantize);
+  const b=document.createElement("button");
+  b.className=r.kind==="reject"?"reject":r.baseline?"basic":"added";
+  b.textContent=r.kind==="reject"?"×":r.baseline?"P":"+";
+  b.title="Width "+r.quantize+", brightness +"+r.add+", "+r.kind;
+  b.setAttribute("aria-label",b.title);
+  b.onclick=()=>selectRow(i);buttons.push(b);grid.append(b);
+});
+el("pixel").oninput=inspect;selectRow(17);
+for(const [key,title] of [["direct","Interpreter"],["lut","Full table · 256 B"],["offset","Leash · 17 B"],["hand","Hand-written C++"]]){
+  const row=el("times").insertRow();row.insertCell().textContent=title;
+  row.insertCell().textContent=(report.timing["1048576"][key].median/1000).toFixed(3);
+}
+</script></html>
