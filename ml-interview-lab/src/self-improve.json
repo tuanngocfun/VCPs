@@ -83,6 +83,10 @@
       ],
       "correct": 1,
       "why": "Hold the learner and budget fixed. Comparing a new generator against a frozen one isolates the feedback link. Keep development and blind evaluation separate."
+    },
+    "brief": {
+      "core": "A tutor can repeat its own errors when today’s worked examples become tomorrow’s training data.",
+      "start": "If two solutions both end at 42 but one contains a false equation, what should count as a usable training example?"
     }
   },
   "system": {

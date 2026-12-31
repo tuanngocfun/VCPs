@@ -5,7 +5,7 @@
   "difficulty": "Hard",
   "minutes": 22,
   "scenario": "Your team serves an 8B-parameter chat model in BF16 on one 80 GB H100. The weights take \\(16\\text{ GB}\\), and \\(64\\text{ GB}\\) is left for KV caches. The model has 32 layers and 8 KV heads of 128 numbers each. A new product needs \\(128\\text{K}\\) tokens of context per chat, and only three chats fit at once.\n\nOne engineer proposes sparse attention because it reads 20 times less memory. Another proposes a hybrid with linear attention layers. Both call their idea “long-context attention”.",
-  "prompt": "Decide which design lets more chats fit, which one only makes each step faster, and which facts from the start of a chat each design can still recall exactly.",
+  "prompt": "Compare the proposed designs against the current model. Calculate how many chats can fit, estimate the memory traffic per token and propose a test for recalling a detail from the start of a conversation.",
   "stages": [
     {
       "name": "Separate storage from reads",
@@ -82,5 +82,9 @@
     ],
     "correct": 1,
     "why": "The selection depends on the query. A token skipped now may be selected next, so nothing can be freed. The index adds about \\(3\\%\\), which takes one chat from \\(17.2\\) to \\(17.7\\text{ GB}\\)."
+  },
+  "brief": {
+    "core": "The chat server must have enough space to keep earlier tokens and enough bandwidth to revisit them quickly.",
+    "start": "If the server reads only a fraction of the stored history on each step, what happens to the rest of that history between steps?"
   }
 }

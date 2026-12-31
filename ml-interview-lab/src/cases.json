@@ -5,8 +5,8 @@
     "category": "Systems",
     "difficulty": "Medium",
     "minutes": 16,
-    "scenario": "Your team deploys an 8B-parameter decoder model on a single 80 GB H100. Latency is fine for one user, but at 32 concurrent 8k-token chats the server runs out of memory and decode throughput stalls.",
-    "prompt": "Derive the exact KV-cache footprint, compare MHA with GQA and PagedAttention, and explain why autoregressive decode is memory-bandwidth bound.",
+    "scenario": "An 8-billion-parameter chat model runs on one 80 GB H100. One conversation works well. With 32 simultaneous chats of 8,192 tokens each, the server runs out of memory. Even before the crash, each new token takes longer to produce.",
+    "prompt": "Calculate the key and value (KV) cache size. Compare reducing the number of KV heads with paging the cache, then estimate when memory bandwidth limits generation speed.",
     "stages": [
       {
         "name": "Derive the footprint",
@@ -64,6 +64,10 @@
       ],
       "correct": 1,
       "why": "\\(2 \\times 32 \\times 8 \\times 128 \\times 4{,}096 \\times 2 = 536{,}870{,}912\\) bytes \\(= 512\\text{ MiB}\\) (0.5 GiB)."
+    },
+    "brief": {
+      "core": "Each live chat keeps attention keys and values for earlier tokens, and the GPU must store and repeatedly read them.",
+      "start": "For a single token in one layer, which arrays need to survive until the next token is generated?"
     }
   },
   {
@@ -72,8 +76,8 @@
     "category": "Systems",
     "difficulty": "Hard",
     "minutes": 22,
-    "scenario": "A listener opens the music app on the train and sees a single featured track tile. You must pick a track they will actually play across 10 million songs at 5,000 peak RPS within a 100 ms server p95 budget.",
-    "prompt": "Design the two-stage retrieval and ranking system, size the embedding table and scoring throughput, handle cold-start listeners and tracks, and diagnose a conflicting online A/B metric.",
+    "scenario": "A listener opens the music app on a train. You own a single featured track. The catalog holds 10 million songs and traffic peaks at 5,000 requests per second. The server must respond within 100 ms on at least 95% of requests.",
+    "prompt": "Design the path from login to one playable track. Size the retrieval and ranking work, handle new listeners or tracks, and explain how you would judge the rollout.",
     "stages": [
       {
         "name": "Size retrieval and latency",
@@ -131,6 +135,10 @@
       ],
       "correct": 3,
       "why": "\\(\\text{Plays/Open} = 0.90 \\times 1.10 = 0.99\\) relative to baseline, a 1% relative drop despite the +10% conditional lift."
+    },
+    "brief": {
+      "core": "Only one track can win the tile, and the service has a fraction of a second to choose from millions.",
+      "start": "At 5,000 logins per second, how many track scores per second would a full catalog scan require?"
     }
   },
   {
@@ -139,8 +147,8 @@
     "category": "Research",
     "difficulty": "Hard",
     "minutes": 22,
-    "scenario": "A research lab wants to improve single-attempt math accuracy using Group Relative Policy Optimization (GRPO) with a deterministic integer verifier under a strict token and compute budget.",
-    "prompt": "Architect the rollout-verifier-learner loop, handle zero-variance groups and policy staleness, and design a fixed-budget evaluation that catches reward hacking.",
+    "scenario": "A lab wants its math tutor to solve more questions on the first try. During training it can sample several answers to the same question. A deterministic checker grades each final integer, and the lab pays for every generated token.",
+    "prompt": "Design a Group Relative Policy Optimization (GRPO) training loop from sampling through verification and learning. Explain how you would handle uninformative groups and test for real gains at a fixed cost.",
     "stages": [
       {
         "name": "Size rollouts and verifier",
@@ -198,6 +206,10 @@
       ],
       "correct": 2,
       "why": "The probability all 4 fail is \\(0.6^4 = 0.1296\\), so at least one succeeds with probability \\(1 - 0.1296 = 0.8704\\) (87.0%)."
+    },
+    "brief": {
+      "core": "The lab can grade final numbers cheaply, but generating several answers to learn from each question consumes the training budget.",
+      "start": "For one question with four attempts, what information would you keep so a trainer can match each score to the answer that earned it?"
     }
   },
   {
@@ -206,8 +218,8 @@
     "category": "Systems",
     "difficulty": "Medium",
     "minutes": 18,
-    "scenario": "A courier leaves the depot with 70 stops. Recipients need both a typical arrival time and a reliable 'by' promise targeting 90% on-time coverage, updated within 60 seconds as stops complete.",
-    "prompt": "Formulate an asymmetric quantile residual model, prevent spatial-temporal scan leakage, calibrate P50/P90 promises, and handle missing final scans at a new depot.",
+    "scenario": "A courier starts a route with 70 stops. The tracking app shows a typical arrival time and a “by” time. At least 90% of deliveries should meet the latter. Each completed stop should trigger an update within 60 seconds.",
+    "prompt": "Build both estimates on top of the route planner. Explain what data is available at prediction time and how you would check the 90% promise at a new depot with missing scans.",
     "stages": [
       {
         "name": "Choose the loss",
@@ -265,6 +277,10 @@
       ],
       "correct": 0,
       "why": "Late arrival has \\(y - \\hat{y} = +20\\), giving \\(0.9 \\times 20 = 18\\). Early arrival has \\(y - \\hat{y} = -20\\), giving \\((0.9 - 1)(-20) = 2\\)."
+    },
+    "brief": {
+      "core": "Customers need both a typical arrival estimate and a later promise they can rely on.",
+      "start": "If a van arrives ten minutes earlier or ten minutes later than promised, which mistake is more costly to the recipient?"
     }
   },
   {
@@ -274,7 +290,7 @@
     "difficulty": "Hard",
     "minutes": 20,
     "scenario": "A graduate student asks a research copilot whether two papers used the same evaluation split. The corpus holds 2 million passages across public papers and private lab notes, with a 3-second p95 latency target and a 4,096-token context window.",
-    "prompt": "Design the chunking, hybrid BM25 + dense RRF retrieval, cross-encoder reranking, citation verification, and ACL/freshness pipeline for verifiable multi-paper answers.",
+    "prompt": "Design the path from the question to a cited answer. Combine exact and semantic search, rank the best passages, and check each claim. What happens when a source is private or out of date?",
     "stages": [
       {
         "name": "Chunk and retrieve",
@@ -332,6 +348,10 @@
       ],
       "correct": 1,
       "why": "X gets \\(1/61 \\approx 0.0164\\). Y gets \\(1/64 + 1/64 = 1/32 = 0.03125\\), nearly double X's score."
+    },
+    "brief": {
+      "core": "The assistant must connect each claim about a paper to evidence the student is allowed to read.",
+      "start": "Which passage from each paper would you need to see before concluding that their evaluation splits match?"
     }
   },
   {
@@ -340,8 +360,8 @@
     "category": "Foundations",
     "difficulty": "Medium",
     "minutes": 16,
-    "scenario": "A teammate swaps \\(D_{\\text{KL}}(P \\| Q)\\) for \\(D_{\\text{KL}}(Q \\| P)\\) in a distillation loss and notices outputs become much sharper but less diverse. The team needs a crisp geometric and mathematical explanation.",
-    "prompt": "Compare forward and reverse KL divergence, solve a bimodal Gaussian fitting example exactly, and map each direction to variational inference, distillation, and RLHF.",
+    "scenario": "A team trains a student to imitate a teacher that often gives two different but valid answers. After swapping the arguments of the KL divergence loss, the student gives sharper answers with less variety.",
+    "prompt": "Compare the two KL directions. Fit one Gaussian to a target with two peaks, derive the forward-KL optimum and explain the reverse-KL behavior. Relate your reasoning to distillation and policy training.",
     "stages": [
       {
         "name": "Contrast the asymmetry",
@@ -399,6 +419,10 @@
       ],
       "correct": 2,
       "why": "Forward KL to a Gaussian matches mean and variance: \\(\\mu = 0\\) and \\(\\sigma^2 = \\mathbb{E}[X^2] = \\frac{1}{2}(1 + 9) + \\frac{1}{2}(1 + 9) = 10\\)."
+    },
+    "brief": {
+      "core": "Changing the direction of KL divergence changes which errors matter when a smaller model approximates a richer distribution.",
+      "start": "A teacher gives high probability to two different answers. What might a student get wrong by putting most of its probability on only one?"
     }
   },
   {
@@ -407,8 +431,8 @@
     "category": "Deep learning",
     "difficulty": "Hard",
     "minutes": 20,
-    "scenario": "Long-context training at 16k tokens hits out-of-memory errors and runs slowly even though attention FLOPs are smaller than MLP FLOPs at shorter lengths. Profiling shows HBM traffic dominates.",
-    "prompt": "Explain the HBM vs SRAM bottleneck in standard attention, derive the exact online-softmax tiling update, and analyze FlashAttention's backward recomputation trade-off.",
+    "scenario": "Training on long documents starts failing at 16,384 tokens. The GPU profiler shows heavy traffic between high-bandwidth memory (HBM) and the much smaller on-chip memory (SRAM). The team needs the same attention result with less intermediate storage.",
+    "prompt": "Trace what standard attention stores. Derive a tiled softmax update that preserves the result and explain what FlashAttention recomputes during the backward pass.",
     "stages": [
       {
         "name": "Diagnose the IO wall",
@@ -466,6 +490,10 @@
       ],
       "correct": 3,
       "why": "Given \\(Q\\), \\(K\\), and the \\(O(N)\\) scalar \\(L_i = m_i + \\log \\ell_i\\) per query row, backward recomputes exact \\(P_{ij} = \\exp(S_{ij} - L_i)\\) block-by-block in SRAM."
+    },
+    "brief": {
+      "core": "Attention can spend more time moving intermediate results to and from GPU memory than doing arithmetic.",
+      "start": "For one attention head and 16,384 tokens, how many entries would the complete table of query–key scores contain?"
     }
   },
   {
@@ -474,8 +502,8 @@
     "category": "Deep learning",
     "difficulty": "Medium",
     "minutes": 16,
-    "scenario": "You need to fine-tune a 7B-parameter model on a single 24 GB GPU for a domain-specific task. Full AdamW fine-tuning OOMs immediately, and inference latency cannot regress after deployment.",
-    "prompt": "Derive the LoRA parameterization and initialization gradients, calculate parameter and optimizer-state savings for LoRA and QLoRA, and explain weight merging plus when full fine-tuning still wins.",
+    "scenario": "You have one 24 GB GPU to adapt a 7-billion-parameter model to a specialist vocabulary. Training all weights with AdamW exhausts memory before the first update. The production team cannot accept extra latency per request.",
+    "prompt": "Design a low-rank update for one layer. Check its gradients at initialization, estimate the memory needed for LoRA and QLoRA, and decide how to deploy the result.",
     "stages": [
       {
         "name": "Derive update and init",
@@ -533,6 +561,10 @@
       ],
       "correct": 0,
       "why": "Since \\(\\partial\\mathcal{L}/\\partial B \\propto g(Ax)^\\top\\) and \\(\\partial\\mathcal{L}/\\partial A \\propto B^\\top g x^\\top\\), setting \\(A = 0\\) and \\(B = 0\\) makes both gradients identically zero at every step."
+    },
+    "brief": {
+      "core": "The training job must fit on one GPU and the deployed model must still meet its response-time target.",
+      "start": "For one frozen weight matrix, what would you have to store if you trained every entry with AdamW?"
     }
   },
   {
@@ -541,8 +573,8 @@
     "category": "Systems",
     "difficulty": "Hard",
     "minutes": 20,
-    "scenario": "A 70B assistant has low single-user decode throughput because each token must stream ~140 GB of weights from HBM. Product requires the exact same output distribution—no quality loss is permitted.",
-    "prompt": "Derive lossless speculative decoding with rejection sampling, prove it preserves the target distribution identically, and compute expected speedup and roofline limits.",
+    "scenario": "A 70-billion-parameter assistant generates text slowly for a single user. Each generation step reads roughly 140 GB of weights. A smaller draft model is available, but the team requires the same output distribution as sampling directly from the large model.",
+    "prompt": "Design a draft-and-verify decoder. Show how it handles a rejected token, prove that it preserves the target distribution and estimate when the extra model pays for itself.",
     "stages": [
       {
         "name": "Exploit decode slack",
@@ -600,6 +632,10 @@
       ],
       "correct": 2,
       "why": "\\(\\mathbb{E}[N] = (1 - 0.5^4) / (1 - 0.5) = 0.9375 / 0.5 = 1.875\\) (equivalently \\(1 + 0.5 + 0.25 + 0.125\\))."
+    },
+    "brief": {
+      "core": "A small model can propose text quickly, but the completed samples still need to follow the large model’s distribution.",
+      "start": "If the draft model predicts a word twice as often as the target model, what could go wrong if every proposal were accepted?"
     }
   }
 ]

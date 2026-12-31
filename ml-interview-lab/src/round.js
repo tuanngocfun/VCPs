@@ -23,6 +23,7 @@ function roundView(q) {
       mockHints: Math.max(0, Number(r.mockHints) || 0),
       rubric: q.rubric.map((_, i) => Boolean(rb[i])),
       final: String(r.final ?? ''),
+      draft: typeof r.draft === 'string' ? r.draft : undefined,
       revealed: Boolean(r.revealed),
       followRevealed: Boolean(r.followRevealed),
       done: Boolean(r.done),
@@ -148,21 +149,11 @@ function roundView(q) {
         <span class="round-done-pill" data-done-pill ${work.done ? '' : 'hidden'}>${icon('check', 15)} Completed</span>
       </div>
       <h1>${esc(q.title)}</h1>
+      ${q.brief.example?`<p class="qb-lead" data-study>${richText(q.brief.core)}</p>`:''}
       <div class="round-meta-slot" data-meta-slot>${meta(q, true)}</div>
     </div>
 
-    <section class="panel round-brief" aria-label="Scenario and interview prompt">
-      <div class="round-brief-grid">
-        <div class="round-brief-block">
-          <div class="eyebrow">Scenario</div>
-          <div class="round-scenario-text">${paragraphs(q.scenario)}</div>
-        </div>
-        <div class="round-prompt-box">
-          <div class="eyebrow">Your Prompt</div>
-          <p class="round-prompt-text">${richText(q.prompt)}</p>
-        </div>
-      </div>
-    </section>
+    ${questionBrief(q)}
 
     <section data-stage aria-label="Core idea animation"></section>
     ${scenes[q.id] && q.id !== 'cache'
@@ -173,13 +164,15 @@ function roundView(q) {
     <section class="panel round-walkthrough" aria-label="3-stage interview walkthrough">
       <div class="round-section-head row between">
         <div>
-          <div class="eyebrow">Phased interview walkthrough</div>
-          <h2>Work through the problem in 3 stages</h2>
+          <h2>Work through the problem</h2>
         </div>
         <span class="round-stage-summary" data-stage-summary></span>
       </div>
       <div class="round-stepper" role="tablist" aria-label="Interview stages" data-stepper></div>
-      <div class="round-stage-body" role="tabpanel" data-stage-panel></div>
+      <div class="${q.brief.starter?'qb-workspace':'qb-work'}">
+        <div class="round-stage-body" role="tabpanel" data-stage-panel></div>
+        ${draftPanel(q)}
+      </div>
     </section>
 
     <section class="panel round-solution" id="round-solution" aria-label="Worked solution" data-solution-section></section>
@@ -252,7 +245,9 @@ function roundView(q) {
     }
   }
 
+  const brief=bindBrief(root,q,work,persist,copyCodeText);
   function renderStepper() {
+    brief.stageLabel();
     const activeCount = q.stages.filter((_, i) => stageHasProgress(i)).length;
     qSel('[data-stage-summary]').textContent = `${activeCount} / ${q.stages.length} stages touched`;
     qSel('[data-stepper]').innerHTML = q.stages.map((st, i) => {
@@ -294,6 +289,8 @@ function roundView(q) {
   }
 
   function renderMockBar() {
+    brief.mock(mock.active);
+    root.classList.toggle('qb-live',mock.active);
     traceSlot.hidden = mock.active;
     if (numbers) numbers.hidden = mock.active;
     stageSlot.hidden = mock.active || !scenes[q.id];
@@ -472,6 +469,11 @@ function roundView(q) {
     panel.id = `round-panel-${i}`;
     panel.setAttribute('aria-labelledby', `round-tab-${i}`);
     const hasNote = work.notes[i].trim().length > 0;
+    const notesPrompt = st.notesPrompt || [
+      'What do you know? Which assumption would change your answer?',
+      'Walk through one example. What changes at each step?',
+      'How would you check the result? What could still go wrong?'
+    ][i];
 
     panel.innerHTML = `
       <div class="round-stage-top row between">
@@ -479,6 +481,11 @@ function roundView(q) {
           <span class="round-stage-tag">Stage ${i + 1} of ${q.stages.length}</span>
           <h3>${richText(st.name)}</h3>
         </div>
+      </div>
+
+      <div class="round-task-box">
+        <div class="round-task-label">${icon('target', 17)} What to do now</div>
+        <p>${richText(st.task)}</p>
       </div>
 
       <div class="round-ask-area">
@@ -496,17 +503,12 @@ function roundView(q) {
         </div>
       </div>
 
-      <div class="round-task-box">
-        <div class="round-task-label">${icon('target', 17)} Your task</div>
-        <p>${richText(st.task)}</p>
-      </div>
-
       <div class="round-notes-area">
         <div class="round-field-head row between">
           <label for="round-stage-notes">${icon('pen', 15)} Scratchpad — Stage ${i + 1}</label>
           <span class="round-saved-note" data-stage-saved aria-live="polite">${hasNote ? 'Saved locally' : 'Auto-saves locally'}</span>
         </div>
-        <textarea id="round-stage-notes" class="round-textarea" rows="5" placeholder="Write your derivation, edge cases, complexity, or design choices...">${esc(work.notes[i])}</textarea>
+        <textarea id="round-stage-notes" class="round-textarea" rows="5" placeholder="${esc(notesPrompt)}">${esc(work.notes[i])}</textarea>
       </div>
 
       <div class="round-hints-box" data-hints-box>
@@ -572,7 +574,7 @@ function roundView(q) {
       <div class="round-solution-body">${paragraphs(q.solution)}</div>
       ${hasProgression ? `
         <div class="round-progression-box">
-          <div class="round-sublabel">${icon('layers', 16)} Brute-Force → SOTA Engineering Progression</div>
+          <div class="round-sublabel">${icon('layers', 16)} How the approach evolves</div>
           <ol class="round-prog-steps">
             ${q.progression.map((step, idx) => `
               <li class="round-prog-step">
@@ -694,13 +696,22 @@ function roundView(q) {
       go('design/' + q.id);
       return;
     }
-    if ('stageTab' in d) {
-      work.stage = Number(d.stageTab);
+    if ('stageTab' in d || 'nextStage' in d || 'prevStage' in d || 'gotoFinalStage' in d) {
+      const next = 'stageTab' in d ? Number(d.stageTab) :
+        'gotoFinalStage' in d ? q.stages.length - 1 : work.stage + ('prevStage' in d ? -1 : 1);
+      if (next < 0 || next >= q.stages.length) return;
+      work.stage = next;
       mock.pendingHintStage = null;
       persist();
       renderStepper();
       renderStagePanel();
       if (!work.revealed) renderSolution();
+      const tab = qSel('#round-tab-' + next);
+      tab.focus({preventScroll:true});
+      const bounds = tab.getBoundingClientRect();
+      if (bounds.top < 90 || bounds.bottom > innerHeight - 130) {
+        qSel('.round-walkthrough').scrollIntoView({ behavior: quiet() ? 'auto' : 'smooth', block: 'start' });
+      }
       return;
     }
     if ('askStage' in d) {
@@ -709,6 +720,7 @@ function roundView(q) {
       persist();
       renderStepper();
       renderStagePanel();
+      qSel('[data-ask-stage]').focus({preventScroll:true});
       return;
     }
     if ('revealHint' in d) {
@@ -730,33 +742,6 @@ function roundView(q) {
       mock.pendingHintStage = null;
       const hintsBox = qSel('[data-hints-box]');
       if (hintsBox) hintsBox.innerHTML = renderHintsMarkup(work.stage);
-      return;
-    }
-    if ('prevStage' in d && work.stage > 0) {
-      work.stage -= 1;
-      mock.pendingHintStage = null;
-      persist();
-      renderStepper();
-      renderStagePanel();
-      return;
-    }
-    if ('nextStage' in d && work.stage < q.stages.length - 1) {
-      work.stage += 1;
-      mock.pendingHintStage = null;
-      persist();
-      renderStepper();
-      renderStagePanel();
-      if (!work.revealed) renderSolution();
-      return;
-    }
-    if ('gotoFinalStage' in d) {
-      work.stage = q.stages.length - 1;
-      mock.pendingHintStage = null;
-      persist();
-      renderStepper();
-      renderStagePanel();
-      if (!work.revealed) renderSolution();
-      qSel('.round-walkthrough').scrollIntoView({ behavior: quiet() ? 'auto' : 'smooth', block: 'start' });
       return;
     }
     if ('jumpSolution' in d) {

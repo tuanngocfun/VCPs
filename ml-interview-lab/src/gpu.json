@@ -4,8 +4,8 @@
   "category": "Systems",
   "difficulty": "Hard",
   "minutes": 22,
-  "scenario": "An inference team deploys an 8B-parameter BF16 transformer on an NVIDIA H100 SXM5. Single-request decode crawls at roughly 200 tokens/s even though the GPU advertises \\(989\\,\\text{TFLOP/s}\\) of dense BF16 compute, and a custom fused kernel runs no faster after an engineer halves its register usage from \\(64\\) to \\(32\\) registers per thread.\n\nYour interviewer hands you the H100 SXM5 specification and asks you to diagnose both bottlenecks from first principles.",
-  "prompt": "Map a GPU kernel from software launch parameters onto streaming multiprocessors and memory tiers, build the dense BF16 roofline to classify five core LLM kernels, and diagnose when occupancy tuning helps—or hurts—relative to tiling, fusion, and batching.",
+  "scenario": "A chat model with 8 billion BF16 parameters produces about 200 tokens per second for one user on an H100 SXM5. An engineer cuts a custom kernel’s register use from 64 to 32 per thread, yet the kernel takes just as long. The GPU specification advertises 989 trillion BF16 operations per second.",
+  "prompt": "Explain how GPU threads share work and memory. Compare the data movement and arithmetic needed by five model operations, then explain why the register change might have failed and what to try next.",
   "stages": [
     {
       "name": "Map a kernel onto SMs and memory tiers",
@@ -82,5 +82,9 @@
     ],
     "correct": 1,
     "why": "At \\(64\\) registers/thread, both registers (\\(\\lfloor 65536/16384\\rfloor=4\\)) and shared memory (\\(\\lfloor 228/48\\rfloor=4\\)) cap residency at \\(4\\) blocks = \\(32/64\\) warps (\\(50\\%\\)). Cutting to \\(32\\) registers raises the register cap to \\(8\\) blocks, but \\(48\\,\\text{KB}\\) shared memory still limits the SM to \\(4\\) blocks (\\(50\\%\\))."
+  },
+  "brief": {
+    "core": "Peak arithmetic speed tells you little about a kernel that spends its time waiting for data.",
+    "start": "During a single generation step, which values does the GPU need to read again and which can many threads share?"
   }
 }

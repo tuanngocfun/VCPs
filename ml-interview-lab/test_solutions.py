@@ -2,6 +2,7 @@
 
 Needs only Python. Solutions using NumPy or PyTorch are skipped when those are missing.
 """
+import asyncio
 from contextlib import redirect_stdout
 from importlib.util import find_spec
 from io import StringIO
@@ -67,11 +68,64 @@ def run_all():
     print(f'{len(done)} of {len(CODE)} solutions ran{note}')
 
 
+def check_coding_examples():
+    """Use the same inputs as the coding briefs and warm-ups."""
+    nucleus = load('nucleus')['nucleus']
+    logits = [0, log(2), -float('inf'), 0]
+    assert nucleus(logits, .7) == ([1, 0], [1., .5])
+    assert nucleus(logits, .5)[0] == [1]
+    assert nucleus(logits, 1)[0] == [1, 0, 3]
+    pack = load('packing')['pack_indices']
+    assert pack([[1, 2], [1, 2], [7, 8, 9]], 5) == [[2, 0], [1]]
+    assert pack([[1, 2], [1, 2], [7, 8, 9]], 4) == [[2], [0, 1]]
+    load('clone')['check_clone']()
+
+    async def check_workers():
+        score = load('workers')['score']
+
+        async def style(_):
+            return .5
+
+        async def arithmetic(_):
+            if timed_out:
+                raise asyncio.TimeoutError()
+            return 0
+
+        async def coverage(_):
+            return 1.
+
+        judges = [('style', .6, style), ('arithmetic', .3, arithmetic), ('coverage', .1, coverage)]
+        for timed_out, expected in [(True, 4/7), (False, .4)]:
+            value, failed = await score(judges, 'result')
+            assert abs(value - expected) < 1e-7
+            assert failed == (['arithmetic'] if timed_out else [])
+
+    asyncio.run(check_workers())
+    print('Top-p, packing, graph and judge examples passed')
+
+
 def check_torch():
     import torch
     from torch.nn import functional as F
     torch.manual_seed(0)
     same = torch.allclose
+
+    # A B C D -> B C D targets. Earlier outputs cannot see a changed future.
+    leakage = load('leakage')
+    window = torch.arange(4).view(1, 4)
+    predict_next = lambda x: F.one_hot(x + 1, 4).float() * 30
+    assert leakage['loss'](predict_next, window) < 1e-6
+    v = torch.tensor([1., 3., 5.]).view(1, 1, 3, 1)
+    zero = torch.zeros_like(v)
+    result = leakage['attention'](zero, zero, v)
+    assert same(result.flatten(), torch.tensor([1., 2., 3.]))
+    v[..., 2, :] = 99
+    assert same(leakage['attention'](zero, zero, v)[..., :2, :], result[..., :2, :])
+    loss = load('contrastive')['symmetric_loss']
+    assert abs(loss(torch.diag(torch.tensor([2., 3.])), torch.eye(2), 1.) - .31326) < 1e-5
+    load('debug-transformer')['test_attention']()
+    load('debug-rmsnorm')['test_norm']()
+    print('Causal mask, image–caption, cache and RMSNorm examples passed')
 
     layer = load('debug-transformer')['FixedCausalSelfAttention'](32, 4, 2)
     x = torch.randn(2, 9, 32)
@@ -148,6 +202,7 @@ def check_torch():
 if __name__ == '__main__':
     check_figures()
     run_all()
+    check_coding_examples()
     if 'torch' in MISSING:
         print('Install PyTorch to check the remaining solutions')
     else:

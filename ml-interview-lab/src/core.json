@@ -5,46 +5,49 @@
     "category": "Coding",
     "difficulty": "Medium",
     "minutes": 15,
-    "scenario": "A writing assistant repeats stock phrases at low temperature. Sampling across its entire vocabulary sometimes produces nonsense. The team wants a cutoff that adapts to uncertainty.",
-    "prompt": "Implement nucleus sampling for a single vector of logits. Explain the boundary case and show how you would test the sampler without relying on luck.",
+    "scenario": "A writing assistant suggests “Paris” almost every time after “The capital of France is…”. After “She painted the door…”, several colors make sense. The product team wants variety when several words fit and fewer implausible guesses when one word dominates.",
+    "prompt": "Implement top-p sampling for one decoding step. Return the chosen token’s original vocabulary ID and show how to test the cutoff without relying on a lucky draw.",
     "stages": [
       {
-        "name": "Define the contract",
-        "ask": "What comes in, and how should I handle ties or masked tokens?",
-        "context": "One nonempty list of real-valued logits. Negative infinity masks a token. At least one logit must be finite. Use a stable tie order and \\(0 < p \\le 1\\).",
-        "task": "Explain what \\(p\\) controls. Compare a very confident model with an uncertain one.",
+        "name": "Translate scores into choices",
+        "ask": "Does the caller pass probabilities or raw model scores?",
+        "context": "The caller passes logits. For a paper exercise, you can begin with probabilities. A masked token must never be drawn, and tied scores keep their original order.",
+        "task": "For a 90% cutoff, compare the number of choices needed for probabilities [0.92, 0.08] and [0.25, 0.25, 0.25, 0.25]. Explain what a fixed count of two would do.",
         "hints": [
-          "Distinguish a number of tokens from an amount of probability.",
-          "Think about the smallest amount of the vocabulary that would suffice.",
-          "Describe what should happen when the first token alone exceeds \\(p\\)."
-        ]
+          "Imagine drawing the two distributions as bars of different widths.",
+          "Order each list from largest to smallest and keep a running total.",
+          "Stop when your total first reaches or exceeds 0.90. Check whether stopping one item earlier would still work."
+        ],
+        "notesPrompt": "For each distribution, how much mass do the first one, two and three choices cover?"
       },
       {
-        "name": "Find the boundary",
-        "ask": "Do we keep the token that takes us past the threshold?",
-        "context": "Yes. Work an example using already normalized probabilities \\([0.15, 0.5, 0.1, 0.25]\\) and \\(p = 0.7\\).",
-        "task": "Find the surviving original indices and their sampling probabilities. Then try \\(p = 0.75\\).",
+        "name": "Trace the cutoff by ID",
+        "ask": "What happens if the total lands exactly on the cutoff?",
+        "context": "Include the item that reaches the cutoff. Once you have enough probability, stop. The next candidate is unnecessary even if it has the same score.",
+        "task": "Use the probabilities [0.15, 0.50, 0.10, 0.25] in ID order. For p = 0.70 and p = 0.75, write the kept IDs and their probabilities after filtering.",
         "hints": [
-          "Keep original token IDs attached to their scores.",
-          "Draw the cumulative sum in descending order. Which side of \\(0.7\\) contains the second point?",
-          "Before discarding token \\(i\\), inspect the mass strictly before it. Check equality separately."
-        ]
+          "Make a table with columns for the original ID, probability and running total.",
+          "The first two cumulative totals are 0.50 and 0.75. Check each cutoff against both rows.",
+          "A candidate stays if the total before it is below the cutoff. Divide each kept probability by the total you kept."
+        ],
+        "notesPrompt": "Make one row per ID. Record its probability, the running total and whether it stays."
       },
       {
-        "name": "Implement and test",
-        "ask": "Should I optimize for a GPU batch or for clarity?",
-        "context": "Start with the Python standard library. The sampling helper may take unnormalized positive weights. Then discuss batching.",
-        "task": "Write your sampler. Cover extreme logits, \\(p = 1\\) and an exact cutoff. State time and auxiliary space.",
+        "name": "Implement and test the draw",
+        "ask": "How can I test a function that normally chooses at random?",
+        "context": "The interviewer wants the helper’s exact candidate IDs and relative weights. The sampler may accept a substitute for Python’s random module that records the arguments passed to `choices`.",
+        "task": "Implement both functions. Test equal scores at p = 0.5 and [1000, 999, -inf] at p = 1. Explain the cost for a vocabulary of size V.",
         "hints": [
-          "Large exponentials can overflow even when the normalized answer is benign.",
-          "Pull the choice of candidate set into a deterministic function and test that first.",
-          "Subtract the largest logit before exponentiating. Track the target in the same units as the running sum."
-        ]
+          "Separate the deterministic cutoff from the final draw. Test each part independently.",
+          "The exponential of 1000 overflows. Can you shift every finite logit without changing the ratios?",
+          "After subtracting the largest score, compare the weight sum so far with p times the total weight. At p = 1, retain every finite ID explicitly."
+        ],
+        "notesPrompt": "Which tests can check the kept IDs exactly? Which test needs a random draw?"
       }
     ],
     "solution": "I keep the shortest descending prefix whose mass reaches \\(p\\), then draw from that prefix in proportion to its probabilities. With a confident distribution, one token can suffice. With a nearly uniform one, the set expands. Top-\\(k\\) instead fixes a count.\n\nThe sorted original indices are \\(1, 3, 0, 2\\). Their cumulative probabilities are \\(0.50, 0.75, 0.90, 1.00\\). Both cutoffs retain \\(1\\) and \\(3\\). Dividing by \\(0.75\\) gives \\(2/3\\) and \\(1/3\\). Stopping before the crossing token would leave too little mass at \\(0.7\\).\n\nThe maximum shift leaves relative weights unchanged. I special-case \\(p = 1\\) to retain even tiny representable weights after rounding. Sorting dominates at \\(O(V \\log V)\\) time with \\(O(V)\\) extra space. In finite precision an extreme gap can still underflow a tiny weight to zero. I would document the precision used and compare boundary cases against a high-precision reference.",
     "math": "k=\\min\\{j:\\sum_{i=1}^j p_{(i)}\\geq p\\},\\qquad\nq_{(i)}=\\frac{p_{(i)}\\,\\mathbf{1}[i\\le k]}{\\sum_{j=1}^k p_{(j)}}",
-    "code": "import math, random\n\ndef nucleus(logits, p):\n    if not 0 < p <= 1 or not logits:\n        raise ValueError(\"invalid input\")\n    if any(math.isnan(x) or x == math.inf for x in logits):\n        raise ValueError(\"invalid logit\")\n    peak = max(logits)\n    if not math.isfinite(peak):\n        raise ValueError(\"all masked\")\n    ids = sorted(range(len(logits)), key=logits.__getitem__,\n                 reverse=True)\n    w = [math.exp(logits[i] - peak) for i in ids]\n    target, mass = p * math.fsum(w), 0.0\n    for k, weight in enumerate(w, 1):\n        mass += weight\n        if p < 1 and mass >= target:\n            return ids[:k], w[:k]\n    return ids, w\n\ndef sample(logits, p, rng=random):\n    ids, w = nucleus(logits, p)\n    return rng.choices(ids, weights=w, k=1)[0]\n\nassert nucleus([0, 0, 0, 0], 0.5)[0] == [0, 1]\nassert sample([1000, -math.inf], 1) == 0",
+    "code": "import math, random\n\ndef nucleus(logits, p):\n    if not 0 < p <= 1 or not logits:\n        raise ValueError(\"invalid input\")\n    if any(math.isnan(x) or x == math.inf for x in logits):\n        raise ValueError(\"invalid logit\")\n    peak = max(logits)\n    if not math.isfinite(peak):\n        raise ValueError(\"all masked\")\n    valid = [i for i, x in enumerate(logits) if math.isfinite(x)]\n    ids = sorted(valid, key=logits.__getitem__, reverse=True)\n    w = [math.exp(logits[i] - peak) for i in ids]\n    target, mass = p * math.fsum(w), 0.0\n    for k, weight in enumerate(w, 1):\n        mass += weight\n        if p < 1 and mass >= target:\n            return ids[:k], w[:k]\n    return ids, w\n\ndef sample(logits, p, rng=random):\n    ids, w = nucleus(logits, p)\n    return rng.choices(ids, weights=w, k=1)[0]\n\nassert nucleus([0, 0, 0, 0], 0.5)[0] == [0, 1]\nassert nucleus([1000, -math.inf], 1)[0] == [0]\nassert sample([1000, -math.inf], 1) == 0",
     "follow": "How do you batch this without a Python loop and without losing token IDs?",
     "reply": "Sort along the vocabulary axis and carry the permutation. Compute a cumulative sum in adequate precision. Shift it right with a leading zero so each position sees only previous mass, then mask where previous mass is at least \\(p\\). Preserve all valid tokens at \\(p = 1\\). Normalize, draw a column per row, and gather the corresponding original ID. Check rows with different prefix lengths.",
     "rubric": [
@@ -64,6 +67,39 @@
       ],
       "correct": 2,
       "why": "The first two tokens reach \\(0.75\\). Divide the second mass by that total to get \\(0.32 / 0.75 \\approx 0.427\\)."
+    },
+    "brief": {
+      "core": "Top-p keeps the most likely tokens until they cover a chosen share of the probability. The number of choices can change with every prompt.",
+      "start": "Keep the logits above and lower p to 0.50. Which IDs stay in the pool?",
+      "given": [
+        "`logits` is a nonempty Python list of raw scores. Index `i` is token ID `i`. Softmax converts scores into probabilities.",
+        "Use \\(0<p\\le1\\). Break ties by smaller ID. Exclude `-inf` entries, even at `p=1`.",
+        "Raise `ValueError` for an invalid cutoff, an empty or fully masked list, NaN or positive infinity."
+      ],
+      "deliver": [
+        "Write `nucleus(logits, p)` to return the shortest qualifying prefix as two lists of IDs and proportional weights in descending score order.",
+        "Write `sample(logits, p, rng)` to draw one original ID using those weights. The standard library is enough.",
+        "Test masks, ties, exact equality and large logits. State the runtime and extra space."
+      ],
+      "example": {
+        "input": "logits = [0, math.log(2), -math.inf, 0]\np = 0.70",
+        "output": "kept IDs = [1, 0]\nP(1) = 2/3, P(0) = 1/3\nsample returns 1 or 0",
+        "why": "Before filtering, IDs 0, 1, 2 and 3 have probabilities 25%, 50%, 0% and 25%. A tie gives ID 0 priority over ID 3. After filtering, the retained weights still have a 2-to-1 ratio."
+      },
+      "starter": "import math, random\n\ndef nucleus(logits, p):\n    # Return (ids, weights) before any random draw.\n    raise NotImplementedError\n\ndef sample(logits, p, rng=random):\n    # Return one vocabulary ID.\n    raise NotImplementedError",
+      "check": {
+        "correct": 1,
+        "options": [
+          "[0]",
+          "[1]",
+          "[1, 0]"
+        ],
+        "feedback": [
+          "ID 0 comes first in the input. Compare its score with the score at ID 1.",
+          "ID 1 holds exactly half the probability. Reaching the cutoff is enough.",
+          "Together those IDs hold 75%. Check whether the first one alone already reaches 50%."
+        ]
+      }
     }
   },
   {
@@ -73,7 +109,7 @@
     "difficulty": "Medium",
     "minutes": 20,
     "scenario": "A fulfillment center groups pickup locations into zones for a shift. Engineers need a simple baseline they can explain to dispatchers.",
-    "prompt": "Build Lloyd’s algorithm from scratch. Explain why it converges under suitable tie handling and where it falls short as a routing tool.",
+    "prompt": "Implement K-means to assign pickup coordinates to a requested number of zones. Trace one update, explain why the assignments can settle and name a routing problem the zones leave unsolved.",
     "stages": [
       {
         "name": "Choose an objective",
@@ -131,6 +167,10 @@
       ],
       "correct": 3,
       "why": "The reduction is cluster size times squared distance to the mean. Here that is \\(3 \\times 2^2 = 12\\)."
+    },
+    "brief": {
+      "core": "A dispatcher needs one center per pickup zone and a way to measure how well the centers represent the stops.",
+      "start": "Three pickups lie at 0, 2 and 10 meters on a street. With centers at 0 and 10, which center would you assign to each pickup?"
     }
   },
   {
@@ -139,8 +179,8 @@
     "category": "Foundations",
     "difficulty": "Easy",
     "minutes": 10,
-    "scenario": "A request waits for two asynchronous polling cycles. As an idealized model, each wait is uniform from zero to one second, independently.",
-    "prompt": "Derive the density of total wait from first principles. What is the probability that it exceeds 1.5 seconds?",
+    "scenario": "A request waits for one service to collect it and then for a second service to publish the result. Each wait is independently uniform between zero and one second. A delay over 1.5 seconds triggers an alert.",
+    "prompt": "Derive the probability density of the total wait. What fraction of requests should trigger the alert?",
     "stages": [
       {
         "name": "Map the sample space",
@@ -197,6 +237,10 @@
       ],
       "correct": 0,
       "why": "Integrate unit density on the lower triangle. Its area is \\(0.4 \\times 0.4 / 2 = 0.08\\)."
+    },
+    "brief": {
+      "core": "Each request waits twice, and many different pairs of waits can produce the same total delay.",
+      "start": "If the first wait is 0.8 seconds, which values of the second wait push the total past 1.5 seconds?"
     }
   }
 ]

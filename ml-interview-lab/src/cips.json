@@ -82,5 +82,9 @@
     ],
     "correct": 1,
     "why": "Subtracting the same shift from itself gives zero. The baseline at a boundary applies only to following tokens, and the coefficient stays fixed throughout the group."
+  },
+  "brief": {
+    "core": "An answer can become easier to write without becoming more likely to be correct.",
+    "start": "If a formatting cue raises the scores of correct and incorrect answers equally, what has it told you about the algebra?"
   }
 }

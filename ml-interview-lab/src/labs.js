@@ -3418,9 +3418,9 @@ const renderLab = (function () {
     const body = makeShell(
       host,
       isRms ? 'Numerical Stability & Norm Lab' : 'Distributed Normalization Lab',
-      isRms ? 'RMSNorm BF16 vs FP32 Accumulation & Norm Axes' : 'SyncBatchNorm vs LayerNorm vs RMSNorm (\\([B, T, C]\\) Slices)',
+      isRms ? 'Beyond FP16 overflow · BF16 rounding and normalization axes' : 'SyncBatchNorm vs LayerNorm vs RMSNorm (\\([B, T, C]\\) Slices)',
       isRms
-        ? 'Inspect which \\([B, T, C]\\) axes each normalization reduces over, and toggle BF16 vs FP32 variance accumulation to catch silent precision collapse.'
+        ? 'The exercise uses FP16. Here, compare BF16 and FP32 accumulation and check which dimensions contribute to one token’s RMS.'
         : 'Visualize \\([B, T, C]\\) reduction slices across GPUs, watch local BatchNorm variance noise spike at small \\(B=2\\), and compare SyncBN, LayerNorm, and RMSNorm.'
     );
 
@@ -4952,9 +4952,9 @@ const renderLab = (function () {
   function labDebugTransformer(host) {
     const body = makeShell(
       host,
-      'OpenAI / Anthropic Coding Screen',
+      'PyTorch debugging practice',
       'Interactive PyTorch Bug-Hunter: CausalSelfAttention.forward()',
-      'Click the 4 buggy lines hidden in this 22-line KV-cached RoPE self-attention forward pass. Each click diagnoses the root cause and unlocks the clean diff.'
+      'Try the same four bugs in a longer implementation with projections and a cache. Select a faulty line to see why it fails and compare the fix.'
     );
 
     const lines = [

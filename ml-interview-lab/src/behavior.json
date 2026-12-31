@@ -5,8 +5,8 @@
     "category": "Behavioral",
     "difficulty": "Medium",
     "minutes": 8,
-    "scenario": "A lab wants to announce a breakthrough in document recognition. A new check casts doubt on your headline number the night before the talk.",
-    "prompt": "Tell me about a time you had to take back an experimental claim. What did you do before you knew the full extent of the problem?",
+    "scenario": "Imagine finding a suspicious jump in accuracy the night before a document-recognition talk. Use a real experience of your own with similar stakes, even if it involved a smaller project.",
+    "prompt": "Tell the interviewer how you handled an experimental claim that became unreliable. Explain what you said immediately, what you checked and how you corrected the record.",
     "stages": [
       {
         "name": "Set the stakes",
@@ -62,6 +62,10 @@
       ],
       "correct": 2,
       "why": "Tuning decisions can adapt to the held-out set. Resampling it does not remove that selection effect. A fresh, representative test set lets you evaluate the fixed choice independently."
+    },
+    "brief": {
+      "core": "New evidence has put a result in doubt while someone is already preparing to act on it.",
+      "start": "What was the exact claim you made, and what was the first observation you could no longer explain?"
     }
   },
   {
@@ -71,7 +75,7 @@
     "difficulty": "Easy",
     "minutes": 6,
     "scenario": "A new teammate keeps asking you to rescue failed training runs. You can patch each bug in minutes, but the same kind of issue keeps coming back.",
-    "prompt": "Tell me about a time you helped someone build a skill they could later use without you.",
+    "prompt": "Describe a real time you helped someone learn a skill. Give one example of how you coached them and one later observation that showed whether it worked.",
     "stages": [
       {
         "name": "Diagnose",
@@ -127,6 +131,10 @@
       ],
       "correct": 1,
       "why": "An independent diagnosis in a different case shows transfer. Attendance and repetition show exposure. Team throughput has many possible causes."
+    },
+    "brief": {
+      "core": "The teammate needs a debugging skill they can use independently when the next training run fails.",
+      "start": "Think of one recurring failure. Which part could the teammate already handle, and where did they get stuck?"
     }
   },
   {
@@ -136,7 +144,7 @@
     "difficulty": "Medium",
     "minutes": 8,
     "scenario": "Operations wants a smarter late-delivery model. Dispatchers complain about alarms, while customer support wants earlier warnings.",
-    "prompt": "How would you turn that request into a decision the team can test this week?",
+    "prompt": "Turn “predict late deliveries” into a one-week pilot. Choose one user, define what counts as late and explain how you would judge whether the alerts helped.",
     "stages": [
       {
         "name": "Clarify",
@@ -192,6 +200,10 @@
       ],
       "correct": 2,
       "why": "Precision at 40 divides confirmed issues among the top 40 by 40, assuming complete labels. Recall divides by the total number of issues across eligible orders."
+    },
+    "brief": {
+      "core": "A dispatcher and a support agent can take different actions at different points in a delivery.",
+      "start": "Pick one person receiving the alert. What can they still change five minutes after it arrives?"
     }
   },
   {
@@ -201,7 +213,7 @@
     "difficulty": "Hard",
     "minutes": 10,
     "scenario": "A speech recognizer makes fewer mistakes overall. Captions have become much harder to follow for one language variety, and a launch announcement is scheduled.",
-    "prompt": "How would you handle a launch when the headline metric and the experience of one user group point in opposite directions?",
+    "prompt": "Recommend whether to proceed, narrow the rollout or pause it. Explain what evidence supports that decision and what you would check next.",
     "stages": [
       {
         "name": "Assess",
@@ -257,6 +269,10 @@
       ],
       "correct": 0,
       "why": "Resampling speakers preserves dependence within a person. Keeping both outputs on each selected clip retains the pairing that supports a direct comparison."
+    },
+    "brief": {
+      "core": "A launch decision must account for who is losing quality and how reliable the evidence is.",
+      "start": "What would you want to know about the people and recordings behind the reported decline?"
     }
   },
   {
@@ -322,6 +338,10 @@
       ],
       "correct": 3,
       "why": "The trial receives 800,000 requests. That makes 800 groups of a thousand at $3 per group, or $2,400 in total extra serving costs."
+    },
+    "brief": {
+      "core": "Leadership needs one clear decision with a user benefit, a cost and an honest account of uncertainty.",
+      "start": "If the finance lead could approve just one action before leaving, what would you ask for?"
     }
   }
 ]

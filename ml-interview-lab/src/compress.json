@@ -83,6 +83,10 @@
       ],
       "correct": 1,
       "why": "The second session adds \\(2{,}048\\times16{,}384=33{,}554{,}432\\) bytes, or 32 MiB. The process can share the weights. The question excludes additional scratch space."
+    },
+    "brief": {
+      "core": "A tablet must fit the entire working model in memory and preserve details that change the meaning of a work order.",
+      "start": "If an operator’s instruction says “do not load 12 cartons,” which changes in a shorter student response could cause a real mistake?"
     }
   },
   "system": {

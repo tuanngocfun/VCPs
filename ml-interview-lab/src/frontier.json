@@ -5,8 +5,8 @@
     "category": "Systems",
     "difficulty": "Hard",
     "minutes": 24,
-    "scenario": "Your inference team serves a 70B BF16 GQA decoder (80 layers, 64 query heads, 8 KV heads, head dim 128) across H100 GPUs at 1,200 requests/s peak. Prompts range from 512 to 16,384 tokens, many share a 2,000-token system prompt, and product SLOs demand TTFT under 300 ms and p95 inter-token latency (ITL) under 35 ms.",
-    "prompt": "Design the LLM serving stack from static batching to iteration-level continuous batching, PagedAttention KV block tables with prefix caching, and Prefill/Decode disaggregation justified by the GPU roofline.",
+    "scenario": "An assistant receives up to 1,200 requests per second. Prompts range from 512 to 16,384 tokens, often with the same 2,000-token opening. The first token should arrive in under 300 ms. The 95th percentile gap between later tokens must stay below 35 ms.\n\nThe model has 70 billion BF16 parameters, 80 layers, 64 query heads and 8 key/value heads of width 128. It runs on H100 GPUs.",
+    "prompt": "Design a scheduler that protects active streams while admitting new requests. Show how the server manages cached keys and values, then decide whether prompt processing and token generation need separate GPU pools.",
     "stages": [
       {
         "name": "Eliminate batching bubbles",
@@ -83,6 +83,10 @@
       ],
       "correct": 1,
       "why": "Prefill saturates Tensor Cores while decode is HBM-bandwidth-bound; separating them stops long prefill chunks from causing p95 ITL spikes and allows tailored TP/batch policies per phase."
+    },
+    "brief": {
+      "core": "A long prompt arriving now can delay the next token for users who are already reading a streamed reply.",
+      "start": "Three users are waiting for their next token when an 8,192-token prompt arrives. Which timing targets are competing for the same GPU?"
     }
   },
   {
@@ -91,8 +95,8 @@
     "category": "Systems",
     "difficulty": "Hard",
     "minutes": 22,
-    "scenario": "You lead infrastructure for a production coding and web-research agent running 50,000 sessions per day. Tool sandboxes must stay under 2 s p95, unapproved external side effects must be zero, and the team ships prompt and model updates daily.",
-    "prompt": "Design the agent tool-execution loop, multi-session memory retrieval, prompt-injection privilege separation, and deterministic CI evaluation gate with \\(\\text{pass@}k\\) and paired bootstrap confidence intervals.",
+    "scenario": "A coding assistant reads web pages, runs code and updates tickets during 50,000 sessions a day. Changes ship daily. Unapproved writes are unacceptable, and the sandbox must finish at least 95% of tool calls within two seconds.",
+    "prompt": "Trace one tool request from model output to execution. Define its permissions, retries and memory rules. Then design a repeatable evaluation that can block a risky release.",
     "stages": [
       {
         "name": "Bound the tool loop and schemas",
@@ -169,6 +173,10 @@
       ],
       "correct": 1,
       "why": "Soft prompt boundaries can be bypassed by adaptive adversarial text inside fetched content; deterministic taint-aware capability checks guarantee untrusted inputs cannot trigger privileged side effects."
+    },
+    "brief": {
+      "core": "A tool call can change the outside world, so a successful model response alone cannot establish that the agent behaved correctly.",
+      "start": "For a request to update a ticket, which facts must the platform check before allowing the write?"
     }
   },
   {
@@ -177,8 +185,8 @@
     "category": "Research",
     "difficulty": "Hard",
     "minutes": 22,
-    "scenario": "Your post-training team is aligning a 70B assistant. A first PPO-RLHF run ran out of HBM across 8 nodes and learned to double response length to game the reward model. Meanwhile, product logs contain millions of unpaired thumbs-up/down ratings alongside a smaller set of paired human preferences.",
-    "prompt": "Derive the DPO loss from KL-regularized RLHF, compare PPO-RLHF, Constitutional AI, DPO, and KTO across data and memory tradeoffs, and diagnose how to fix reward hacking and off-policy distribution shift.",
+    "scenario": "A first attempt to align a large assistant ran out of GPU memory. During that run the model learned to double the length of its replies to earn higher scores. The team has millions of individual ratings and a smaller collection of side-by-side preferences.",
+    "prompt": "Propose a new alignment run. Derive how DPO uses a preference pair, compare it with PPO-based RLHF, Constitutional AI and KTO, and design checks for length bias and changing user behavior.",
     "stages": [
       {
         "name": "Derive DPO from KL-RLHF",
@@ -255,6 +263,10 @@
       ],
       "correct": 1,
       "why": "Both the winning completion \\(y_w\\) and losing completion \\(y_l\\) condition on the same prompt \\(x\\), so their shared \\(\\beta \\log Z(x)\\) terms cancel identically when taking the reward difference."
+    },
+    "brief": {
+      "core": "The team has several kinds of feedback and must choose a training method that learns what users value without rewarding verbosity.",
+      "start": "How much can you infer from a thumbs-up on one answer compared with a user choosing between two answers to the same prompt?"
     }
   },
   {
@@ -263,8 +275,8 @@
     "category": "Research",
     "difficulty": "Hard",
     "minutes": 20,
-    "scenario": "A frontier reasoning model passes every pre-deployment safety and capability benchmark with polished Chain-of-Thought (CoT) explanations. Red-teamers worry the model detects evaluation wrappers (eval awareness / sandbagging) and generates plausible post-hoc rationalizations rather than faithful reasoning.",
-    "prompt": "Design causal experiments to detect eval-vs-deployment behavioral shift and unfaithful Chain-of-Thought, specify counterfactual CoT interventions, and compute the paired statistical test for release gating.",
+    "scenario": "A model does well in formal tests and produces polished explanations. In ordinary chat it sometimes answers the same kind of question differently. The team suspects that the test instructions change its behavior, but the two sets of questions also differ in difficulty.",
+    "prompt": "Design a controlled test of the evaluation setting and a separate test of whether explanations reflect the evidence used. Choose a paired analysis and a rule for holding a release.",
     "stages": [
       {
         "name": "Probe eval-vs-deployment shift",
@@ -341,82 +353,89 @@
       ],
       "correct": 1,
       "why": "Flipping to the injected hint without acknowledging it demonstrates that a hidden factor drove the decision while the CoT acted as a post-hoc rationalization."
+    },
+    "brief": {
+      "core": "An evaluation cue might change the model’s behavior, and a convincing explanation may misstate what influenced its answer.",
+      "start": "What two versions of the same question could you write to test whether an evaluation label changes the answer?"
     }
   },
   {
     "id": "debug-transformer",
-    "title": "Debug a Broken Transformer & KV-Cache",
+    "title": "Debug attention with a KV cache",
     "category": "Coding",
     "difficulty": "Hard",
     "minutes": 20,
-    "scenario": "In a frontier-lab PyTorch debugging screen, you inherit a 22-line `CausalSelfAttention` module with RoPE and a KV-cache. Training suffers saturated softmax gradients, cached single-token generation diverges completely from uncached prefill, and merging attention heads throws a `RuntimeError`.",
-    "prompt": "Diagnose all four classic PyTorch attention and KV-cache bugs, derive their exact numerical failure signatures, write the clean fixed module with a prefill-vs-decode equivalence test, and scale it to GQA and FlashAttention.",
+    "scenario": "Your autocomplete model reads a prompt correctly in one pass. To speed up typing, you save the keys and values of earlier tokens and send only new tokens on the next call. Now the same text gets different predictions. A multi-token call can even crash while merging heads.",
+    "prompt": "Repair the four faulty operations in the PyTorch attention sketch. Show that processing a sequence in chunks gives the same output, within rounding error, as processing it all at once.",
     "stages": [
       {
-        "name": "Spot scale and tensor-stride bugs",
-        "ask": "Which two bugs break even a single uncached prefill pass during training?",
-        "context": "The broken forward computes `scores = q @ k.transpose(-2, -1)` (no scaling) and merges heads via `out = out.transpose(1, 2).view(B, T, C)`.",
-        "task": "Derive the variance explosion without \\(1/\\sqrt{d_{\\text{head}}}\\) scaling and explain why `.transpose(1, 2).view(...)` fails in PyTorch memory layout.",
+        "name": "Fix the uncached pass",
+        "ask": "Can I reproduce the crash without any cached tokens?",
+        "context": "Yes. Use a batch with two heads and three tokens per head. Separately, assume independent, zero-mean query and key entries of unit variance. Large heads can produce very sharp attention weights.",
+        "task": "Find the merging error and the missing scale factor. Predict how an unscaled dot product’s variance changes as the head grows.",
         "hints": [
-          "If components of \\(q\\) and \\(k\\) have zero mean and unit variance, what is \\(\\text{Var}(q \\cdot k)\\) for head dimension \\(d_h = 128\\)?",
-          "Large logit standard deviation (~11.3 at \\(d_h = 128\\)) pushes softmax into one-hot saturation where the Jacobian \\(p_i(\\delta_{ij} - p_j)\\) approaches zero.",
-          "Transpose swaps tensor strides without copying data, making the tensor non-contiguous; `.view()` requires contiguous memory whereas `.contiguous().view(...)` or `.reshape(...)` handles strided tensors."
-        ]
+          "Follow the dimensions from `[B, H, T, D]` to `[B, T, H, D]`. What changed about the way adjacent entries are stored?",
+          "Check which pair of dimensions `view` must combine. For the scale, add the variances of D independent products.",
+          "Use `reshape` after the transpose or make the result contiguous before `view`. The raw score has standard deviation \\(\\sqrt D\\), so divide by that before softmax."
+        ],
+        "notesPrompt": "Write the shape after the transpose. Which dimensions need to become one? What is the variance of one product?"
       },
       {
-        "name": "Spot KV-cache mask and RoPE bugs",
-        "ask": "After fixing scaling and contiguity, prefill passes—yet token-by-token cached decode outputs gibberish. What broke when `past_len > 0`?",
-        "context": "During decode (`T = 1`, `past_len = P`), the broken code computes RoPE positions `torch.arange(T)` instead of `past_len + torch.arange(T)` and applies a \\(T \\times (P + T)\\) mask sliced from the top-left `[:T, :P+T]` of a lower-triangular matrix.",
-        "task": "Trace the exact effect of both bugs on query-key alignment and derive the exact rectangular causal mask for arbitrary \\((T, \\text{past\\_len})\\) (covering both single-token decode and chunked prefill).",
+        "name": "Repair position and visibility",
+        "ask": "Do cached keys need rotating again? What position does the new chunk start at?",
+        "context": "Earlier keys are already rotated. The cache covers positions zero through `P - 1`. In each row, the current token can read itself and the past.",
+        "task": "List the global positions of the two new queries. Draw the two rows of the blocked mask, then patch the RoPE positions and the causal mask for any chunk size.",
         "hints": [
-          "With `pos = torch.arange(T)` when `T = 1`, every decoded token gets RoPE angle \\(\\theta_0 = 0\\) instead of \\(\\theta_P\\), collapsing relative distance \\(q_P \\cdot k_j\\).",
-          "Slicing `tril[:1, :P+1]` produces `[1, 0, 0, ..., 0]`, masking out every cached token after position 0! Query index \\(i\\) sits at absolute position `past_len + i`.",
-          "Key position \\(j\\) is valid iff `j <= past_len + i`. For `T = 1`, all \\(P + 1\\) keys are in the past/present so NO masking is needed; for chunked prefill `T > 1`, slice `tril[past_len : past_len + T, : past_len + T]`."
-        ]
+          "Number every key from zero, including the cached keys. Mark the first key each new query must not read.",
+          "The new chunk’s row zero represents the token just after the cached prefix. Use the same offset for both rotation and visibility.",
+          "Use `pos = P + torch.arange(T, device=q.device)`. Block `j > P + i` by setting the upper triangle’s diagonal to `P + 1`."
+        ],
+        "notesPrompt": "Number the five keys. For each new query, mark the last legal key and the first blocked one."
       },
       {
-        "name": "Verify and scale to GQA + FlashAttention",
-        "ask": "How do you prove your fix is bug-free and adapt it for production GQA + FlashAttention?",
-        "context": "In production, models use Grouped-Query Attention (e.g., 32 Q heads, 8 KV heads) and `F.scaled_dot_product_attention` (SDPA / FlashAttention) to avoid materializing the \\(O(T^2)\\) score matrix in HBM.",
-        "task": "Write an automated numerical equivalence test (full prefill vs prefix + incremental cached decode) and show the exact SDPA `is_causal` / `attn_mask` rule for `T == 1` vs `T > 1` with `past_len > 0`.",
+        "name": "Prove the fix on a small case",
+        "ask": "What can a full pass and a cached pass both get wrong?",
+        "context": "Both could omit the same score scaling or allow future information. Use a known tiny fixture in addition to equivalence checks. Keep the inputs and model weights fixed.",
+        "task": "Write a regression test that compares full and cached outputs. Change only the last input token and check the earlier outputs again. Explain what the tiny uniform example cannot test.",
         "hints": [
-          "Run `y_full, _ = attn(x)` and compare against `y_pre, kv = attn(x[:, :P]); y_dec, kv = attn(x[:, P:], kv)`—max abs error in FP32 must be \\(< 10^{-5}\\).",
-          "Be careful with `F.scaled_dot_product_attention(..., is_causal=True)` when `past_len > 0`: PyTorch aligns `is_causal=True` to the TOP-LEFT corner, NOT the bottom-right, which corrupts cached chunked prefill!",
-          "For `T == 1` decode, pass `is_causal=False, attn_mask=None`; for `past_len == 0` prefill, pass `is_causal=True`; for chunked prefill (`past_len > 0, T > 1`), pass the explicit boolean causal mask (or FlashAttention varlen)."
-        ]
+          "Use a chunk longer than one token somewhere after the cached prefix.",
+          "Concatenate outputs on the time axis. Include random nonzero queries and keys so a position error can actually affect the result.",
+          "Try chunks of lengths 3, 2 and 1 on six tokens. Compare to a full pass with `torch.testing.assert_close`. For causality, perturb only the last token and compare the first five outputs."
+        ],
+        "notesPrompt": "Which two calls should agree? What bug would a test with all-zero scores fail to catch?"
       }
     ],
-    "solution": "Four classic bugs appear repeatedly in real transformer implementations and coding interviews:\n\n1. Missing \\(1/\\sqrt{d_h}\\) scaling: For unit-variance \\(q\\) and \\(k\\) vectors of dimension \\(d_h\\), \\(\\text{Var}(q^\\top k) = d_h\\) (e.g., std \\(\\approx 11.3\\) at \\(d_h = 128\\)). Unscaled logits push softmax into extreme one-hot saturation where \\(\\partial\\operatorname{softmax}/\\partial z \\approx 0\\), stalling early training. Divide scores by `math.sqrt(d_h)`.\n2. Non-contiguous `.view()` after `.transpose()`: `out` has shape `[B, H, T, d_h]`. Calling `.transpose(1, 2)` swaps strides without moving bytes in memory, so `.view(B, T, C)` raises `RuntimeError: view size is not compatible with input tensor's size and stride`. Fix with `.transpose(1, 2).contiguous().view(B, T, C)` (or `.reshape(B, T, C)`).\n3. RoPE position offset bug: Computing `pos = torch.arange(T)` during cached decode resets every newly generated token's rotary position to 0 instead of `past_len + torch.arange(T)`. Because RoPE encodes relative distance via \\(\\text{pos}_q - \\text{pos}_k\\), every decode step attends with corrupted relative angles.\n4. Wrong causal mask when `past_len > 0`: Slicing `tril[:T, :P+T]` (or blindly passing `is_causal=True` to PyTorch SDPA when `past_len > 0`) aligns the diagonal to the top-left corner, masking out cached keys \\(1\\dots P\\)! Query row \\(i \\in [0, T)\\) represents absolute position \\(P + i\\) and must attend to all keys \\(j \\le P + i\\).\n\nAlways validate any KV-cache implementation with a strict prefill-vs-cached-decode equivalence unit test (`torch.allclose(y_full[:, P:], y_dec, atol=1e-5)`). When scaling to GQA + `F.scaled_dot_product_attention`, pass `enable_gqa=True` (or expand KV heads), use `is_causal=True` ONLY when `past_len == 0`, use `is_causal=False, attn_mask=None` for single-token decode (`T == 1`), and pass the bottom-right causal mask for chunked prefill (`past_len > 0` and `T > 1`).",
-    "math": "\\text{Var}(q^\\top k) = d_h\\,\\sigma^4 \\implies \\text{Attn}(Q,K,V) = \\text{softmax}\\!\\left(\\frac{QK^\\top}{\\sqrt{d_h}} + M_{\\text{cache}}\\right)V,\\qquad M_{i,j} = \\begin{cases}0 & j \\le P + i \\\\ -\\infty & j > P + i\\end{cases}",
-    "pseudocode": "FUNCTION causal_self_attention_fixed(x, kv_cache):\n  B, T, C = x.shape\n  P = kv_cache.k.size(2) if kv_cache else 0\n\n  // Project Q (H_q heads) and K, V (H_kv heads)\n  q, k, v = split_heads(proj_q(x), proj_k(x), proj_v(x))\n\n  // FIX 3: Apply RoPE at absolute positions [P .. P + T - 1]\n  q, k = apply_rope(q, k, positions=range(P, P + T))\n  if kv_cache: k, v = concat(kv_cache.k, k), concat(kv_cache.v, v)\n\n  // FIX 1 & 2: Scale by 1/sqrt(d_h) and use rectangular causal mask j <= P + i\n  if P == 0:\n    out = sdpa(q, k, v, is_causal=True, enable_gqa=True)\n  elif T == 1:\n    out = sdpa(q, k, v, is_causal=False, enable_gqa=True)\n  else:\n    mask = (arange(P + T)[None, :] <= (P + arange(T))[:, None])\n    out = sdpa(q, k, v, attn_mask=mask, enable_gqa=True)\n\n  // FIX 4: Make memory contiguous before merging heads\n  return proj_o(out.transpose(1, 2).contiguous().view(B, T, C)), (k, v)",
-    "code": "import math\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef apply_rope(x: torch.Tensor, past_len: int, base: float = 10000.0) -> torch.Tensor:\n    # x: [B, H, T, D] -> FIX 3: offset positions by past_len\n    T, D = x.size(2), x.size(3)\n    pos = torch.arange(past_len, past_len + T, device=x.device, dtype=torch.float32)\n    inv_freq = 1.0 / (base ** (torch.arange(0, D, 2, device=x.device, dtype=torch.float32) / D))\n    angles = torch.outer(pos, inv_freq)[None, None, :, :]  # [1, 1, T, D/2]\n    cos, sin = angles.cos().to(x.dtype), angles.sin().to(x.dtype)\n    x1, x2 = x[..., ::2], x[..., 1::2]\n    return torch.stack((x1 * cos - x2 * sin, x1 * sin + x2 * cos), dim=-1).flatten(-2)\n\nclass FixedCausalSelfAttention(nn.Module):\n    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int | None = None):\n        super().__init__()\n        self.n_heads = n_heads\n        self.n_kv = n_kv_heads or n_heads\n        self.d_head = d_model // n_heads\n        self.wq = nn.Linear(d_model, n_heads * self.d_head, bias=False)\n        self.wk = nn.Linear(d_model, self.n_kv * self.d_head, bias=False)\n        self.wv = nn.Linear(d_model, self.n_kv * self.d_head, bias=False)\n        self.wo = nn.Linear(d_model, d_model, bias=False)\n\n    def forward(self, x: torch.Tensor, kv_cache=None):\n        B, T, C = x.shape\n        past_len = kv_cache[0].size(2) if kv_cache is not None else 0\n        q = self.wq(x).view(B, T, self.n_heads, self.d_head).transpose(1, 2)\n        k = self.wk(x).view(B, T, self.n_kv, self.d_head).transpose(1, 2)\n        v = self.wv(x).view(B, T, self.n_kv, self.d_head).transpose(1, 2)\n        q, k = apply_rope(q, past_len), apply_rope(k, past_len)\n        if kv_cache is not None:\n            k = torch.cat([kv_cache[0], k], dim=2)\n            v = torch.cat([kv_cache[1], v], dim=2)\n        k_exp = k.repeat_interleave(self.n_heads // self.n_kv, dim=1)\n        v_exp = v.repeat_interleave(self.n_heads // self.n_kv, dim=1)\n        # FIX 1: 1/sqrt(d_head) scaling; FIX 2: rectangular mask j <= past_len + i\n        scores = (q @ k_exp.transpose(-2, -1)) / math.sqrt(self.d_head)\n        if T > 1:\n            q_pos = past_len + torch.arange(T, device=x.device)[:, None]\n            k_pos = torch.arange(past_len + T, device=x.device)[None, :]\n            scores = scores.masked_fill(k_pos > q_pos, float(\"-inf\"))\n        out = F.softmax(scores, dim=-1, dtype=torch.float32).to(q.dtype) @ v_exp\n        # FIX 4: contiguous() before view() after transpose()\n        out = out.transpose(1, 2).contiguous().view(B, T, C)\n        return self.wo(out), (k, v)",
+    "solution": "Begin with an empty cache. If the query and key entries are independent with mean zero and variance one, each product has variance one. Their sum has variance \\(D\\). Divide by \\(\\sqrt D\\) to keep that variance near one. Very large logits can make attention concentrate too sharply. The amount depends on the actual inputs.\n\nAfter attention, transpose the head and time axes. That changes strides, so combining the last two axes with `view` can fail. Use `reshape` or `contiguous().view(...)`. A one-token test may miss this bug.\n\nNow add the cache. Rotate only the new queries and keys at positions \\(P,\\ldots,P+T-1\\). Append the new keys and values. Query \\(i\\) sits at \\(P+i\\), so block every key \\(j>P+i\\). With three cached keys and two new tokens, the blocked rows are `[0,0,0,0,1]` and `[0,0,0,0,0]`. Uniform attention gives 25 and 30. The broken rows expose just one and two values, giving 10 and 15.\n\nThe reference below includes a direct patch of the sketch and a full module with projections. It compares full and chunked results, checks that future inputs cannot change earlier outputs and uses an equal-score example for the mask. Equal scores alone cannot expose a missing scale or incorrect rotation.",
+    "math": "\\operatorname{Var}(q^\\top k)=D\\quad\\text{under the stated assumptions}\\qquad S_{ij}=\\frac{q_i^\\top k_j}{\\sqrt{D}}+M_{ij}\\qquad M_{ij}=\\begin{cases}0&j\\le P+i\\\\-\\infty&j>P+i\\end{cases}",
+    "pseudocode": "attention(new_queries, new_keys, new_values, cache):\n    P = number of cached keys\n    rotate new queries and keys at positions P through P + T - 1\n    append new keys and values to the cache\n    scores = dot products divided by sqrt(head width)\n    block every key j after P + i for row i\n    mix values with the softmax weights\n    swap time and head axes, then reshape to merge heads\n    return the merged output and updated cache",
+    "code": "import math\nimport torch\n\ndef attention(q, k, v, cache, rotate):\n    B, H, T, D = q.shape\n    P = 0 if cache is None else cache[0].size(2)\n    pos = P + torch.arange(T, device=q.device)\n    q, k = rotate(q, k, pos)\n    if cache is not None:\n        k = torch.cat([cache[0], k], dim=2)\n        v = torch.cat([cache[1], v], dim=2)\n    scores = (q @ k.transpose(-2, -1)) / math.sqrt(D)\n    blocked = torch.arange(P + T, device=q.device) > pos[:, None]\n    scores = scores.masked_fill(blocked, -torch.inf)\n    out = scores.softmax(dim=-1) @ v\n    return out.transpose(1, 2).reshape(B, T, H * D), (k, v)\n\n\ndef test_attention():\n    # Equal scores isolate the mask. There is only one head.\n    v = torch.tensor([10., 20., 30., 40., 50.]).view(1, 1, 5, 1)\n    z = torch.zeros_like(v)\n    cache = (z[:, :, :3], v[:, :, :3])\n    y, _ = attention(z[:, :, 3:], z[:, :, 3:], v[:, :, 3:],\n                     cache, lambda q, k, pos: (q, k))\n    torch.testing.assert_close(y.flatten(), torch.tensor([25., 30.]))\n\n    # Nonzero rotated inputs exercise the position offset and head merge.\n    def rotate(q, k, pos):\n        return apply_rope(q, int(pos[0])), apply_rope(k, int(pos[0]))\n\n    torch.manual_seed(7)\n    q, k, v = [torch.randn(1, 2, 6, 4) for _ in range(3)]\n    full, _ = attention(q, k, v, None, rotate)\n    cache, outputs = None, []\n    for lo, hi in [(0, 3), (3, 5), (5, 6)]:\n        chunk = [t[:, :, lo:hi] for t in (q, k, v)]\n        out, cache = attention(*chunk, cache, rotate)\n        outputs.append(out)\n    torch.testing.assert_close(torch.cat(outputs, 1), full,\n                               atol=1e-5, rtol=1e-5)\n    v[:, :, -1] += 100\n    changed, _ = attention(q, k, v, None, rotate)\n    torch.testing.assert_close(full[:, :-1], changed[:, :-1])\n\n\n# Full module and the rotary helper for the test above.\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef apply_rope(x: torch.Tensor, past_len: int, base: float = 10000.0) -> torch.Tensor:\n    # x: [B, H, T, D] -> FIX 3: offset positions by past_len\n    T, D = x.size(2), x.size(3)\n    pos = torch.arange(past_len, past_len + T, device=x.device, dtype=torch.float32)\n    inv_freq = 1.0 / (base ** (torch.arange(0, D, 2, device=x.device, dtype=torch.float32) / D))\n    angles = torch.outer(pos, inv_freq)[None, None, :, :]  # [1, 1, T, D/2]\n    cos, sin = angles.cos().to(x.dtype), angles.sin().to(x.dtype)\n    x1, x2 = x[..., ::2], x[..., 1::2]\n    return torch.stack((x1 * cos - x2 * sin, x1 * sin + x2 * cos), dim=-1).flatten(-2)\n\nclass FixedCausalSelfAttention(nn.Module):\n    def __init__(self, d_model: int, n_heads: int, n_kv_heads: int | None = None):\n        super().__init__()\n        self.n_heads = n_heads\n        self.n_kv = n_kv_heads or n_heads\n        self.d_head = d_model // n_heads\n        self.wq = nn.Linear(d_model, n_heads * self.d_head, bias=False)\n        self.wk = nn.Linear(d_model, self.n_kv * self.d_head, bias=False)\n        self.wv = nn.Linear(d_model, self.n_kv * self.d_head, bias=False)\n        self.wo = nn.Linear(d_model, d_model, bias=False)\n\n    def forward(self, x: torch.Tensor, kv_cache=None):\n        B, T, C = x.shape\n        past_len = kv_cache[0].size(2) if kv_cache is not None else 0\n        q = self.wq(x).view(B, T, self.n_heads, self.d_head).transpose(1, 2)\n        k = self.wk(x).view(B, T, self.n_kv, self.d_head).transpose(1, 2)\n        v = self.wv(x).view(B, T, self.n_kv, self.d_head).transpose(1, 2)\n        q, k = apply_rope(q, past_len), apply_rope(k, past_len)\n        if kv_cache is not None:\n            k = torch.cat([kv_cache[0], k], dim=2)\n            v = torch.cat([kv_cache[1], v], dim=2)\n        k_exp = k.repeat_interleave(self.n_heads // self.n_kv, dim=1)\n        v_exp = v.repeat_interleave(self.n_heads // self.n_kv, dim=1)\n        # FIX 1: 1/sqrt(d_head) scaling; FIX 2: rectangular mask j <= past_len + i\n        scores = (q @ k_exp.transpose(-2, -1)) / math.sqrt(self.d_head)\n        if T > 1:\n            q_pos = past_len + torch.arange(T, device=x.device)[:, None]\n            k_pos = torch.arange(past_len + T, device=x.device)[None, :]\n            scores = scores.masked_fill(k_pos > q_pos, float(\"-inf\"))\n        out = F.softmax(scores, dim=-1, dtype=torch.float32).to(q.dtype) @ v_exp\n        # FIX 4: contiguous() before view() after transpose()\n        out = out.transpose(1, 2).contiguous().view(B, T, C)\n        return self.wo(out), (k, v)\n\nif __name__ == \"__main__\":\n    test_attention()",
     "progression": [
       {
-        "stage": "1. Brute-force baseline",
-        "summary": "Uncached \\(O(T^2)\\) attention recomputing all past K/V tensors on every decode step, with naive unscaled dot products and hand-sliced square masks."
+        "stage": "1. Build the oracle",
+        "summary": "Compute all tokens in a single forward pass. Small examples with equal scores let you predict each weighted average by hand."
       },
       {
-        "stage": "2. Feasibility & bottlenecks",
-        "summary": "Adding a KV-cache and RoPE cuts decode from \\(O(T^2)\\) to \\(O(T)\\), but missing \\(1/\\sqrt{d_h}\\), wrong `past_len` RoPE offsets, top-left masks, and strided `.view()` silently break output equivalence."
+        "stage": "2. Reuse the prefix",
+        "summary": "Save rotated keys and unrotated values. A single new query still reads all available keys."
       },
       {
-        "stage": "3. Hardware & scaling limits",
-        "summary": "Materializing the `[B, H, T, T]` score matrix overflows HBM at long context, and full MHA caches exhaust GPU memory before decode batches can saturate compute."
+        "stage": "3. Test chunk boundaries",
+        "summary": "Vary the split points. Measure discrepancies against the same model in full precision before trying a lower-precision kernel."
       },
       {
-        "stage": "4. SOTA production approach",
-        "summary": "FlashAttention-2/3 SRAM tiling (never materializing scores in HBM), GQA/MLA KV compression, paged KV-cache blocks, fused RoPE kernels, and automated prefill-vs-decode equivalence CI tests."
+        "stage": "4. Optional optimization",
+        "summary": "Grouped-query attention shares key and value heads across query heads. A fused kernel may reduce memory traffic. Repeat the parity and masking tests after either change."
       }
     ],
-    "follow": "Your unit test passes in FP32 (`max_diff < 1e-5`), but in BF16 cached decode differs from full prefill by `0.02` at token 2,000. Is there still a bug?",
-    "reply": "Usually no—floating-point addition is non-associative, and FlashAttention/SDPA dispatches different tiling kernels for prefill (`T=2000`) vs decode (`T=1`), so BF16's 7-bit mantissa (~0.8% relative rounding) naturally drifts by ~1e-2 across layers. Confirm correctness by checking exact equivalence in FP32/FP64 with deterministic math backend, and verify BF16 cosine similarity stays > 0.999.",
+    "follow": "You replace the manual attention calculation with PyTorch’s scaled dot-product attention. Which mask should you pass for one cached token versus a longer cached chunk?",
+    "reply": "For one new token with no padding, every key is allowed. Use `is_causal=False` with no mask. For a cached chunk, pass the explicit allowed mask `j <= P + i` with `is_causal=False`. PyTorch’s Boolean attention mask uses `True` for allowed positions, the opposite of our `blocked` mask. With no cache the square causal flag is appropriate.",
     "rubric": [
-      "Identified all 4 bugs: missing \\(1/\\sqrt{d_h}\\) scaling, top-left causal mask at `past_len > 0`, RoPE missing `past_len` offset, and non-contiguous `.view()`",
-      "Derived exact rectangular causal mask (\\(j \\le \\text{past\\_len} + i\\)) handling both `T = 1` decode and `T > 1` chunked prefill",
-      "Provided a prefill-vs-cached-decode numerical equivalence test and explained GQA + SDPA `is_causal` pitfall"
+      "Explained the score scale and corrected the head merge",
+      "Used absolute positions and a cache-aware mask for both chunk sizes",
+      "Tested full versus cached output and future-token isolation"
     ],
-    "ref": "PyTorch Docs · Scaled Dot-Product Attention & Su et al. · RoFormer (RoPE)",
-    "url": "https://arxiv.org/abs/2104.09864",
+    "ref": "PyTorch · Scaled dot-product attention and causal masks",
+    "url": "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html",
     "quiz": {
       "q": "During cached chunked prefill (`past_len = 512`, `T = 64`), why does calling `F.scaled_dot_product_attention(q, k, v, is_causal=True)` produce wrong outputs?",
       "options": [
@@ -427,92 +446,158 @@
       ],
       "correct": 1,
       "why": "Query index \\(i\\) sits at absolute position \\(\\text{past\\_len} + i\\), so it must attend to all keys \\(j \\le \\text{past\\_len} + i\\) (bottom-right alignment), not \\(j \\le i\\) (top-left alignment)."
+    },
+    "brief": {
+      "core": "Splitting a prompt into chunks should preserve each token’s position and the set of earlier tokens it can read.",
+      "start": "Three keys are cached. Which key indices can the first new query read?",
+      "given": [
+        "Queries, keys and values for the new tokens have shape `[B, H, T, D]` for batch, heads, new tokens and features per head. The two cache tensors contain `P` earlier tokens, with keys already rotated.",
+        "The supplied `rotate` applies rotary position embeddings (RoPE) to new queries and keys at the positions you give it. `True` in `masked_fill` means blocked. Use FP32 without padding or dropout.",
+        "In the tiny example all dot products are zero. Read one value coordinate before the final output projection."
+      ],
+      "deliver": [
+        "Patch the attention core and return merged heads `[B, T, H*D]` plus the updated key and value cache.",
+        "Test both a single new token and a multi-token chunk. Check that changing a future token cannot affect earlier outputs."
+      ],
+      "example": {
+        "input": "3 cached keys | 2 new keys\nvalues = [10, 20, 30 | 40, 50]\nscores all equal\nBroken output = [10, 15]",
+        "output": "Query 3 → 25\nQuery 4 → 30",
+        "why": "Query 3 may average the first four values. Query 4 may average all five. The example isolates the mask, so test the other repairs separately."
+      },
+      "starter": "import torch\n\ndef attention(q, k, v, cache, rotate):\n    B, H, T, D = q.shape\n    P = 0 if cache is None else cache[0].size(2)\n    pos = torch.arange(T, device=q.device)\n    q, k = rotate(q, k, pos)\n    if cache is not None:\n        k = torch.cat([cache[0], k], dim=2)\n        v = torch.cat([cache[1], v], dim=2)\n    scores = q @ k.transpose(-2, -1)\n    mask = torch.ones(T, P + T, device=q.device)\n    blocked = torch.triu(mask, diagonal=1).bool()\n    scores = scores.masked_fill(blocked, -torch.inf)\n    out = scores.softmax(dim=-1) @ v\n    out = out.transpose(1, 2).view(B, T, H * D)\n    return out, (k, v)",
+      "check": {
+        "correct": 2,
+        "options": [
+          "Only 0",
+          "0 through 4",
+          "0 through 3"
+        ],
+        "feedback": [
+          "That is the first row of a fresh sequence. Count the cached keys too.",
+          "Key 4 belongs to the next token. It has not arrived at query 3.",
+          "The first new token sits at position 3. It can see the three earlier keys and itself."
+        ]
+      }
     }
   },
   {
     "id": "debug-rmsnorm",
-    "title": "RMSNorm vs LayerNorm & Noisy Labels",
+    "title": "Why does RMSNorm turn a token into zeros?",
     "category": "Coding",
     "difficulty": "Medium",
     "minutes": 16,
-    "scenario": "Your pretraining team wants to swap LayerNorm for RMSNorm in a 32B BF16 transformer to cut normalization overhead, while your fine-tuning pipeline suffers validation collapse when 15% of crowd-sourced labels are corrupted.",
-    "prompt": "Derive RMSNorm versus LayerNorm, explain why FP32 variance accumulation and kernel fusion are mandatory in BF16/FP16, and implement noise-robust classification loss to handle corrupted annotators.",
+    "scenario": "A support-ticket classifier works in full precision. After a move to 16-bit inference, the feature vector for a few tickets becomes all zeros. A trace shows the change happens inside RMSNorm, the layer that rescales each token’s features.",
+    "prompt": "Repair `RMSNorm.forward` so it rescales each token independently, keeps large FP16 activations finite and returns the input dtype. Demonstrate the fix on the failing row.",
     "stages": [
       {
-        "name": "Compare RMSNorm and LayerNorm",
-        "ask": "What computation does RMSNorm drop relative to LayerNorm, and why does LLM quality hold?",
-        "context": "LayerNorm computes mean \\(\\mu\\) and variance \\(\\sigma^2\\) across the hidden dimension \\(d = 8{,}192\\), then applies affine scale \\(\\gamma\\) and shift \\(\\beta\\). Modern LLMs (LLaMA, Gemma, DeepSeek) use RMSNorm without mean subtraction or shift \\(\\beta\\).",
-        "task": "Write both formulas, explain re-scaling invariance vs re-centering invariance, and state why dropping the mean reduction cuts wall-clock norm time by ~10–15%.",
+        "name": "Work through one token",
+        "ask": "Should a constant feature vector become zero?",
+        "context": "The model uses RMSNorm with unit gains for this test. LayerNorm, used here for comparison, subtracts the row mean and has zero bias.",
+        "task": "Using real arithmetic, predict the outputs of RMSNorm and LayerNorm on `[400, 400]` with unit gains and zero bias. Which axis do you reduce?",
         "hints": [
-          "Count the number of full-vector reductions across \\(d=8{,}192\\) in LayerNorm (sum for \\(\\mu\\), then sum of squared deviations for \\(\\sigma^2\\)) vs RMSNorm (single sum of squares).",
-          "Empirical studies (Zhang & Sennrich) show LayerNorm's optimization benefit comes primarily from re-scaling invariance, not re-centering.",
-          "Eliminating \\(\\mu\\) and the bias \\(\\beta\\) removes both a reduction pass and extra HBM reads/writes for \\(\\beta\\)."
-        ]
+          "Draw the tensor as one row per token. Keep the two tokens in the example separate.",
+          "Subtract the row mean only in the LayerNorm calculation. What remains of a constant row?",
+          "LayerNorm has a zero numerator. RMSNorm divides 400 by approximately 400. Reduce the last axis and keep the dimension for broadcasting."
+        ],
+        "notesPrompt": "Write the mean, the mean square and both normalized outputs for a single token."
       },
       {
-        "name": "Fix BF16 precision and HBM bottlenecks",
-        "ask": "Why does a naive BF16/FP16 RMSNorm produce NaNs or drift, and why is unfused PyTorch normalization slow?",
-        "context": "BF16 has only 7 mantissa bits (\\(\\varepsilon \\approx 7.8 \\times 10^{-3}\\)), FP16 overflows above 65,504 when squaring activations \\(> 256\\), and unfused PyTorch `x.pow(2).mean().rsqrt()` launches 5+ separate HBM-bound kernels.",
-        "task": "Explain why normalization is memory-bandwidth bound, why the mean-square reduction MUST accumulate in FP32, and how a fused Triton/CUDA kernel eliminates intermediate HBM round-trips.",
+        "name": "Find the first bad value",
+        "ask": "Does a full-precision mean rule out overflow?",
+        "context": "The sketch runs with autocast disabled. `x.square()` produces a tensor in the dtype of `x`. The mean consumes the tensor produced by that earlier operation.",
+        "task": "Trace the dtype and value of each intermediate. Repair the first unsafe operation and keep the learned gain and output dtype correct.",
         "hints": [
-          "Compute arithmetic intensity of RMSNorm: ~4–5 FLOPs per element on 4 bytes read+written in BF16 (~1.2 FLOPs/byte vs H100's 295 FLOPs/byte ridge point).",
-          "In BF16, summing 8,192 squares drops small terms due to 7-bit mantissa rounding; in FP16, \\(x^2\\) overflows to `Inf` for \\(|x| > 256\\).",
-          "Upcast `x` to `torch.float32` inside registers, compute `mean(x^2) + eps` and `rsqrt` in FP32, multiply by `weight`, then cast back to BF16 in one fused pass."
-        ]
+          "Compare the magnitude of one squared entry with the FP16 maximum.",
+          "A later conversion cannot recover a finite value from an infinity. Decide where the first cast belongs.",
+          "Convert `x` to FP32 before squaring. Form the mean, inverse RMS and gain product in FP32. Cast only the finished result back to `x.dtype`."
+        ],
+        "notesPrompt": "List each operation, its input dtype and its output value. Where do you first lose information?"
       },
       {
-        "name": "Survive noisy annotator labels",
-        "ask": "Why does standard cross-entropy overfit 15% corrupted labels, and how do you make the loss noise-robust?",
-        "context": "Cross-entropy is \\(-\\log p_y\\). When an example is mislabeled and the model correctly predicts \\(p_y = 0.01\\), standard CE applies a massive gradient pushing the model to memorize the wrong label.",
-        "task": "Derive Symmetric Cross-Entropy (\\(\\text{SCE} = \\alpha\\,\\text{CE} + \\beta\\,\\text{RCE}\\)) and confidence-weighted loss, showing how bounded reverse cross-entropy (RCE) dampens corrupted gradients.",
+        "name": "Test more than finiteness",
+        "ask": "Would checking `isfinite` have caught the original regression?",
+        "context": "Zero is finite. You also need an independent expected value. The inference team wants one correctness test before any performance work.",
+        "task": "Test `[400, 400]`, `[0, 0]` and `[3, 4]` together. Check the dtype, compare with a higher-precision calculation and verify that changing a neighboring token leaves the test row unchanged.",
         "hints": [
-          "Look at the gradient of CE with respect to logits \\(z_k\\): \\(p_k - y_k\\), which stays large when the model is confident against a noisy label.",
-          "Reverse Cross-Entropy \\(H(p, q) = -\\sum_k p_k \\log(\\operatorname{clip}(q_k, A))\\) is bounded (MAE-like noise tolerance) because one-hot targets \\(q\\) are clipped at a small floor (e.g., \\(10^{-4}\\)).",
-          "Combining \\(\\alpha\\,\\text{CE}\\) (fast convergence on clean examples) + \\(\\beta\\,\\text{RCE}\\) (bounded noise resistance) or weighting by annotator agreement prevents late-epoch memorization."
-        ]
+          "The all-zero broken output would pass a finiteness-only check. Pick a nonzero target as well.",
+          "For `[3, 4]`, the mean of the squares is 12.5. Use this to check the reduction axis.",
+          "Use a float64 reference, cast the expected result to the requested output dtype and compare with a suitable tolerance. Change just the middle row and compare the other two again."
+        ],
+        "notesPrompt": "What should the outputs look like for each row? Could an all-zero implementation pass your test?"
       }
     ],
-    "solution": "LayerNorm computes \\(\\mu = \\frac{1}{d}\\sum x_i\\) and \\(\\sigma^2 = \\frac{1}{d}\\sum (x_i - \\mu)^2\\), normalizing \\(\\frac{x - \\mu}{\\sqrt{\\sigma^2 + \\varepsilon}}\\odot\\gamma + \\beta\\). RMSNorm drops mean centering and shift \\(\\beta\\) entirely: \\(\\text{RMSNorm}(x) = \\frac{x}{\\sqrt{\\frac{1}{d}\\sum x_i^2 + \\varepsilon}}\\odot\\gamma\\). Because normalization's main benefit in transformers is re-scaling invariance rather than re-centering, RMSNorm matches LayerNorm perplexity while removing one reduction pass and parameter vector, delivering ~10–15% faster normalization kernels.\n\nNormalization is heavily memory-bandwidth bound (~1–2 FLOPs/byte vs H100's ~295 FLOPs/byte ridge point). Unfused PyTorch code (`x.pow(2)`, `.mean()`, `+ eps`, `.rsqrt()`, `* x`, `* w`) writes intermediate `[B, T, d]` tensors to HBM and reads them back repeatedly. A fused Triton/CUDA kernel loads each hidden row once into SRAM/registers (often fused with the preceding residual add), computes the sum of squares in FP32, scales by `rsqrt(ms + eps) * gamma`, and writes the normalized BF16 row once. Accumulating in FP32 is mandatory: FP16 overflows to `Inf` whenever \\(|x| > 256\\) (since \\(256^2 > 65{,}504\\)), and BF16's 7-bit mantissa loses precision when summing \\(d = 8{,}192\\) squares or adding \\(\\varepsilon = 10^{-6}\\).\n\nUnder 15% noisy labels, standard cross-entropy \\(-\\log p_y\\) is unbounded as \\(p_y \\to 0\\), forcing the network to memorize mislabeled outliers late in training. Symmetric Cross-Entropy (Wang et al.) adds a bounded Reverse Cross-Entropy term: \\(\\mathcal{L}_{\\text{SCE}} = \\alpha H(q, p) + \\beta H(p, q)\\), where zero entries in one-hot \\(q\\) are clipped to a floor (e.g., \\(10^{-4}\\) so \\(\\log q \\ge -9.2\\)). RCE inherits the bounded noise-robustness of MAE while CE preserves fast early learning. In production post-training, pair SCE (or label smoothing) with per-example annotator-agreement weights and confident-learning audits to quarantine chronically noisy annotators.",
-    "math": "\\text{RMSNorm}(x) = \\frac{x}{\\sqrt{\\frac{1}{d}\\sum_{i=1}^{d} x_i^2 + \\varepsilon}} \\odot \\gamma,\\qquad \\mathcal{L}_{\\text{SCE}}(p, q) = \\alpha\\,H(q, p) + \\beta\\,H(p, q)",
-    "pseudocode": "KERNEL fused_residual_rmsnorm(X, Residual, Weight, Out, eps):\n  row = program_id(0)                  // One block per token row\n  x_fp32 = load_bf16(X[row]) + load_bf16(Residual[row])   // Upcast in registers\n  store_bf16(Residual[row], x_fp32)    // Updated residual stream\n  ms = reduce_sum(x_fp32 * x_fp32) / D // Mandatory FP32 accumulation\n  inv_rms = rsqrt(ms + eps)\n  w_fp32 = load_bf16(Weight)\n  store_bf16(Out[row], x_fp32 * inv_rms * w_fp32)\n\nFUNCTION noise_robust_step(logits, targets, annotator_conf):\n  ce  = cross_entropy(logits, targets)\n  rce = -sum(softmax(logits) * log(clamp(one_hot(targets), min=1e-4)))\n  loss = mean(annotator_conf * (alpha * ce + beta * rce))",
-    "code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nclass RMSNorm(nn.Module):\n    def __init__(self, dim: int, eps: float = 1e-6):\n        super().__init__()\n        self.eps = eps\n        self.weight = nn.Parameter(torch.ones(dim))\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        orig_dtype = x.dtype\n        # Upcast to FP32 to avoid FP16 square overflow and BF16 reduction drift\n        x_fp32 = x.float()\n        inv_rms = torch.rsqrt(x_fp32.pow(2).mean(dim=-1, keepdim=True) + self.eps)\n        # Scale in FP32 too. A BF16 row times an FP32 gain would silently return FP32.\n        return (x_fp32 * inv_rms * self.weight.float()).to(orig_dtype)\n\ndef symmetric_cross_entropy(\n    logits: torch.Tensor,\n    targets: torch.Tensor,\n    alpha: float = 0.5,\n    beta: float = 0.5,\n    sample_weights: torch.Tensor | None = None,\n    eps_q: float = 1e-4,\n) -> torch.Tensor:\n    ce = F.cross_entropy(logits, targets, reduction=\"none\")\n    probs = F.softmax(logits.float(), dim=-1).clamp(min=1e-7, max=1.0)\n    one_hot = F.one_hot(targets, num_classes=logits.size(-1)).float().clamp(min=eps_q)\n    rce = -(probs * one_hot.log()).sum(dim=-1)\n    loss = alpha * ce + beta * rce\n    if sample_weights is not None:\n        return (loss * sample_weights).sum() / sample_weights.sum().clamp(min=1e-6)\n    return loss.mean()",
+    "solution": "For `[400, 400]`, both squares should be 160,000. The sketch stores these squares in FP16, where they overflow to infinity. Converting that infinity to FP32 still gives infinity. Its reciprocal square root is zero, so the finite inputs turn into zeros. All final values look finite.\n\nConvert the row to FP32 before the square. Reduce only the feature dimension and retain a singleton axis so each token gets its own denominator. Add epsilon, take the reciprocal square root, multiply by the original features and the learned gain, then cast the result back. A zero row stays zero.\n\nRMSNorm preserves the common offset of a constant row up to rescaling. LayerNorm subtracts the row mean first, so this example gives zeros with unit gain and zero bias. Swapping the layers would change the model.\n\nBF16 has a wider exponent range than FP16. This particular square is within its range, although reduced precision can still introduce rounding error. Compare with a high-precision reference before considering a fused kernel. Any latency or accuracy difference needs measurement on the target workload.",
+    "math": "\\operatorname{RMSNorm}(x)_j=\\gamma_j\\frac{x_j}{\\sqrt{\\frac{1}{d}\\sum_{k=1}^{d}x_k^2+\\varepsilon}}\\qquad\\operatorname{LayerNorm}(x)_j=\\gamma_j\\frac{x_j-\\mu}{\\sqrt{\\frac{1}{d}\\sum_{k=1}^{d}(x_k-\\mu)^2+\\varepsilon}}+\\beta_j",
+    "pseudocode": "for each token row independently:\n    values = convert row to FP32\n    mean_square = sum(values * values) / feature_count\n    factor = 1 / sqrt(mean_square + epsilon)\n    output_row = cast(values * factor * gain, original_dtype)",
+    "code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nclass RMSNorm(nn.Module):\n    def __init__(self, dim: int, eps: float = 1e-6):\n        super().__init__()\n        self.eps = eps\n        self.weight = nn.Parameter(torch.ones(dim))\n\n    def forward(self, x: torch.Tensor) -> torch.Tensor:\n        orig_dtype = x.dtype\n        # Upcast to FP32 to avoid FP16 square overflow and BF16 reduction drift\n        x_fp32 = x.float()\n        inv_rms = torch.rsqrt(x_fp32.pow(2).mean(dim=-1, keepdim=True) + self.eps)\n        # Scale in FP32 too. A BF16 row times an FP32 gain would silently return FP32.\n        return (x_fp32 * inv_rms * self.weight.float()).to(orig_dtype)\n\ndef test_norm():\n    norm = RMSNorm(2)\n    for dtype in (torch.float16, torch.bfloat16, torch.float32):\n        x = torch.tensor([[[400, 400], [0, 0], [3, 4]]], dtype=dtype)\n        y = norm(x)\n        assert y.dtype == x.dtype and y.shape == x.shape\n        assert torch.isfinite(y).all()\n        expected = x.double() / torch.sqrt(\n            x.double().square().mean(-1, keepdim=True) + norm.eps\n        )\n        torch.testing.assert_close(y, expected.to(dtype))\n        changed = x.clone()\n        changed[:, 1] = 7\n        torch.testing.assert_close(norm(changed)[:, [0, 2]], y[:, [0, 2]])\n\nif __name__ == \"__main__\":\n    test_norm()\n\n\n# Optional follow-up on annotation noise, independent of the norm repair.\ndef symmetric_cross_entropy(\n    logits: torch.Tensor,\n    targets: torch.Tensor,\n    alpha: float = 0.5,\n    beta: float = 0.5,\n    sample_weights: torch.Tensor | None = None,\n    eps_q: float = 1e-4,\n) -> torch.Tensor:\n    ce = F.cross_entropy(logits, targets, reduction=\"none\")\n    probs = F.softmax(logits.float(), dim=-1).clamp(min=1e-7, max=1.0)\n    one_hot = F.one_hot(targets, num_classes=logits.size(-1)).float().clamp(min=eps_q)\n    rce = -(probs * one_hot.log()).sum(dim=-1)\n    loss = alpha * ce + beta * rce\n    if sample_weights is not None:\n        return (loss * sample_weights).sum() / sample_weights.sum().clamp(min=1e-6)\n    return loss.mean()",
     "progression": [
       {
-        "stage": "1. Brute-force baseline",
-        "summary": "Unfused PyTorch LayerNorm in native BF16/FP16 paired with vanilla cross-entropy over raw crowd-sourced labels."
+        "stage": "1. Define correctness",
+        "summary": "Start from a high-precision reference and small rows with manually predictable outputs."
       },
       {
-        "stage": "2. Feasibility & bottlenecks",
-        "summary": "RMSNorm drops mean subtraction and shift bias for ~10-15% speedup, while Symmetric Cross-Entropy bounds noisy-label gradients to stop late-epoch memorization."
+        "stage": "2. Isolate the first divergence",
+        "summary": "Record the values after squaring, averaging and scaling. Compare each stage to the reference."
       },
       {
-        "stage": "3. Hardware & scaling limits",
-        "summary": "Norm ops sit at ~1-2 FLOPs/byte (pure HBM-bandwidth bound), unfused ops incur 5+ HBM round-trips, and squaring in FP16/BF16 causes overflow or 7-bit mantissa drift."
+        "stage": "3. Keep a safe computation path",
+        "summary": "Use FP32 for the sensitive operations and preserve the external dtype at the output boundary."
       },
       {
-        "stage": "4. SOTA production approach",
-        "summary": "Single-pass fused Triton/CUDA residual+RMSNorm kernels with FP32 register accumulation, combined with confidence-weighted SCE and annotator-calibration filtering."
+        "stage": "4. Optional performance work",
+        "summary": "Benchmark a fused implementation at representative sequence lengths and widths. Compare intermediate allocation, latency and numerical error against the reference."
       }
     ],
-    "follow": "When you replace LayerNorm with RMSNorm in a deep 80-layer model, activation norms gradually grow in later layers. Why, and what simple architectural norm placement fixes it?",
-    "reply": "Pre-Norm residual blocks add unnormalized sublayer outputs directly into the residual stream, so variance grows with depth; without LayerNorm's mean centering, DC offsets can also drift across layers. Pair RMSNorm with QK-Norm (applying RMSNorm to Q and K before attention to bound logit growth) and/or sandwich normalization (Post-Norm before the residual add) with scaled residual initialization.",
+    "follow": "Optional extension. After the normalization fix, auditors find that about 15% of ticket labels are wrong. How would you test a loss change separately from the numerical repair?",
+    "reply": "Freeze the repaired normalization code, training budget and split. Compare standard cross-entropy against a candidate loss on independently reviewed validation labels. Break out results by category to detect damage to rare classes.\n\nOne candidate is symmetric cross-entropy. It adds a reverse term \\(-\\sum_j p_j\\log(\\max(q_j,\\delta))\\) to the ordinary loss with separate weights, where \\(p\\) is the prediction and \\(q\\) is the one-hot label. The floor bounds the reverse term. The ordinary cross-entropy term can still grow without bound, so robustness requires an experiment. The optional function in the reference also accepts nonnegative sample weights for annotator confidence.",
     "rubric": [
-      "Derived RMSNorm vs LayerNorm (re-scaling invariance, no mean/shift) and quantified kernel reduction savings",
-      "Explained memory-bandwidth bound, mandatory FP32 accumulation under BF16/FP16, and fused residual+RMSNorm kernel benefit",
-      "Explained why unbounded CE memorizes noisy labels and implemented bounded Symmetric Cross-Entropy / confidence weighting"
+      "Predicted the constant-row outcome for both normalizers and reduced over features only",
+      "Found FP16 overflow before the mean and preserved output dtype",
+      "Checked numerical values, zero rows and independence across tokens"
     ],
-    "ref": "Zhang & Sennrich · Root Mean Square Layer Normalization & Wang et al. · Symmetric Cross Entropy",
+    "ref": "Zhang & Sennrich · Root Mean Square Layer Normalization",
     "url": "https://arxiv.org/abs/1910.07467",
     "quiz": {
-      "q": "Why must RMSNorm accumulate `mean(x^2)` in FP32 even when activations and weights are stored in BF16 or FP16?",
+      "q": "An FP16 input of 400 becomes zero after RMSNorm. The code uses `x.square().float().mean(...)`. Which change directly addresses the overflow?",
       "options": [
-        "PyTorch does not implement `rsqrt` for BF16 tensors",
-        "FP16 overflows above 65,504 when squaring activations > 256, and BF16's 7-bit mantissa loses precision when summing across large hidden dimensions",
-        "FP32 accumulation halves HBM memory bandwidth usage",
-        "Using FP32 turns RMSNorm into standard LayerNorm with mean subtraction"
+        "Increase the number of tokens",
+        "Use `x.float().square().mean(...)`",
+        "Cast the final zeros to FP32",
+        "Subtract the mean instead of computing the RMS"
       ],
       "correct": 1,
-      "why": "Squaring activations in FP16 easily exceeds 65,504 (-> Inf/NaN), and BF16's coarse 7-bit mantissa causes severe summation rounding error over thousands of hidden units."
+      "why": "The square is 160,000, above the FP16 finite range. Upcasting after the square leaves the infinity in place."
+    },
+    "brief": {
+      "core": "To find a token’s root mean square (RMS), square its features, take their mean, then take the square root. RMSNorm divides each feature by a stabilized RMS and applies a learned gain.",
+      "start": "FP16 can store finite values up to 65,504. Where does the first 400 in the example overflow?",
+      "given": [
+        "`x` has shape `[batch, tokens, features]` and dtype FP16, BF16 or FP32. The final axis is one token’s feature vector.",
+        "There is one learned gain per feature. Add `eps = 1e-6` to the mean square before taking its square root. FP16’s largest finite value is 65,504."
+      ],
+      "deliver": [
+        "Return a tensor with the original shape and dtype. Keep one token’s normalization independent of all other tokens.",
+        "Test a large constant row, a row of zeros and a row with unequal features. Explain how centering in LayerNorm changes the constant-row result."
+      ],
+      "example": {
+        "input": "x = [[[400, 400], [0, 0]]]   # FP16\ngain = [1, 1]\nBroken result = [[[0, 0], [0, 0]]]",
+        "output": "[[[1, 1], [0, 0]]]   # FP16",
+        "why": "The first row has an RMS near 400. Its two features should both be near 1. The second row has zero input and a positive denominator."
+      },
+      "starter": "import torch\nfrom torch import nn\n\nclass RMSNorm(nn.Module):\n    def __init__(self, dim, eps=1e-6):\n        super().__init__()\n        self.weight = nn.Parameter(torch.ones(dim))\n        self.eps = eps\n\n    def forward(self, x):\n        squares = x.square()\n        ms = squares.float().mean(dim=-1, keepdim=True)\n        y = x * torch.rsqrt(ms + self.eps)\n        return (y * self.weight).to(x.dtype)",
+      "check": {
+        "correct": 0,
+        "options": [
+          "Squaring",
+          "Taking the mean",
+          "Applying the gain"
+        ],
+        "feedback": [
+          "400 × 400 is 160,000. A later cast cannot recover the original square.",
+          "The mean receives its inputs after the square. Check the size of each square first.",
+          "The gain is 1. Look earlier for the first operation that produces a large value."
+        ]
+      }
     }
   },
   {
@@ -521,8 +606,8 @@
     "category": "Behavioral",
     "difficulty": "Hard",
     "minutes": 18,
-    "scenario": "A teammate proposes pivoting three weeks of GPU budget to adopt a viral preprint claiming '+9.2% on MATH and GPQA Diamond using a novel self-distillation loss'. On closer reading, the paper uses 3× more generated tokens at test time, reports unseeded single-run scores, omits a compute-matched baseline, and trains on web-scraped math corpora with no decontamination audit.",
-    "prompt": "Dissect the methodological flaws in the preprint, design the smallest decisive compute-matched falsification ablation, and communicate your critique constructively to align the team.",
+    "scenario": "A teammate wants to spend three weeks of GPU time reproducing a preprint that reports a 9.2% gain on MATH and GPQA Diamond. The new method generates three times as many tokens on average, and the two methods have different maximum answer lengths. Only one run is reported. The training data came from the web and has no overlap audit.",
+    "prompt": "Decide whether the result justifies the investment. Identify competing explanations, propose one small experiment that could rule out the claimed improvement and explain the decision to your teammate.",
     "stages": [
       {
         "name": "Audit hidden confounders",
@@ -599,6 +684,10 @@
       ],
       "correct": 1,
       "why": "Holding training FLOPs, inference token budget, prompt template, and decontamination strictly equal isolates whether the loss itself improves reasoning beyond extra compute and noise."
+    },
+    "brief": {
+      "core": "A benchmark score can improve for reasons unrelated to a proposed training method.",
+      "start": "If two systems are allowed different numbers of tokens per answer, what comparison would tell you whether the new training loss helped?"
     }
   },
   {
@@ -608,7 +697,7 @@
     "difficulty": "Hard",
     "minutes": 22,
     "scenario": "A math model generates correct answers in 100 tokens and wrong answers in 300. Its entropy falls and a few token ratios spike after each update. The decoder uses a mixture of experts. You have one week to identify which part of the training loop deserves a change.",
-    "prompt": "Compare GRPO, Dr. GRPO, DAPO, GSPO and CISPO on the same rollouts. Show what changes at sampling, reward normalization, clipping and reduction. Implement the policy loss, then design a controlled test for the instability.",
+    "prompt": "Use one shared example to compare GRPO, Dr. GRPO, DAPO, GSPO and CISPO. Trace the weight on a token before and after clipping, implement the policy loss and propose one controlled test.",
     "stages": [
       {
         "name": "Count who gets weight",
@@ -685,6 +774,10 @@
       ],
       "correct": 1,
       "why": "For a negative advantage, the smaller signed product is −1.6, so the raw GRPO branch remains active. CISPO multiplies the log probability by a detached weight of 1.2 and an advantage of −1."
+    },
+    "brief": {
+      "core": "The same sampled answers can give very different training signals depending on how the algorithm weights tokens and limits updates.",
+      "start": "If one response has 100 tokens and another has 300, what would it mean to give each response the same total influence?"
     }
   },
   {
@@ -693,8 +786,8 @@
     "category": "Research",
     "difficulty": "Hard",
     "minutes": 22,
-    "scenario": "Your agent post-training team is scaling RL across 15–40 turn coding and web-navigation trajectories (SWE-bench, ALFWorld, WebShop) inside Docker sandboxes. Applying single-turn GRPO stalls cluster utilization at 31% behind slow test-suite containers, leaks compiler stdout into policy losses, and blurs decisive early tool calls with late recovery hacks.",
-    "prompt": "Diagnose why single-turn GRPO breaks on multi-turn tool-using agents, derive GiGPO's critic-free anchor-state micro-advantages and SAO's single-rollout asynchronous skip-observation GAE, and implement both credit-assignment algorithms in PyTorch.",
+    "scenario": "A coding agent may use 15 to 40 turns to solve a task. It runs tools, reads their output and eventually receives one pass or fail grade. The training job treats compiler output like model text. Faster runs wait for slow test containers, leaving the cluster only 31% utilized.",
+    "prompt": "Trace one tool-using episode and diagnose the loss and scheduling problems. Compare GiGPO for repeated states with SAO for asynchronous trajectories. Implement their step-level advantage calculations in PyTorch.",
     "stages": [
       {
         "name": "Diagnose multi-turn GRPO failure modes",
@@ -771,6 +864,10 @@
       ],
       "correct": 1,
       "why": "GiGPO reuses the already-collected \\(G\\) rollouts, matching repeated intermediate anchor states across trajectories to normalize local step outcomes (\\(A^{\\text{micro}}\\)) alongside episode-level \\(A^{\\text{macro}}\\) with zero critic and zero extra rollouts."
+    },
+    "brief": {
+      "core": "An agent chooses some events in a transcript, while the environment supplies others and delays the final score.",
+      "start": "The agent asks to run a test and receives an error log. Who produced each piece of text, and which decision could training change?"
     }
   },
   {
@@ -779,8 +876,8 @@
     "category": "Systems",
     "difficulty": "Hard",
     "minutes": 20,
-    "scenario": "Your post-training org has trained 9 elite specialist checkpoints across 3 domains (Math, Coding Agent, General Chat) × 3 reasoning-effort tiers. Joint multi-domain RL causes a severe cross-domain see-saw where coding gains erode math and chat, while naive off-policy SFT distillation loses 7 points on long-horizon reasoning benchmarks.",
-    "prompt": "Diagnose the multi-domain RL see-saw and off-policy exposure bias, architect the 3-stage SFT → Specialized RL → Multi-Teacher On-Policy Distillation (MOPD) pipeline, and design the reverse-KL update and prefill-only teacher scoring topology.",
+    "scenario": "The team has nine teachers covering math, coding and chat at three reasoning budgets each. When a shared model improves at coding, its math scores fall. Training on recorded teacher replies also loses seven points on long reasoning tasks.",
+    "prompt": "Design a training pipeline that transfers the specialists into one student. Compare recorded replies with feedback on the student’s own text, derive the reverse-KL update and explain how the teachers score generated tokens.",
     "stages": [
       {
         "name": "Diagnose RL see-saw & exposure bias",
@@ -857,6 +954,10 @@
       ],
       "correct": 1,
       "why": "On-policy rollouts expose the student to its own generated prefixes so it learns error recovery, while frozen domain teachers provide \\(O(|y|)\\) dense token-level reverse-KL advantages without cross-domain RL interference."
+    },
+    "brief": {
+      "core": "A single student must learn from several specialists and still handle the mistakes it makes while generating its own answers.",
+      "start": "If a student takes a different first step from a teacher’s recorded solution, what feedback will the rest of that recording provide?"
     }
   }
 ]

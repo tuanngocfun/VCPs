@@ -105,7 +105,7 @@ function triggerDownload(filename,content,mime){
 function exportNotes(){
  const decisions=systems.filter(s=>state.designNotes?.[s.id]).map(s=>`## ${s.title} · Stress test\n\n${state.designNotes[s.id]}`);
  const notes=rounds.filter(q=>state.work[q.id]).map(q=>{
-  const w=state.work[q.id]; return `## ${q.title}\n\n${q.prompt}\n\n`+q.stages.map((s,i)=>`### ${s.name}\n\n${w.notes[i]||''}\n\n`).join('')+`### Follow-up\n\n${w.final||''}\n\n[Reference](${q.url})`;
+  const w=state.work[q.id]; return `## ${q.title}\n\n${q.scenario}\n\n${q.prompt}\n\n${q.brief.example?'### Example\n\n    '+[q.brief.example.input,'Expected',q.brief.example.output].join('\n').replaceAll('\n','\n    ')+'\n\n':''}${q.brief.start}\n\n`+(typeof w.draft==='string'?'### Python draft\n\n    '+w.draft.replaceAll('\n','\n    ')+'\n\n':'')+q.stages.map((s,i)=>`### ${s.name}\n\n${w.notes[i]||''}\n\n`).join('')+`### Follow-up\n\n${w.final||''}\n\n[Reference](${q.url})`;
  });
  triggerDownload('mlquest-notes.md','# MLQuest practice notes\n\n'+[...notes,...decisions].join('\n\n'),'text/markdown;charset=utf-8');
  toast('Downloaded mlquest-notes.md');
@@ -171,6 +171,7 @@ function texEsc(s){
   .replace(/~/g,'\\textasciitilde{}')
   .replace(/\^/g,'\\textasciicircum{}')
   .replace(/→/g,'$\\to$')
+  .replace(/…/g,'...')
   .replace(/—/g,'---')
   .replace(/–/g,'--')
   .replace(/×/g,'$\\times$')
@@ -186,20 +187,26 @@ function texEsc(s){
 function buildLatexDoc(){
  const active=rounds.filter(q=>state.work[q.id]||state.saved.includes(q.id));
  const list=active.length?active:rounds;
- const cleanVerb=s=>String(s??'').replace(/\\end\{verbatim\}/g,'\\end {verbatim}');
+ const cleanVerb=s=>String(s??'').replaceAll('→','->').replaceAll('′',"'").replaceAll('≈','~').replaceAll('…','...').replace(/\\end\{verbatim\}/g,'\\end {verbatim}');
  const blocks=list.map(q=>{
   const w=state.work[q.id];
   const parts=[
    `\\section{${texEsc(q.title)}}`,
    `\\noindent\\textit{${texEsc(q.category)} $\\cdot$ ${texEsc(q.difficulty)} $\\cdot$ ${q.minutes} min}`,
-   `\\subsection*{Prompt}\n${richTexExport(q.prompt)}`
+   `\\subsection*{Scenario}\n${richTexExport(q.scenario)}`,
+   `\\subsection*{Prompt}\n${richTexExport(q.prompt)}`,
+   `\\subsection*{Think first}\n${richTexExport(q.brief.start)}`
   ];
+  if(q.brief.example){
+   const {input,output}=q.brief.example;
+   parts.splice(-1,0,`\\subsection*{Example}\n\\begin{verbatim}\n${cleanVerb(input)}\nExpected\n${cleanVerb(output)}\n\\end{verbatim}`);
+  }
   if(q.math&&q.math.trim()){
    parts.push(`\\subsection*{Key Formulation}\n${equationGroup(q.math,s=>'\\[\n'+s+'\n\\]')}`);
   }
   if(Array.isArray(q.progression)&&q.progression.length){
    const items=q.progression.map(st=>`  \\item \\textbf{${texEsc(st.stage)}}: ${richTexExport(st.summary)}`).join('\n');
-   parts.push(`\\subsection*{Brute-Force to SOTA Progression}\n\\begin{enumerate}\n${items}\n\\end{enumerate}`);
+   parts.push(`\\subsection*{How the Approach Evolves}\n\\begin{enumerate}\n${items}\n\\end{enumerate}`);
   }
   if(q.solution&&q.solution.trim()){
    parts.push(`\\subsection*{Worked Solution}\n${richTexExport(q.solution)}`);
@@ -305,8 +312,8 @@ function bank(filter=''){
 function search(placeholder,oninput){return `<label class="search row">${icon('search')}<input id="search" type="search" placeholder="${placeholder}" aria-label="${placeholder}" oninput="${oninput}"></label>`}
 function listBank(){
  const f=$('#filter').value,t=$('#track').value,d=$('#level').value,s=$('#search').value.trim().toLowerCase();
- const list=rounds.filter(q=>(!d||q.difficulty===d)&&(!t||q.category===tracks[t][0])&&(!f||({saved:state.saved.includes(q.id),started:state.work[q.id]&&!done(q),complete:done(q),new:!state.work[q.id]})[f])&&[q.prompt,q.title,q.scenario,q.category].join(' ').toLowerCase().includes(s));
- $('#results').innerHTML=`<p class="muted" role="status">${list.length} question${list.length===1?'':'s'}${list.length?'':' match these filters. Try another track or status.'}</p>`+list.map(q=>`<div class="qrow row panel"><button class="row" onclick="go('round/${q.id}')">${art(trackIndex(q.category),56)}<span><b>${esc(q.title)}</b><small>${esc(q.category)}${done(q)?' · Completed':state.work[q.id]?' · In progress':''}</small></span>${meta(q)}</button>${bookmark(q)}</div>`).join('')
+ const list=rounds.filter(q=>(!d||q.difficulty===d)&&(!t||q.category===tracks[t][0])&&(!f||({saved:state.saved.includes(q.id),started:state.work[q.id]&&!done(q),complete:done(q),new:!state.work[q.id]})[f])&&[q.title,q.prompt,q.scenario,q.category,q.brief.core,q.brief.start,...(q.brief.given||[]),...(q.brief.deliver||[])].join(' ').toLowerCase().includes(s));
+ $('#results').innerHTML=`<p class="muted" role="status">${list.length} question${list.length===1?'':'s'}${list.length?'':' match these filters. Try another track or status.'}</p>`+list.map(q=>`<div class="qrow row panel"><button class="row" onclick="go('round/${q.id}')">${art(trackIndex(q.category),56)}<span class="qb-preview"><b>${esc(q.title)}</b><span>${richText(q.brief.core)}</span><small>${esc(q.category)}${done(q)?' · Completed':state.work[q.id]?' · In progress':''}</small></span>${meta(q)}</button>${bookmark(q)}</div>`).join('')
 }
 const reportedDrills=['workers','leakage','cache','threshold','nucleus','packing','music','workers','grpo','experiment','pairs','disagreement','kmeans','experiment','rag','clone','music','pairs','ddp','regularization','ddp','clone','kmeans','nan','disagreement','eta','clone','eta','cache','music','self-improve','compress','eval-awareness','kmeans','debug-transformer','disagreement','music','regularization','clone','batchnorm','paper-critique','flash-attn','eval-awareness'];
 function notes(){

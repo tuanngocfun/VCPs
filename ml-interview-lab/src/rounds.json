@@ -5,8 +5,8 @@
     "category": "Foundations",
     "difficulty": "Medium",
     "minutes": 12,
-    "scenario": "A tutoring model writes a final numeric answer. An exact checker returns a single bit after generation.",
-    "prompt": "Frame reinforcement learning with verifiable rewards (RLVR) as a Markov decision process. Explain how one bit can train millions of parameters.",
+    "scenario": "An arithmetic tutor generates a solution one token at a time. An exact checker reads the final number and returns 1 for a correct answer or 0 otherwise. It gives no feedback on intermediate steps.",
+    "prompt": "Model this as a Markov decision process. Walk through one answer and explain how a single final score can change which tokens the model generates in future.",
     "stages": [
       {
         "name": "Define the episode",
@@ -64,6 +64,10 @@
       ],
       "correct": 2,
       "why": "Given the prefix, a fixed baseline multiplies a score whose conditional expectation is zero. A term that depends on the chosen action generally needs a correction."
+    },
+    "brief": {
+      "core": "The checker grades a completed answer, while the tutor makes a separate choice for every token.",
+      "start": "The tutor has written “12 + 7 =”. What information is available when it chooses the next token?"
     }
   },
   {
@@ -73,7 +77,7 @@
     "difficulty": "Hard",
     "minutes": 18,
     "scenario": "Your team fine-tunes a math tutor with an exact checker. Training a separate value network strains memory, but generating long answers is expensive.",
-    "prompt": "Compare clipped PPO with outcome-based GRPO. Work through one group and recommend a fair experiment.",
+    "prompt": "Choose between proximal policy optimization (PPO) and group relative policy optimization (GRPO) for the tutor. Compare how they use a final score, work through one group of answers and propose a fair test.",
     "stages": [
       {
         "name": "Locate the cost",
@@ -131,6 +135,10 @@
       ],
       "correct": 0,
       "why": "The raw product is −1. The clipped ratio is 0.8, giving −1.6. The minimum of the signed products is −1.6."
+    },
+    "brief": {
+      "core": "Two training methods use different evidence to decide whether a sampled answer was better than expected.",
+      "start": "If the tutor solves one problem correctly, what would help you judge whether that answer was better than expected?"
     }
   },
   {
@@ -140,7 +148,7 @@
     "difficulty": "Medium",
     "minutes": 14,
     "scenario": "A document assistant trained on 4,096 tokens must now find a clause near the end of a much longer contract.",
-    "prompt": "Compare positional encodings, derive the relative-position property of RoPE and tell the team what to test before expanding context.",
+    "prompt": "Compare ways to encode word order. Show how rotary position embeddings (RoPE) affect the attention score between two tokens, then design a test for finding clauses beyond the training length.",
     "stages": [
       {
         "name": "Place the signal",
@@ -198,6 +206,10 @@
       ],
       "correct": 3,
       "why": "The query and key rotations combine through the difference between indices. A common shift leaves every such difference unchanged."
+    },
+    "brief": {
+      "core": "The assistant needs to distinguish where words occur and how far apart they are when a contract gets longer.",
+      "start": "If the same clause moves 500 tokens later, which positions change and which distances stay the same?"
     }
   },
   {
@@ -207,7 +219,7 @@
     "difficulty": "Hard",
     "minutes": 16,
     "scenario": "A factory camera model trains on several devices. One camera sees much brighter images, and small local batches make the running estimates unstable.",
-    "prompt": "Derive synchronized BatchNorm from local data and explain why averaging device variances gives the wrong answer.",
+    "prompt": "Derive the mean and variance for one channel across devices. Explain the error in averaging local variances and how synchronized BatchNorm should behave at inference.",
     "stages": [
       {
         "name": "Choose axes",
@@ -265,6 +277,10 @@
       ],
       "correct": 1,
       "why": "The global sum is 10 across four observations. Giving each device equal weight would incorrectly yield 5."
+    },
+    "brief": {
+      "core": "Every device sees part of the batch, but the training step needs statistics for the whole batch.",
+      "start": "If one camera reports 0 and 0 while another reports 6, how much variation is there within each camera and across both?"
     }
   },
   {
@@ -274,7 +290,7 @@
     "difficulty": "Easy",
     "minutes": 10,
     "scenario": "A retailer’s digit recognizer achieves nearly perfect training accuracy. Error on newly opened stores keeps rising after epoch six.",
-    "prompt": "Build a short list of regularizers, choose an intervention and explain what would change your diagnosis.",
+    "prompt": "Investigate the rise in new-store error. Compare possible ways to reduce overfitting, choose one experiment and say which outcome would change your diagnosis.",
     "stages": [
       {
         "name": "Check the split",
@@ -332,6 +348,10 @@
       ],
       "correct": 2,
       "why": "Repeated selection uses validation feedback. Preserve an untouched test set to estimate performance after those decisions."
+    },
+    "brief": {
+      "core": "Two explanations fit the symptoms. The model may be memorizing training images, or the new stores may look different.",
+      "start": "Which two sets of images would you compare at epochs six and ten to tell those explanations apart?"
     }
   },
   {
@@ -399,6 +419,10 @@
       ],
       "correct": 1,
       "why": "The intended threshold is in ordinary gradient units. Unscale after accumulating the complete update and before clipping."
+    },
+    "brief": {
+      "core": "A loss reported as NaN tells you training failed, but the first invalid number may have appeared much earlier in the step.",
+      "start": "If you could rerun the last good step and the failing step, what would you need to save to reproduce both?"
     }
   },
   {
@@ -407,41 +431,44 @@
     "category": "Coding",
     "difficulty": "Medium",
     "minutes": 17,
-    "scenario": "A character model trained on help-desk tickets reaches near-zero validation loss. Its generated text immediately falls apart.",
-    "prompt": "Audit this training sketch. It uses identical input and target slices and applies a full softmax over every attention row. Explain two independent failure modes and write a regression test.",
+    "scenario": "Your team trains a help-desk autocomplete model one character at a time. Its validation loss is almost zero, yet it cannot finish a familiar sentence when typing live. During training the model receives a whole line at once. During generation it only gets the text typed so far.",
+    "prompt": "Audit the two functions below. Find two ways the model can see the answer during training, repair both, and write a regression test that works before any training.",
     "stages": [
       {
-        "name": "Trace the labels",
-        "ask": "Does the model shift labels internally?",
-        "context": "No. It returns raw logits shaped \\(B \\times T \\times V\\). There is no padding in this example.",
-        "task": "Construct one training window from the four characters A B C D. State exactly what the output at index one predicts.",
+        "name": "Check the grading labels",
+        "ask": "Does the model shift the targets before computing loss?",
+        "context": "No. The caller pairs each output row directly with the label at the same index. Count positions from zero, so B is at index one.",
+        "task": "For ABCD, write three columns showing the input character, the current label and the intended label. Explain how a copy operation could obtain a low loss.",
         "hints": [
-          "Map each output row to a conditional distribution.",
-          "How many characters does a window with three targets require?",
-          "A model allowed to see B can trivially emit B. What should its target be?"
-        ]
+          "Read the two slices in the sketch literally. Which character does `[:-1]` exclude?",
+          "At position zero the model has already seen A. Predicting A earns credit under the current labels.",
+          "Use the first three characters as inputs. Start the three targets one position later and verify the final target is D."
+        ],
+        "notesPrompt": "What does the loss compare against the prediction made at B?"
       },
       {
-        "name": "Block the leak",
-        "ask": "Do we have to build an attention mask by hand?",
-        "context": "Yes. Scores have shape \\(B \\times H \\times T \\times T\\). Rows are query positions.",
-        "task": "Specify scaling, permitted key columns and the axis of normalization. Explain where to apply the mask.",
+        "name": "Audit what each row sees",
+        "ask": "Is attention already causal anywhere outside this function?",
+        "context": "No other mask is applied. You own the attention function used at every layer. Queries and keys cover the same three input positions.",
+        "task": "Assume the labels are now correct. Draw a 3-by-3 table of allowed query–key pairs. Show how the broken model could still read C while predicting it, then implement the mask.",
         "hints": [
-          "For query zero, enumerate legal key positions.",
-          "What score exponentiates to zero?",
-          "Changing probabilities after normalization can leave the denominator dependent on future keys."
-        ]
+          "Complete the first row for a customer who has typed only A.",
+          "In query row i, mark each key j that lies strictly in the future.",
+          "Set those logits to negative infinity before normalizing across keys. Otherwise the normalization can still depend on future scores."
+        ],
+        "notesPrompt": "Circle the visible columns for each row. Where could the answer slip through?"
       },
       {
-        "name": "Prove the fix",
-        "ask": "Can the test turn off dropout and caching?",
-        "context": "Yes. Inputs have at least two positions and vocabulary size at least two.",
-        "task": "Write a test insensitive to model quality. Then name one issue it cannot detect.",
+        "name": "Prove both repairs",
+        "ask": "Can I disable dropout and the generation cache for the test?",
+        "context": "Yes. Use evaluation mode, no cache, at least two positions and a vocabulary of at least two characters. The model can have random weights.",
+        "task": "Write the causality check at several prefix lengths. Give a second small assertion for label alignment, and explain why the first check alone could pass with the old labels.",
         "hints": [
-          "Keep a prefix identical in two examples.",
-          "Change only future characters and compare output logits before the cut.",
-          "A model that copies its current token may still pass a causality test."
-        ]
+          "Consider two lines whose beginning is identical but whose final characters differ.",
+          "Compare earlier raw logits rather than sampled completions. A correct model can still change its later predictions.",
+          "For each cut, vary only `x[:, cut:]` and compare logits before the cut with a numerical tolerance. Separately inspect the target IDs produced for ABCD."
+        ],
+        "notesPrompt": "Which inputs will you change? Which output positions must stay fixed?"
       }
     ],
     "solution": "With a three-token input A, B, C the targets are B, C, D. Output row one sees A and B and predicts C. Identical slices teach copying. Shift exactly once. Preserve alignment by flattening the batch and time dimensions of logits and targets consistently.\n\nA shifted label alone leaves the second shortcut. The target for many positions is already present one column to the right. Scale query–key dot products by the square root of the head dimension, set entries above the diagonal to negative infinity before softmax, and normalize over keys. Apply the constraint at every layer and check for other paths across positions.\n\nWith dropout and caching disabled, mutate the suffix at several cut points. Earlier logits must remain unchanged within numerical tolerance. Separately assert label alignment using a known window. Compare cached generation with full-prefix predictions and verify the training sampling path uses only the last visible position.",
@@ -466,6 +493,38 @@
       ],
       "correct": 3,
       "why": "The current input token is visible when predicting the following one. Keys strictly to its right are future information."
+    },
+    "brief": {
+      "core": "To predict the next character, each position must have the right target and see only information available at generation time.",
+      "start": "Replace C with X in the training window. At index 1, what should change?",
+      "given": [
+        "A batch of `B` windows has shape `[B, T+1]`. Each entry is a token ID. There is no padding or internal label shift.",
+        "`model(x)` returns logits `[B, T, V]` over `V` possible characters. Each input position produces one prediction.",
+        "Queries, keys and values have shape `[B, H, T, D]` for `H` heads of width `D`. Row `i` in the attention matrix reads key columns `j`."
+      ],
+      "deliver": [
+        "Repair `loss(model, window)` and `attention(q, k, v)` using PyTorch. Keep the output shapes unchanged.",
+        "Write `check_causal(model, x, vocab)` to detect future information changing an earlier prediction. Test label alignment separately."
+      ],
+      "example": {
+        "input": "window = [A, B, C, D]\nobserved prefix = [A, B]",
+        "output": "at index 1, target = C\nvisible keys = [0, 1]\nchanging C must leave logits[1] unchanged",
+        "why": "C is the answer used for grading. At the moment the model predicts it, only A and B have been typed. If the future changes, the grade may change but the earlier prediction must stay fixed."
+      },
+      "starter": "import torch\nimport torch.nn.functional as F\n\n# Reproduce the training bug, then repair both functions.\ndef loss(model, window):\n    x = window[:, :-1]\n    y = window[:, :-1]\n    z = model(x)\n    return F.cross_entropy(z.flatten(0, 1), y.flatten())\n\ndef attention(q, k, v):\n    scores = q @ k.transpose(-2, -1) / q.size(-1)**0.5\n    return scores.softmax(-1) @ v\n\n@torch.no_grad()\ndef check_causal(model, x, vocab):\n    raise NotImplementedError",
+      "check": {
+        "correct": 2,
+        "options": [
+          "Only the logits",
+          "Both",
+          "Only the target"
+        ],
+        "feedback": [
+          "The logits predict what comes after AB. Has the model seen X yet?",
+          "The target can change. Check which characters are visible at prediction time.",
+          "The label changes from C to X. With the same prefix AB and dropout off, the prediction must stay the same."
+        ]
+      }
     }
   },
   {
@@ -474,41 +533,44 @@
     "category": "Coding",
     "difficulty": "Medium",
     "minutes": 16,
-    "scenario": "A museum wants text search over its image archive. Each training row contains an image and its short catalog description.",
-    "prompt": "Implement a symmetric contrastive loss using negatives from the minibatch. Explain what changes when a description applies to several images.",
+    "scenario": "A museum visitor searches for “bronze horse” and gets a marble vase. Curators also want to start from a photograph and find the right catalog description. You have one encoder for images and one for text. They turn each item into a vector, but the two collections still need to line up.",
+    "prompt": "Write a PyTorch loss that rewards the correct image–caption pair in both search directions. Use the other items in the batch as alternatives, then explain how to handle several valid matches.",
     "stages": [
       {
-        "name": "Define a match",
-        "ask": "Are rows aligned, and do embeddings have a common dimension?",
-        "context": "Yes. Each encoder emits \\(B \\times D\\) vectors. Begin with a unique positive pair per row.",
-        "task": "Construct the score matrix. Explain how the embedding norm could distort retrieval.",
+        "name": "Draw the match table",
+        "ask": "Should a longer vector automatically give an item a higher rank?",
+        "context": "No. A positive rescaling of an embedding must leave its similarities unchanged. The two encoders produce vectors with the same number of features.",
+        "task": "Sketch the two-by-two example. Put images on rows and captions on columns. Write the operation that builds this table for a full batch, and predict its shape.",
         "hints": [
-          "Choose one scalar score per image and text pair.",
-          "The required shape is \\(B \\times B\\).",
-          "Separate directional similarity from vector length."
-        ]
+          "One cell compares a single photo with a single caption. D counts features, not candidates.",
+          "To preserve only the direction, divide each row by its own length.",
+          "Multiply the normalized image matrix by the transpose of the normalized text matrix. Divide each resulting score by the temperature."
+        ],
+        "notesPrompt": "Label each cell with an image ID and a caption ID. Mark the matching cells."
       },
       {
-        "name": "Write the loss",
-        "ask": "Should users be able to search in both directions?",
-        "context": "Yes. Use temperature \\(0.1\\) and weight both directions equally.",
-        "task": "Map both directions to ordinary classification. Predict the loss if all scores tie.",
+        "name": "Score both searches",
+        "ask": "How should I combine image search and caption search?",
+        "context": "Give every query equal weight within a direction, then average the two directional losses. Use a default temperature of 0.1. The tiny example overrides it with 1.0.",
+        "task": "Implement the loss. Explain which class index is correct for row i in each direction. Predict the scalar result if every score in a batch of size B is identical.",
         "hints": [
-          "In each row, which column holds the correct match?",
-          "Swap rows and columns for the reverse task.",
-          "A uniform classifier assigns probability \\(1/B\\) to every match."
-        ]
+          "Treat finding the caption as choosing one class among B possibilities.",
+          "Reverse the query direction by exchanging rows and columns. Matching indices still agree.",
+          "Use integer targets from 0 through B − 1 in both cross-entropies. With tied scores each target has probability 1/B, so its negative log probability is the same for every query."
+        ],
+        "notesPrompt": "Which axis contains the alternatives for each search? How would a tie affect the loss?"
       },
       {
-        "name": "Break a false negative",
-        "ask": "What if several rows refer to the same exhibit?",
-        "context": "The archive provides an exhibit ID and accepts any matching item.",
-        "task": "Propose a multi-positive loss. Explain how to test whether duplicates affected the model.",
+        "name": "Handle more than one correct answer",
+        "ask": "If two photos show the same exhibit, does either count as a hit?",
+        "context": "Yes. Each row has an exhibit ID. A visitor is satisfied by any result with the requested ID. The original row pairing is no longer the only acceptable answer.",
+        "task": "For exhibit IDs [7, 7, 9], identify the valid captions for image zero. Explain which valid pair a one-match loss penalizes. Propose a revised objective and one evaluation check.",
         "hints": [
-          "Build a boolean matrix using IDs.",
-          "Separate positive mass from the normalizer over all candidates.",
-          "Compare recall by query on exhibits with one versus many valid matches."
-        ]
+          "Imagine a second photograph of the bronze horse from another angle.",
+          "Compare the exhibit ID for each query with the IDs of all its candidates. Keep all matches.",
+          "Add up the probability given to the valid set before taking the negative log. Evaluate retrieval separately for exhibits with one versus several matches."
+        ],
+        "notesPrompt": "Mark every acceptable cell for exhibit 7. What would a good ranking look like?"
       }
     ],
     "solution": "Normalize each encoder output along its feature axis. Multiply the image matrix by the transposed text matrix and divide by a positive temperature. Lower temperatures make a given similarity gap more decisive. For aligned pairs the diagonal is correct in both directions. Average cross-entropy over the score matrix and its transpose using integer labels from zero to \\(B - 1\\).\n\nIf all scores are identical each correct probability is \\(1/B\\), so the symmetric loss is \\(\\log B\\). A batch of one provides no negatives. Building all similarities costs \\(O(B^2 D)\\) operations and \\(O(B^2)\\) score storage.\n\nWhen several matches are valid, a diagonal-only target penalizes genuine matches. For an any-match objective, subtract the log-sum-exp over matching scores from the log-sum-exp over all candidates, then average in both directions. This can concentrate on one easy match. If every match matters, use a target distribution over all positives. Validate recall at a fixed cutoff and keep exhibits disjoint across splits.",
@@ -533,6 +595,38 @@
       ],
       "correct": 0,
       "why": "Both scores are divided by temperature. Halving that denominator doubles the difference between their logits."
+    },
+    "brief": {
+      "core": "Each image must pick its caption from the batch, and each caption must pick its image. A single number should measure how well both searches work.",
+      "start": "With two images and two captions, how many scores do you need to compare every possible pair?",
+      "given": [
+        "`image` and `text` are floating-point tensors of shape `[B, D]` on the same device. Each row is a nonzero D-dimensional vector.",
+        "Initially image `i` matches only caption `i`. Use cosine similarity and a positive temperature `tau` that controls how strongly score differences count.",
+        "Reject different shapes, fewer than two pairs or nonpositive temperature with `ValueError`."
+      ],
+      "deliver": [
+        "Implement `symmetric_loss(image, text, tau=0.1)`. Return one differentiable scalar, weighting both directions equally.",
+        "Check a batch where all scores tie. Describe how you would change the targets for repeated exhibit IDs. You only need to code the one-match version."
+      ],
+      "example": {
+        "input": "image = [[2., 0.], [0., 3.]]\ntext  = [[1., 0.], [0., 1.]]\ntau = 1.0",
+        "output": "scores = [[1., 0.], [0., 1.]]\nloss ≈ 0.31326",
+        "why": "Each matching pair points in the same direction. The other pairs are perpendicular. Even with the right ranking, softmax leaves a little probability on the wrong match, so the loss is positive."
+      },
+      "starter": "import torch\nimport torch.nn.functional as F\n\ndef symmetric_loss(image, text, tau=0.1):\n    # Return a scalar that supports loss.backward().\n    raise NotImplementedError",
+      "check": {
+        "correct": 1,
+        "options": [
+          "2",
+          "4",
+          "8"
+        ],
+        "feedback": [
+          "That counts just the matches. Each image also needs an alternative.",
+          "Each image has two candidate captions. You can read the same four scores by row or by column.",
+          "The reverse search reads the same pairs in the opposite direction."
+        ]
+      }
     }
   },
   {
@@ -541,41 +635,44 @@
     "category": "Coding",
     "difficulty": "Hard",
     "minutes": 20,
-    "scenario": "Short customer tickets leave most of each training row as padding. You need better utilization while preserving the objective for independent examples.",
-    "prompt": "Pack variable-length token sequences into rows of length ten and describe the attention and label masks needed for causal training.",
+    "scenario": "A support team trains a next-token model on short customer tickets. Four tickets occupy forty token slots, but only twenty contain text. The team would like to share rows without letting one customer’s conversation affect another customer’s predictions.",
+    "prompt": "Write a deterministic function that packs whole tickets into fixed-size rows. Return the original ticket indices, then explain how to train on the packed rows without crossing ticket boundaries.",
     "stages": [
       {
-        "name": "Set the contract",
-        "ask": "May I reorder, split or discard examples?",
-        "context": "Reordering is fine. Keep each example intact, reject oversize or empty inputs and count any special tokens in its length.",
-        "task": "State the optimization goal, inputs and invariants. Find a lower bound for lengths 4, 4, 6, 6.",
+        "name": "Count slots and identify tickets",
+        "ask": "Do separators take extra space, and can a ticket be split across rows?",
+        "context": "All special tokens are already included in the lengths. Add no separators. A ticket must fit completely within one row.",
+        "task": "For lengths [4, 4, 6, 6] and capacity 10, calculate a lower bound on the row count. Draw one layout that reaches it and compare its padding with one ticket per row.",
         "hints": [
-          "Imagine all tokens could be poured into one stream.",
-          "Each row has ten slots.",
-          "Check that a packing meeting the bound actually exists."
-        ]
+          "Count all real tokens before deciding which ones go together.",
+          "Divide by the row capacity and round up. This gives a limit that no valid placement can beat.",
+          "Try pairing a six-token ticket with a four-token ticket. Check that each of the four indices appears once."
+        ],
+        "notesPrompt": "Count useful tokens and unused slots before and after grouping."
       },
       {
-        "name": "Build a heuristic",
-        "ask": "Do we need proof of optimality?",
-        "context": "A clear deterministic heuristic is enough. Return groups of original indices so we can reconstruct examples.",
-        "task": "Trace first-fit decreasing on the example. Give worst-case runtime and a test that catches dropped duplicates.",
+        "name": "Implement the placement rule",
+        "ask": "If two rows both have space, which one wins?",
+        "context": "Use the earliest row that fits, even if a later one would leave less space. Break equal-length ties by original index. The result must be reproducible.",
+        "task": "Trace the row capacities after each insertion for [4, 4, 6, 6]. Implement the function. Give its worst-case runtime and test that repeated tickets never disappear.",
         "hints": [
-          "Sort indices rather than mutating the token lists.",
-          "Keep the remaining space for each existing row.",
-          "Place each sequence exactly once, opening a row only when no earlier row fits."
-        ]
+          "Sorting only the lengths loses the mapping back to the tickets.",
+          "Keep two lists in sync, one for the indices in each row and another for its remaining space.",
+          "Scan free capacities until the first fit, subtract that ticket’s length and stop scanning. Verify the flattened result sorts to every integer from 0 to n − 1."
+        ],
+        "notesPrompt": "After placing each ticket, note its original ID and the free slots in each row."
       },
       {
-        "name": "Protect boundaries",
-        "ask": "Should the next ticket see the previous one?",
-        "context": "No. Training should match unpacked examples under a mean over valid target tokens.",
-        "task": "Specify causal visibility, positions and labels across a join. Design an equivalence test.",
+        "name": "Keep the conversations separate",
+        "ask": "What must match if we compare packed training with separate tickets?",
+        "context": "With dropout off, the valid logits and the mean loss over all valid target tokens should agree up to numerical tolerance. Positions restart for each independent ticket.",
+        "task": "Join [A, B, C] and [D, E] in one row. Which keys may D read? Does C predict D? List the valid targets and suggest a test that detects information flowing across tickets.",
         "hints": [
-          "EOS alone can still be attended to.",
-          "What label would the final token predict if you globally shifted the packed row?",
-          "For valid queries, compare segment IDs and sequence order. Test by changing an earlier segment."
-        ]
+          "First write each ticket’s next-token examples separately. Joining the tickets must not introduce a new example.",
+          "The usual causal rule permits all earlier positions, including those in the previous ticket.",
+          "Require the same segment and an earlier or equal key position. Ignore labels that cross a boundary. Change A, B and C and compare the second ticket’s logits."
+        ],
+        "notesPrompt": "Write down each next-token pair. Does any pair cross the seam?"
       }
     ],
     "solution": "Minimize rows subject to capacity and exactly one placement per example. For lengths \\(4, 4, 6, 6\\) the total is \\(20\\), so at least two rows are needed. Sorting by decreasing length places the two sixes in separate rows. Each four fills one gap. This meets the lower bound here. First-fit decreasing is a heuristic for general inputs.\n\nSorting costs \\(O(n \\log n)\\). Scanning earlier rows makes the worst case \\(O(n^2)\\) with \\(O(n)\\) extra bookkeeping. Verify the flattened list of indices is a permutation of all input indices and each row fits. Concatenate examples within groups, pad remaining slots and keep per-token segment IDs and local position IDs.\n\nA valid query may see keys in its own segment up through itself. Reset positions for each example. Exclude padding and cross-boundary targets from loss. With a single global target shift, the last token of each segment has no in-segment successor. Preserve valid EOS predictions. Use a variable-length kernel or an explicit block mask with safe handling for padded rows. Compare valid logits, total loss and gradients to separate examples with dropout disabled and the same global token denominator.",
@@ -600,6 +697,39 @@
       ],
       "correct": 3,
       "why": "The examples contribute two and three targets. A global shift would create an unwanted sixth target across the join."
+    },
+    "brief": {
+      "core": "Packing saves padding by sharing space. Each ticket must still behave like a separate training example.",
+      "start": "Now reduce capacity to four. Which ticket IDs can share a row?",
+      "given": [
+        "`sequences` is a list of token lists. Length includes any end-of-sequence token already present. `capacity` is a positive integer, default 10.",
+        "Reordering is allowed. Each ticket stays intact. Raise `ValueError` for invalid capacity or any ticket with zero tokens or more tokens than capacity. An empty batch returns `[]`.",
+        "Use first-fit decreasing. Process longer tickets first, keep original order for ties, and try existing rows from first to last."
+      ],
+      "deliver": [
+        "Implement `pack_indices(sequences, capacity=10)` returning a list of rows of original zero-based indices. Open a new row only if none fits.",
+        "Test capacity and exactly-once placement. State worst-case time and space. No proof of global optimality is needed.",
+        "Describe attention, positions and next-token targets at a join. You only need to code the grouping function."
+      ],
+      "example": {
+        "input": "sequences = [[1, 2], [1, 2], [7, 8, 9]]\ncapacity = 5",
+        "output": "[[2, 0], [1]]",
+        "why": "The first row contains five tokens. Both copies of [1, 2] survive because the result tracks their different input indices. The second row leaves three slots free."
+      },
+      "starter": "def pack_indices(sequences, capacity=10):\n    # Return rows of input indices, not token IDs.\n    raise NotImplementedError",
+      "check": {
+        "correct": 2,
+        "options": [
+          "2 and 0",
+          "2 and 1",
+          "0 and 1"
+        ],
+        "feedback": [
+          "Ticket 2 takes three slots. Can ticket 0 fit in the one that remains?",
+          "Ticket 1 is two tokens long. How many slots are free after placing ticket 2?",
+          "The two short tickets have different IDs. Their lengths add up to four, so they fit together."
+        ]
+      }
     }
   },
   {
@@ -608,46 +738,49 @@
     "category": "Coding",
     "difficulty": "Easy",
     "minutes": 12,
-    "scenario": "A workflow editor must duplicate an experiment graph so an analyst can change the copy without altering the original. Several nodes can share the same display name.",
-    "prompt": "Implement a deep copy of every node reachable from a starting node. Preserve cycles, shared children and edge order.",
+    "scenario": "An analyst clicks Duplicate on an experiment workflow. Two steps named “box” collapse into one, and editing the copy changes the original run. You own the copy operation.",
+    "prompt": "Write `clone(start)` in Python. Return a new root that preserves the reachable graph, including cycles, and shares no mutable nodes or neighbor lists with the original.",
     "stages": [
       {
-        "name": "Define identity",
-        "ask": "Are node labels unique, and what is mutable?",
-        "context": "Labels are immutable strings and may repeat. Nodes have identity equality and hashing. Each owns a mutable list of outgoing neighbors.",
-        "task": "Explain what counts as a correct clone for a self-loop and two references to the same child.",
+        "name": "Draw the expected copy",
+        "ask": "Does the editor use names as unique IDs?",
+        "context": "Only object identity matters. Nodes use Python’s default identity comparison and hashing. A string name can be reused.",
+        "task": "Draw the three copied objects. Mark the arrow that closes the cycle and the two arrows that meet at the same child.",
         "hints": [
-          "Try drawing one vertex pointing to itself.",
-          "Count how many objects should exist for one shared child.",
-          "An identical label does not imply the same object."
-        ]
+          "Start with a blank node for R. Count the original objects you can reach from it.",
+          "U and V display the same text. Would merging them preserve both outgoing lists?",
+          "Give U and V distinct copies. The edge from V to U must end at the very object already used for R’s first child."
+        ],
+        "notesPrompt": "Give each object its own ID. Which arrows share a destination?"
       },
       {
-        "name": "Traverse",
-        "ask": "Could the graph be deeper than the Python recursion limit?",
-        "context": "Yes. The input may also be `None`.",
-        "task": "Write an iterative traversal. State precisely when a clone must become discoverable.",
+        "name": "Copy every edge once",
+        "ask": "Can I rely on recursion, or assume an empty workflow has a root?",
+        "context": "An empty workflow passes `None`. Some jobs form very long chains, so use a loop. Two outgoing edges can have the same destination.",
+        "task": "Implement `clone`. Explain what happens when an edge points back to a node you have already started copying.",
         "hints": [
-          "Keep a queue of originals whose outgoing edges remain to be copied.",
-          "A visited set can detect a cycle. What else do you need to rebuild that edge?",
-          "Register a new node before placing any of its edges."
-        ]
+          "Separate discovering a node from filling in its neighbors. Which can safely happen first?",
+          "Keep a queue of originals with unfinished edges. What information would a plain visited set lose?",
+          "Record each original and its fresh copy before queuing it. For every outgoing edge append the destination’s recorded copy, even on a repeat visit."
+        ],
+        "notesPrompt": "When R comes up a second time, what must already exist?"
       },
       {
-        "name": "Verify",
-        "ask": "Can parallel edges and back edges occur together?",
-        "context": "Yes. A points to B twice and B points to A. Both labels are identical.",
-        "task": "Give assertions for aliasing, independence and cycle preservation. Bound cost.",
+        "name": "Test identity and isolation",
+        "ask": "What should a self-loop or duplicate edge look like after copying?",
+        "context": "A self-loop should point to the new object itself. If A lists B twice, keep both entries in their original positions.",
+        "task": "Write assertions for the example, then mutate the copy. Give time and space costs in terms of reachable nodes \\(V\\) and edges \\(E\\).",
         "hints": [
-          "Compare object identities rather than display text.",
-          "Changing the clone’s neighbor list must leave the original intact.",
-          "Each source node is dequeued once. How often is an edge read?"
-        ]
+          "Use `is` for an object and `==` for a name. Choose an assertion that a label-based copy would fail.",
+          "Follow two paths to U′. Both should reach one object. Clear the copied neighbor list and check the source.",
+          "Each original enters the queue once and each outgoing entry is read once. Separate the \\(O(V)\\) working storage from the new nodes and edges."
+        ],
+        "notesPrompt": "Which identity checks would catch an extra copy? Which mutation would expose a shared list?"
       }
     ],
     "solution": "Maintain a map from original object to a unique fresh node. Install the start clone before traversing any neighbors. Process originals in a queue. For each outgoing edge, allocate and enqueue the destination only on first discovery. Append the mapped destination on every edge, including repeats. Early registration makes a self-loop resolve immediately.\n\nFor two equally named nodes A and B with A pointing twice to B, the two cloned neighbor references must be identical to each other and distinct from both original B and cloned A. Following the back edge must yield cloned A. Mutate the copy’s list and assert the source list is unchanged.\n\nWith expected constant-time dictionary operations the traversal costs \\(O(V + E)\\) time over reachable nodes and \\(O(V)\\) auxiliary space. The output itself needs \\(O(V + E)\\) space. If node payloads contain mutable objects, define whether their sharing must also be preserved.",
     "math": "",
-    "code": "from collections import deque\n\nclass Node:\n    def __init__(self, name):\n        self.name = name\n        self.neighbors = []\n\ndef clone(start):\n    if start is None:\n        return None\n    copies = {start: Node(start.name)}\n    pending = deque([start])\n    while pending:\n        node = pending.popleft()\n        for other in node.neighbors:\n            if other not in copies:\n                copies[other] = Node(other.name)\n                pending.append(other)\n            copies[node].neighbors.append(copies[other])\n    return copies[start]",
+    "code": "from collections import deque\n\nclass Node:\n    def __init__(self, name):\n        self.name = name\n        self.neighbors = []\n\ndef clone(start):\n    if start is None:\n        return None\n    copies = {start: Node(start.name)}\n    pending = deque([start])\n    while pending:\n        node = pending.popleft()\n        for other in node.neighbors:\n            if other not in copies:\n                copies[other] = Node(other.name)\n                pending.append(other)\n            copies[node].neighbors.append(copies[other])\n    return copies[start]\n\ndef check_clone():\n    r, u, v = Node(\"start\"), Node(\"box\"), Node(\"box\")\n    r.neighbors, u.neighbors, v.neighbors = [u, v], [r], [u]\n    copy = clone(r)\n    a, b = copy.neighbors\n    assert a.name == b.name == \"box\" and a is not b\n    assert {copy, a, b}.isdisjoint({r, u, v})\n    assert a.neighbors == [copy] and b.neighbors == [a]\n    copy.neighbors.clear()\n    assert r.neighbors == [u, v]\n    r.neighbors = [r, u, u]\n    again = clone(r)\n    assert again.neighbors[0] is again\n    assert again.neighbors[1] is again.neighbors[2]\n    assert clone(None) is None",
     "follow": "What if two requested starting nodes share a descendant?",
     "reply": "Use one memo across all starting nodes, seeding each unseen root exactly once. Return mapped roots in input order. Independent traversals with fresh memos would duplicate their shared subgraph.",
     "rubric": [
@@ -667,6 +800,37 @@
       ],
       "correct": 1,
       "why": "Clone the root, both distinct children and the single shared leaf once each. Labels do not determine node identity."
+    },
+    "brief": {
+      "core": "A node is a particular object. Its name is just the text the editor displays.",
+      "start": "You already copied R’s two neighbors. Which node should V′ point to?",
+      "given": [
+        "Each `Node` has a string `name` and an ordered list of outgoing `neighbors`. Different objects may have the same name.",
+        "The graph can contain loops and repeated edges. A path may be too deep for recursive Python calls."
+      ],
+      "deliver": [
+        "Return `None` for a missing start. Otherwise create one fresh node per reachable object.",
+        "Preserve names, edge order and repeated references. Give a test that would catch accidental sharing with the original."
+      ],
+      "example": {
+        "input": "R → [U, V]    U → [R]    V → [U]\nU.name = V.name = 'box'",
+        "output": "R′ → [U′, V′]    U′ → [R′]    V′ → [U′]\nU′ is not V′",
+        "why": "There are three new objects. V′ must point to the same U′ that R′ already points to. The letters identify objects in the drawing."
+      },
+      "starter": "class Node:\n    def __init__(self, name):\n        self.name = name\n        self.neighbors = []\n\ndef clone(start):\n    # Return the new root, or None.\n    raise NotImplementedError\n\nr, u, v = Node(\"start\"), Node(\"box\"), Node(\"box\")\nr.neighbors = [u, v]\nu.neighbors = [r]\nv.neighbors = [u]",
+      "check": {
+        "correct": 0,
+        "options": [
+          "The existing U′",
+          "The original U",
+          "A second copy of U"
+        ],
+        "feedback": [
+          "Both paths to U should still meet at one object in the copy.",
+          "That would leave an edge back into the original graph.",
+          "A second copy would split one shared node into two."
+        ]
+      }
     }
   },
   {
@@ -675,46 +839,49 @@
     "category": "Coding",
     "difficulty": "Hard",
     "minutes": 22,
-    "scenario": "A training service calls several remote judges per answer. Slow or unavailable judges can stall the entire rollout queue.",
-    "prompt": "Implement concurrent weighted scoring with bounded parallelism, a timeout and explicit partial-failure semantics. Explain what changes when an essential judge fails.",
+    "scenario": "A tutoring service sends one draft answer to several remote judges. One checks style, another checks arithmetic, and a third checks coverage. A stalled judge can freeze the training queue. Counting the missing reply as a zero can also punish a good answer.",
+    "prompt": "Implement `async def score(judges, answer)`. Run up to three checks at once and return the weighted mean of usable replies together with the names of judges that failed.",
     "stages": [
       {
-        "name": "Define failure",
-        "ask": "What weights, scores and missing-data policy are allowed?",
-        "context": "A small list of optional judges has unique names and positive finite weights summing to one. Scores are finite numbers from zero to one. Renormalize successful weights and flag failures.",
-        "task": "Predict the result for weights 0.6, 0.3, 0.1 with scores 0.5, timeout, 1. Distinguish an actual zero from total failure.",
+        "name": "Separate zero from missing",
+        "ask": "Which replies belong in the weighted mean?",
+        "context": "A reply is a finite numerical score from 0 through 1. Reject invalid values and expected transport failures. Return `None` if every check fails.",
+        "task": "Compute the example by hand. Change the coverage score to zero, then change it to a timeout. Which result changes and why?",
         "hints": [
-          "Compute the weighted numerator over replies that arrived.",
-          "How much weight is still available?",
-          "What return value could express that no measurement exists?"
-        ]
+          "Make one row per judge. Mark whether the judge measured anything.",
+          "A valid zero adds nothing to the numerator, but its weight stays in the denominator.",
+          "For a zero, divide 0.3 by 0.7. For a second timeout, divide 0.3 by 0.6. Keep the failed names in both cases."
+        ],
+        "notesPrompt": "For each judge, write its weighted contribution and how much weight counts."
       },
       {
-        "name": "Control concurrency",
-        "ask": "Are the calls cooperative async I/O, and where does the timeout start?",
-        "context": "Yes. Limit active calls to four. Give each active call two seconds. Record expected transport failures. Caller cancellation must propagate.",
-        "task": "Write the worker wrapper and orchestration in Python. What can still delay the result?",
+        "name": "Bound the overlapping calls",
+        "ask": "When does the two-second clock start for the fourth judge?",
+        "context": "Start its timeout only after one of the first three active checks frees a slot. Parent cancellation must stop the job. The two seconds apply to each admitted judge.",
+        "task": "Write the async function. Let a single expected failure return a missing result while the remaining judges complete.",
         "hints": [
-          "Use a shared admission limit.",
-          "Catch expected errors inside the individual worker.",
-          "Preserve the difference between a timeout and cancellation of the outer job."
-        ]
+          "Calling and awaiting each judge in a loop would serialize the requests. What work can overlap?",
+          "Give all workers one shared admission limit. Acquire a slot before starting a timeout around the individual call.",
+          "Use `asyncio.Semaphore(3)`, `asyncio.wait_for` inside the slot, and `asyncio.gather` to keep input order. Catch only expected failures in the worker."
+        ],
+        "notesPrompt": "Mark when the fourth judge can start. When should its deadline expire?"
       },
       {
-        "name": "Audit bias",
-        "ask": "Does a judge’s availability depend on the answer?",
-        "context": "One judge times out disproportionately on long answers. The next release will add a mandatory correctness check.",
-        "task": "Explain how missingness affects optimization. Design a stricter production policy and tests.",
+        "name": "Test the failure policy",
+        "ask": "Could the missing judge change which answers get rewarded?",
+        "context": "The arithmetic judge times out more often on long responses. In the next release that judge will be required for training.",
+        "task": "Show how to test overlap and cancellation. Explain which answers you would withhold once arithmetic becomes mandatory.",
         "hints": [
-          "Look at score distributions by output length.",
-          "Could ignoring one judge unintentionally increase reward?",
-          "Separate optional missing scores from an invalid training sample."
-        ]
+          "Use fake judges and a shared counter. Arrange for more jobs to wait than there are slots.",
+          "Block the first three on an event. Check the fourth has not started. Release them, then repeat with parent cancellation.",
+          "Track missingness by answer length. Stop a sample from entering training if its required arithmetic check is missing, even when its optional average is high."
+        ],
+        "notesPrompt": "What should happen if the caller stops waiting while a judge is still working?"
       }
     ],
     "solution": "The available weighted sum is \\(0.6 \\times 0.5 + 0.1 \\times 1 = 0.4\\). The available weight is \\(0.7\\), giving \\(4/7\\). A real zero remains in the denominator. Return a missing score when every judge fails, together with judge identities.\n\nLaunch the small set of coroutines together. A shared semaphore limits active calls. Start each timeout after admission and isolate expected network failures per worker. This implementation lets unexpected programming errors surface and propagates caller cancellation. Queueing and cooperative cancellation can extend elapsed time beyond two seconds. Add an outer deadline if the service has an end-to-end budget.\n\nRenormalization changes the reward mixture. If the missing judge dislikes long answers, length could be rewarded by accident. Record coverage, latency and reward by judge and length. Quarantine samples missing required correctness checks. Test all failures, valid zero, a blocked call, the maximum concurrent count and parent cancellation with controlled fake workers.",
     "math": "S=\\frac{\\sum_{i\\in\\mathcal O} w_i s_i}{\\sum_{i\\in\\mathcal O}w_i}\\quad\\text{when observed weight is positive}",
-    "code": "import asyncio\nimport math\n\nasync def score(judges, answer):\n    slots = asyncio.Semaphore(4)\n\n    async def run(name, weight, judge):\n        async with slots:\n            try:\n                s = await asyncio.wait_for(judge(answer), timeout=2)\n            except (asyncio.TimeoutError, OSError):\n                return name, weight, None\n            if not isinstance(s, (int, float)) or not math.isfinite(s) or not 0 <= s <= 1:\n                return name, weight, None\n            return name, weight, s\n\n    rows = await asyncio.gather(*(run(*j) for j in judges))\n    ok = [(w, s) for _, w, s in rows if s is not None]\n    failed = [name for name, _, s in rows if s is None]\n    mass = sum(w for w, _ in ok)\n    value = sum(w * s for w, s in ok) / mass if mass else None\n    return value, failed",
+    "code": "import asyncio\nimport math\n\nasync def score(judges, answer):\n    slots = asyncio.Semaphore(3)\n\n    async def run(name, weight, judge):\n        async with slots:\n            try:\n                s = await asyncio.wait_for(judge(answer), timeout=2)\n            except (asyncio.TimeoutError, OSError):\n                return name, weight, None\n            if type(s) not in (int, float) or not 0 <= s <= 1 or not math.isfinite(s):\n                return name, weight, None\n            return name, weight, s\n\n    rows = await asyncio.gather(*(run(*j) for j in judges))\n    ok = [(w, s) for _, w, s in rows if s is not None]\n    failed = [name for name, _, s in rows if s is None]\n    mass = sum(w for w, _ in ok)\n    value = sum(w * s for w, s in ok) / mass if mass else None\n    return value, failed",
     "follow": "How would a retry policy change the design?",
     "reply": "Retry only transient failures on idempotent calls within the overall deadline. Add jittered backoff outside the semaphore, cap attempts and monitor amplification. Make the service-wide concurrency budget shared across answers when many answers run simultaneously.",
     "rubric": [
@@ -734,6 +901,38 @@
       ],
       "correct": 2,
       "why": "The successful judge contributed a valid zero and positive observed weight. The numerator is zero and the denominator is 0.8."
+    },
+    "brief": {
+      "core": "You need two decisions for each reply. Did it arrive in time, and should its weight count toward the average?",
+      "start": "Suppose arithmetic returns 0 instead of timing out. What weighted score should you return?",
+      "given": [
+        "Each entry is `(name, weight, judge)`. Names are unique, weights are positive and sum to one. Call `await judge(answer)` to get a score from 0 to 1.",
+        "Judges use cooperative async I/O. Each gets two seconds after it starts. Waiting for a free slot uses none of that time.",
+        "Timeouts, `OSError` and invalid scores count as failures. Only finite Python integers and floats in the stated range count as scores. Exclude booleans. All judges are optional."
+      ],
+      "deliver": [
+        "Return `(mean, failed_names)`. List failed judges in input order. Divide the weighted sum by the weight of successful replies. If all fail, return `None` for the mean.",
+        "Enforce the three-call limit per answer. Propagate cancellation and unexpected programming errors."
+      ],
+      "example": {
+        "input": "name          weight   reply\nstyle         0.6      0.5\narithmetic    0.3      timeout\ncoverage      0.1      1.0",
+        "output": "(0.57142857…, ['arithmetic'])",
+        "why": "The two valid replies contribute 0.4 across 0.7 of the weight. An actual score of zero would still count toward that weight."
+      },
+      "starter": "import asyncio\nimport math\n\nasync def score(judges, answer):\n    # judges is a list of (name, weight, async_callable)\n    # Return (float or None, list of failed names).\n    raise NotImplementedError",
+      "check": {
+        "correct": 1,
+        "options": [
+          "0.5714",
+          "0.4",
+          "0"
+        ],
+        "feedback": [
+          "That result excludes the arithmetic judge. A real zero still counts toward the total weight.",
+          "The numerator stays at 0.4. The valid weights now add up to 1.",
+          "The other two judges still contribute to the total."
+        ]
+      }
     }
   },
   {
@@ -801,6 +1000,10 @@
       ],
       "correct": 0,
       "why": "A criterion agreed in advance shows what evidence could have changed the decision. Follow it with your actual response to the result."
+    },
+    "brief": {
+      "core": "A good account separates the technical decision, the evidence and your personal contribution.",
+      "start": "What decision could your team have made differently, and who would have felt the consequences?"
     }
   },
   {
@@ -810,7 +1013,7 @@
     "difficulty": "Medium",
     "minutes": 14,
     "scenario": "A parcel hub scores 10,000 shipments each day for possible address errors. The team can manually inspect at most 100. An analyst celebrates 99% accuracy.",
-    "prompt": "Decide how to evaluate and operate the model. Show how the answer changes when review cost and capacity matter.",
+    "prompt": "Ask the interviewer for the audit counts in stage 1. Compare the top 100 parcels with flagging nothing, then decide whether the team should always use all 100 slots.",
     "stages": [
       {
         "name": "Challenge accuracy",
@@ -868,6 +1071,10 @@
       ],
       "correct": 1,
       "why": "Set expected avoided loss equal to cost. Fifteen times the error probability equals three at 20%."
+    },
+    "brief": {
+      "core": "Only 100 parcels can be checked, so a useful score must help the team decide which parcels get those slots.",
+      "start": "If a model marked all 10,000 addresses as correct, how would you work out its accuracy from a day’s audit?"
     }
   },
   {
@@ -935,6 +1142,10 @@
       ],
       "correct": 2,
       "why": "The approximate sample requirement scales with the inverse square of the effect size. Halving the effect multiplies the sample by four."
+    },
+    "brief": {
+      "core": "A change can improve search relevance while slowing down the people trying to finish a task.",
+      "start": "One person searches five times before finishing. What should count as one success, and what belongs in the denominator?"
     }
   },
   {
@@ -944,7 +1155,7 @@
     "difficulty": "Hard",
     "minutes": 18,
     "scenario": "A multilingual model gives short batches too much influence after moving to distributed training. Device memory is balanced, but padding makes the valid-token counts unequal.",
-    "prompt": "Derive the loss each worker should backpropagate so ordinary distributed gradient averaging matches a single global token mean.",
+    "prompt": "Write the loss each worker should use so that averaging gradients across devices matches training on all valid tokens together. Check your rule on two unequal batches.",
     "stages": [
       {
         "name": "Specify the objective",
@@ -1002,6 +1213,10 @@
       ],
       "correct": 3,
       "why": "Multiply the local sum by four and divide by 48. The subsequent gradient average cancels that factor of four."
+    },
+    "brief": {
+      "core": "Workers with different amounts of padding may contribute very different numbers of real training tokens.",
+      "start": "If one worker sees two valid tokens and another sees six, how much should each token count in the final loss?"
     }
   },
   {
@@ -1069,6 +1284,10 @@
       ],
       "correct": 0,
       "why": "Disjoint product identities address the two-new-product case. A pair-level split alone can still expose each individual product during training."
+    },
+    "brief": {
+      "core": "The packing decision should survive an input swap and still work for products the model has never seen.",
+      "start": "If a mug and a book fit in a box, which product facts should change when the mug is listed second?"
     }
   }
 ]

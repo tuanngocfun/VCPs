@@ -1,0 +1,88 @@
+/* Prompt and practice workspace */
+.qb-lead{color:#454967;font-size:17px;line-height:1.5;max-width:89ch}
+.qb-preview{flex:1;min-width:0}
+.qb-preview>span{display:block;color:#464c6b;font-size:14px;font-weight:460;line-height:1.46;margin:3px 0 6px;max-width:82ch}
+.qb-preview small{color:var(--muted)}
+.qrow .meta{flex-shrink:0}
+.qb-main,.qb-contract,.qb-workspace{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:26px}
+.qb-main>*,.qb-contract>*,.qb-workspace>*{min-width:0;overflow-wrap:anywhere}
+.qb-main .eyebrow{display:flex;gap:6px;align-items:center}
+.qb-main .round-scenario-text{line-height:1.57;margin:7px 0 17px}
+.qb-main .round-prompt-text{font-size:clamp(17px,1.45vw,20px);line-height:1.4;font-weight:620}
+.qb-main .qb-story{align-self:center}
+.qb-concept{padding:20px;align-self:stretch;display:flex;flex-direction:column;justify-content:center;border-radius:14px;background:#f5f3ff;border:1px solid #e5defe}
+.qb-concept p{font:560 19px/1.44 Outfit,sans-serif;margin-top:9px;color:#292550}
+.qb-example{background:#191e35;color:#fff;border-radius:14px;padding:17px 20px;align-self:start}
+.qb-case-title,.qb-example summary,.qb-editor-title,.qb-editor-title label,.qb-editor-note,.qb-editor summary,.qb-actions,.qb-choices{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.qb-choices button{font-weight:650;font-size:14px;border:1px solid #cfccea;color:#443191;border-radius:9px;padding:7px 12px;background:#faf9ff;min-height:36px}
+.qb-choices button:hover,.qb-choices button:focus-visible{border-color:#6846de}
+.qb-choices button[aria-pressed=true]{background:#5635c4;color:white;border-color:#5635c4}
+.qb-think .qb-feedback:not(:empty){border-left:3px solid currentColor;padding-left:10px;color:#984319;margin-top:10px}
+.qb-think .qb-feedback[data-right=true]{color:#076f5e}
+.qb-buttons,.qb-links{display:flex;align-items:center;gap:9px}
+.qb-case-title{font:650 17px Outfit,sans-serif;color:#ebeaff}
+.qb-case-title svg{color:#baafff}
+.qb-io{margin:12px 0}
+.qb-io>span{display:block;color:#ffda96;text-transform:uppercase;font-size:11px;letter-spacing:.08em;font-weight:750;margin-bottom:4px}
+.qb-io+.qb-io>span{color:#7ae2cc}
+.qb-io pre,.qb-editor pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 14px/1.5 ui-monospace,monospace}
+.qb-example details{border-top:1px solid #3b415b}
+.qb-example summary,.qb-editor summary{cursor:pointer;font-size:14px;color:#d4caff;font-weight:700;justify-content:space-between;padding:11px 0 0}
+.qb-example summary::-webkit-details-marker,.qb-editor summary::-webkit-details-marker{display:none}
+.qb-example details[open] summary svg,.qb-editor details[open] summary svg{transform:rotate(180deg)}
+.qb-example details p{margin-top:9px;font-size:14px;color:#dfe6ff}
+.qb-example .eq-code{background:#313a5a;color:#ffdb97}
+.qb-contract{margin-top:20px;border-top:1px solid var(--line);padding-top:17px}
+.qb-contract h3{font-size:18px;letter-spacing:-.01em}
+.qb-contract ul{padding-left:19px;margin:8px 0 0;line-height:1.48;font-size:14px;color:#414660}
+.qb-contract li+li{margin-top:6px}
+.qb-contract li::marker{color:#8266df}
+.qb-actions{justify-content:space-between;flex-wrap:wrap;margin-top:19px;border-top:1px solid var(--line);padding-top:16px;gap:16px}
+.qb-think{display:flex;align-items:flex-start;gap:10px;flex:1 1 370px}
+.qb-think strong,.qb-think svg{color:#5334b7;font-weight:750}
+.qb-think p{font-size:15px;margin-top:2px;line-height:1.5;color:#35395a}
+.qb-buttons,.qb-links{flex-wrap:wrap}
+.qb-resume{margin:14px 0 0;line-height:1.4;text-align:left;white-space:normal}
+.qb-links{justify-content:space-between;font-size:14px;margin-bottom:13px}
+.round :is(.round-brief,.round-walkthrough,[data-stage],[data-trace],.round-solution){scroll-margin-top:94px}
+.round :is(.round-brief,.round-walkthrough,.stage-core):focus{outline:none}
+.qb-workspace{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px}
+.qb-editor{background:#161b30;color:#fff;overflow:hidden;border:1px solid #343a57;border-radius:14px;position:sticky;top:96px}
+.qb-editor-title,.qb-editor-note{justify-content:space-between;flex-wrap:wrap}
+.qb-editor-title{padding:12px 14px;border-bottom:1px solid #333950;font-weight:700}
+.qb-editor-title svg{color:#baafff}
+.qb-editor button{border:1px solid #4b5472;color:#dce4ff;font-size:13px;border-radius:7px;padding:5px 10px}
+.qb-editor button:hover{background:#303853}
+.qb-editor textarea{display:block;resize:vertical;max-width:100%;width:100%;padding:16px;font:500 14px/1.6 ui-monospace,monospace;color:#dbe6ff;caret-color:#fff;background:#161b30;tab-size:4;white-space:pre;border:0;border-radius:0;min-height:190px;max-height:58vh}
+.qb-editor textarea:focus{outline:2px solid #ae99fb;outline-offset:-2px}
+.qb-editor-note{color:#bbc6e6;font-size:12px;background:#242a43;padding:9px 14px}
+.qb-editor-note [data-draft-status]{color:#82e5c6}
+.qb-editor details{padding:0 14px 12px}
+.qb-editor pre{color:#dbe6ff;font-size:13px;max-height:240px;overflow:auto;margin:10px 0}
+.qb-live :is(.round-solution,.round-reply-card,.round-follow-actions,.round-rubric-block,.qb-concept,[data-jump-solution]){display:none}
+.qb-live .qb-main:not(:has(.qb-example)){display:block}
+@media(max-width:930px){
+ .qb-main,.qb-contract{gap:17px}
+ .qb-workspace{grid-template-columns:minmax(0,1fr);gap:16px}
+ .qb-workspace .round-stage-body{display:contents}
+ .qb-editor{position:static;order:1}
+ .qb-workspace :is(.round-notes-area,.round-hints-box,.round-stage-footer){order:2}
+}
+@media(max-width:760px){
+ .qb-main,.qb-contract{grid-template-columns:minmax(0,1fr)}
+ .qb-actions,.qb-contract{margin-top:16px;padding-top:15px}
+ .qb-lead,.qb-concept p{font-size:16px}
+ .qb-concept,.qb-example{padding:14px}
+ .qb-io pre,.qb-editor textarea{font-size:13px}
+ .qb-preview>span{font-size:13px}
+ .qb-editor textarea{padding:12px}
+ .qb-editor-note{gap:4px}
+}
+@media(max-width:540px){
+ .qb-buttons{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .qb-buttons .btn{font-size:13px;line-height:1.25;padding:10px 6px;gap:5px;justify-content:center;white-space:normal}
+ .round .round-step-tab{padding:8px;gap:6px;min-height:46px}
+ .round .round-step-copy strong{white-space:normal;overflow:visible;font-size:13px;line-height:1.28}
+ .qb-links{font-size:13px}
+ .qb-links svg{display:none}
+}

@@ -224,13 +224,13 @@ export const ROUNDS_CATALOG = [
   },
   {
     "id": "debug-transformer",
-    "title": "Debug a Broken Transformer & KV-Cache",
+    "title": "Debug attention with a KV cache",
     "category": "Coding",
     "difficulty": "Hard"
   },
   {
     "id": "debug-rmsnorm",
-    "title": "RMSNorm vs LayerNorm & Noisy Labels",
+    "title": "Why does RMSNorm turn a token into zeros?",
     "category": "Coding",
     "difficulty": "Medium"
   },

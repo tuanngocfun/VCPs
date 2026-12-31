@@ -82,5 +82,9 @@
     ],
     "correct": 1,
     "why": "The scale must satisfy \\(6s\\ge48\\), so \\(s=8\\). Then \\(1.2/8=0.15\\), which is closer to \\(0\\) than to \\(0.5\\)."
+  },
+  "brief": {
+    "core": "A group of weights shares one scale, so a single large weight can change how the rest are rounded.",
+    "start": "If the largest value in a block doubles and the other values stay fixed, what would you check about the smaller values after rounding?"
   }
 }

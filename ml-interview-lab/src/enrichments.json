@@ -1,6 +1,6 @@
 {
   "nucleus": {
-    "pseudocode": "FUNCTION nucleus_sample(logits[0..V-1], p):\n    ASSERT 0 < p <= 1 AND V >= 1 AND exists finite logit AND no NaN/+inf\n    peak <- max(logits)\n    order <- argsort_descending(logits)          // stable tie order\n    weights[j] <- exp(logits[order[j]] - peak)   // shift for overflow safety\n    total <- compensated_sum(weights)            // e.g. Kahan / FP32 sum\n    IF p == 1.0:\n        RETURN categorical_sample(order, weights)\n\n    target <- p * total\n    prefix_mass <- 0.0\n    FOR k FROM 0 TO V - 1:\n        prefix_mass <- prefix_mass + weights[k]  // keep crossing token!\n        IF prefix_mass >= target:\n            RETURN categorical_sample(order[0..k], weights[0..k])\n    RETURN categorical_sample(order, weights)",
+    "pseudocode": "FUNCTION nucleus_sample(logits[0..V-1], p):\n    ASSERT 0 < p <= 1 AND V >= 1 AND exists finite logit AND no NaN/+inf\n    peak <- max(logits)\n    valid <- indices i with finite logits[i]\n    order <- stable_sort(valid, by decreasing logits[i])\n    weights[j] <- exp(logits[order[j]] - peak)   // shift for overflow safety\n    total <- compensated_sum(weights)            // e.g. Kahan / FP32 sum\n    IF p == 1.0:\n        RETURN categorical_sample(order, weights)\n\n    target <- p * total\n    prefix_mass <- 0.0\n    FOR k FROM 0 TO length(order) - 1:\n        prefix_mass <- prefix_mass + weights[k]  // keep crossing token!\n        IF prefix_mass >= target:\n            RETURN categorical_sample(order[0..k], weights[0..k])\n    RETURN categorical_sample(order, weights)",
     "progression": [
       {
         "stage": "1. Brute-force baseline",
@@ -261,41 +261,41 @@
     "pseudocode": "FUNCTION clone_graph(start):\n    IF start IS None:\n        RETURN None\n    // Register clone by object identity BEFORE expanding edges (handles cycles & self-loops)\n    memo <- { id(start): new Node(start.name) }\n    queue <- deque([start])\n    WHILE queue NOT empty:\n        curr <- queue.popleft()\n        FOR EACH nbr IN curr.neighbors:\n            IF id(nbr) NOT IN memo:\n                memo[id(nbr)] <- new Node(nbr.name)\n                queue.append(nbr)\n            memo[id(curr)].neighbors.append(memo[id(nbr)])\n    RETURN memo[id(start)]",
     "progression": [
       {
-        "stage": "1. Brute-force baseline",
-        "summary": "Write recursive DFS keyed by node label or without early registration; fails on duplicate display names, enters infinite recursion on self-loops/cycles, and crashes with `RecursionError` on graphs deeper than Python's ~1,000-frame call stack."
+        "stage": "1. Start with a tree",
+        "summary": "When every child has one parent and there are no cycles, copying a child on every visit works."
       },
       {
-        "stage": "2. Feasibility & bottlenecks",
-        "summary": "Iterative BFS/DFS with an object-identity memo achieves optimal \\(O(V + E)\\) time and \\(O(V)\\) auxiliary space, preserving edge multiplicity, shared children, and cycles—provided every new node is inserted into the memo before traversing its outgoing edges."
+        "stage": "2. Add shared children",
+        "summary": "A second path to U must reuse U’s existing copy. Key the lookup by object identity."
       },
       {
-        "stage": "3. Hardware & scaling limits",
-        "summary": "Pointer-chasing Python objects across a hash table causes heavy L2/L3 cache misses and GC overhead (~100+ bytes per node object), capping single-thread throughput at a few million edges/sec on large DAG/workflow graphs."
+        "stage": "3. Close a cycle",
+        "summary": "Record the fresh copy before following edges. A loop back to the root now has somewhere to land."
       },
       {
-        "stage": "4. SOTA production approach",
-        "summary": "Represent large production graphs in contiguous Compressed Sparse Row (CSR) integer arrays (so cloning is a single vectorized `memcpy` at full RAM bandwidth ~50–200 GB/s), or use persistent copy-on-write / structural-sharing DAG nodes in workflow editors so edits only copy the modified path in \\(O(\\text{depth})\\)."
+        "stage": "4. Handle deep workflows",
+        "summary": "Use an explicit work queue. For multiple roots in the same workflow, share the lookup across them to preserve common descendants."
       }
     ]
   },
   "workers": {
-    "pseudocode": "ASYNC FUNCTION score_concurrent(judges, answer, max_concurrency=4, per_call_timeout=2.0):\n    sem <- Semaphore(max_concurrency)\n\n    ASYNC FUNCTION call_one(name, weight, fn):\n        WITH sem:                                    // timeout starts AFTER admission\n            TRY:\n                s <- AWAIT wait_for(fn(answer), timeout=per_call_timeout)\n            EXCEPT (TimeoutError, TransportError):   // never swallow CancelledError!\n                RETURN (name, weight, None)\n            IF NOT finite(s) OR NOT (0 <= s <= 1):\n                RETURN (name, weight, None)\n            RETURN (name, weight, s)\n\n    results <- AWAIT gather([call_one(n, w, fn) FOR (n, w, fn) IN judges])\n    ok <- [(w, s) FOR (n, w, s) IN results IF s IS NOT None]\n    failed <- [n FOR (n, w, s) IN results IF s IS None]\n    total_w <- sum(w FOR w, _ IN ok)\n    score <- sum(w * s FOR w, s IN ok) / total_w IF total_w > 0 ELSE None\n    RETURN score, failed",
+    "pseudocode": "score(judges, answer):\n    create three slots for this answer\n    for each judge concurrently:\n        wait for a slot\n        call judge(answer) with a two-second timeout\n        mark expected failures and invalid scores missing\n        always release the slot\n    collect results in input order\n    mass = sum of weights of all valid replies\n    if mass is zero, return None and the failed names\n    return sum(weight * score over valid replies) / mass, failed names",
     "progression": [
       {
-        "stage": "1. Brute-force baseline",
-        "summary": "Call each remote judge sequentially in a synchronous loop and treat timeouts as score 0.0; end-to-end latency equals the sum of all judge latencies, and a single slow judge stalls the entire RL rollout worker."
+        "stage": "1. Measure the wait",
+        "summary": "A sequential service waits for one reply before it can send the next request."
       },
       {
-        "stage": "2. Feasibility & bottlenecks",
-        "summary": "Unbounded `asyncio.gather` causes thundering-herd overload on downstream judge servers, swallowing `CancelledError` breaks graceful shutdown, and renormalizing missing optional judges introduces silent length/difficulty selection bias if a judge times out on long completions."
+        "stage": "2. Overlap independent checks",
+        "summary": "Run asynchronous calls together. Limit active calls per answer so a long list does not start them all at once."
       },
       {
-        "stage": "3. Hardware & scaling limits",
-        "summary": "In Python, a single event loop scales cleanly for async I/O up to thousands of sockets, but any CPU-bound parsing/regex inside a judge blocks the loop; without a service-wide shared semaphore, connection pool limits, and an outer request deadline, queued coroutines pile up and explode p99 tail latency."
+        "stage": "3. Account for missing replies",
+        "summary": "Return judge names with the weighted average. Compare reward and timeout rates by answer length."
       },
       {
-        "stage": "4. SOTA production approach",
-        "summary": "Enforce global concurrency + token-bucket rate limits, outer end-to-end deadlines, jittered retries only on idempotent transient faults, strict mandatory-vs-optional judge policies (quarantining samples missing required correctness verifiers), and continuous telemetry tracking judge timeout rates stratified by completion length."
+        "stage": "4. Protect shared services",
+        "summary": "A per-answer limit still allows three calls per concurrent answer. Consider a shared queue and a deadline for the whole request."
       }
     ]
   },

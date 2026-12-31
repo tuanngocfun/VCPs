@@ -49,6 +49,21 @@ def datasets():
                 q['code'] = en['code']
 
     for q in questions:
+        brief = q['brief']
+        assert all(isinstance(s, str) and s.strip() for s in (
+            q['scenario'], q['prompt'], brief['core'], brief['start']
+        )), q['id']
+        if q['category'] == 'Coding':
+            check = brief['check']
+            assert 0 <= check['correct'] < len(check['options']) == len(check['feedback']) == 3, q['id']
+            assert len(set(check['options'])) == 3, q['id']
+            compile(brief['starter'], q['id'], 'exec')
+            assert all(brief[key] and isinstance(brief[key], list) for key in ('given', 'deliver')), q['id']
+            assert all(isinstance(s, str) and s.strip() for s in (
+                *(stage['notesPrompt'] for stage in q['stages']),
+                brief['starter'], *check['options'], *check['feedback'], *brief['given'], *brief['deliver'],
+                *(brief['example'][k] for k in ('input','output','why'))
+            )), q['id']
         assert len(q['stages']) == len(q['rubric']) == 3, q['id']
         assert all(len(stage['hints']) == 3 for stage in q['stages'])
         assert 0 <= q['quiz']['correct'] < len(q['quiz']['options']) == 4
@@ -134,12 +149,12 @@ def build():
     css = re.sub(r'src:url\((fonts/[^)]+.woff2)\)[^}]+',
                  lambda m: 'src:url('+uri('katex/'+m[1])+') format("woff2")',
                  (vendor / 'katex.min.css').read_text())
-    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage','design-lab','parts','cips','gpu','memory-lab'])
+    css += '\n'.join(read(n+'.css') for n in ['style','round','brief','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage','design-lab','parts','cips','gpu','memory-lab'])
     css = re.sub(r'asset\(([\w.-]+)\)',lambda m: 'url('+uri(m[1])+')',css)
     ds = datasets()
     write_netlify_catalog(ds)
     data = json.dumps(ds, ensure_ascii=False, separators=(',',':')).replace('<',r'\u003c')
-    js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','round','game','weekly','design-lab','parts','design',
+    js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','brief','round','game','weekly','design-lab','parts','design',
             'trace-math','trace-reasoning','trace-systems','trace-rl','trace-frontier','trace-figures','cache-volume','trace','stage','stage-math','stage-systems','stage-rl','stage-people','stage-mechanisms','stage-frontier','cips','gpu','long-context','fp4'])
     html = read('shell.tpl').replace('/*CSS*/',css).replace('/*VENDOR*/',(vendor/'katex.min.js').read_text())
     html = html.replace('/*DATA*/',data).replace('/*SCRIPT*/',js)
