@@ -1,0 +1,93 @@
+\pdfbookmark[1]{A native language and two boots}{native}
+\eyebrow{07 \enspace / \enspace SYSTEMS EXPERIMENT}
+\headline{What ran on each operating system?}
+\deck{Leash 2 compiles a program to a native process. In two further runs, a Linux kernel started a Leash executable as its first userspace process.}
+
+\sub{From source to process}
+The \href{\repo/native}{language} supports signed 64-bit integers, Booleans, mutable arrays, typed functions, recursion, branches and loops. A Python front end parses each file and checks bindings, types, return paths and declared access to input, output and process functions. It emits C11. GCC or Clang links the runtime into an executable. Python supplies test inputs and checks the results from outside that process.
+
+The runtime checks arithmetic overflow, division, array subscripts and a 128-call depth limit. Each statement and loop condition spends one unit. Calls to imported filters also spend their modeled pixel cost. Work exhaustion exits with diagnostic status 70. A stream may already contain a valid prefix. Blocking input, compiler resources, total resident memory and elapsed time are outside the model. No operating-system isolation follows from these checks.
+
+\sub{A common suite on three hosted runners}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}llr@{}}
+\toprule
+Runner & Architecture & Observed OS release & Passed\\
+\midrule
+Ubuntu 24.04 & x86-64 & Linux 7.0.0-1020-azure & 86/86\\
+macOS 15 & ARM64 & Darwin 24.6.0 & 86/86\\
+Windows Server 2022 & AMD64 & 2022Server & 86/86\\
+\bottomrule
+\end{tabular*}
+The same 86 cases ran three times. They include deliberate compile errors and runtime traps. Four applications count words, encode and decode binary runs, and find shortest paths on a grid. The 30,246-byte source corpus gave 869 line feeds and 3,877 words. The two Unix runners also compared with system \texttt{wc}. The maze solver found a 14-move route. A separate priority-queue search checked optimal distance, then the harness walked every returned path.
+
+\sub{The boot boundary}
+Each \href{https://docs.kernel.org/filesystems/ramfs-rootfs-initramfs.html}{initial filesystem} contained a static \texttt{/init} and a console. The second also carried a read-only input file. QEMU 8.2.2 used one emulated x86-64 CPU, 512 MiB of RAM, no virtual disk and no network adapter. Ubuntu supplied Linux 6.8.0-163-generic. The harness read the serial console and stopped its own emulator at the completion marker.
+
+\boxtext{The first PID 1 program counted 1,229 primes through 10,000, with sum 5,736,396. Trial division confirmed both sieve results. The second PID 1 program trained the digit model on page 8. The kernel and device drivers remained Linux.}
+
+\vfill
+\note{\href{\nativejob}{Run 53007940674} \quad / \quad \href{\snapshot}{Console logs and platform transcripts} \quad / \quad \href{\repo/native/boot}{Boot scripts}}
+
+\newpage
+\pdfbookmark[1]{Learning as PID 1}{digits}
+\eyebrow{08 \enspace / \enspace MACHINE LEARNING}
+\headline{What did Linux PID 1 learn?}
+\deck{A single Leash program learned ten handwritten digit templates, predicted 10,000 unseen labels and returned its entire model over a serial console.}
+
+\sub{Inputs and the separation of labels}
+The runner checks the four compressed \href{https://www.tensorflow.org/datasets/catalog/mnist}{MNIST} files against pinned SHA-256 digests and validates the IDX headers. It constructs 60,000 training records of one label and 784 grayscale pixels, followed by 10,000 test images of 784 pixels each. The 54,940,000-byte stream contains no test labels. The evaluator retains those separately. No pre-trained weights enter the program.
+
+\sub{Two ways to compute the same answer}
+For class $d$, the Leash program accumulates a count $n_d$ and the sum $S_{dj}$ of the observed intensities at each pixel $j$. It rounds the mean to the nearest integer with ties upward. It returns the smallest digit attaining the minimum squared distance.
+\[
+ c_{dj}=\left\lfloor\frac{S_{dj}+\lfloor n_d/2\rfloor}{n_d}\right\rfloor,\qquad
+ \hat d(x)=\arg\min_{d\in\{0,\dots,9\}}\sum_{j=1}^{784}(x_j-c_{dj})^2 .
+\]
+The independent NumPy implementation groups the training rows by label. It maximizes $2x^\mathsf{T}c_d-c_d^\mathsf{T}c_d$ using matrix multiplication, since $x^\mathsf{T}x$ is constant across digits. Both implementations must agree on the model, every prediction and every cell of the confusion matrix.
+
+\boxtext[ink]{\color{white}\textbf{Of 10,000 predictions, 8,205 were correct and 1,795 were wrong.}\par
+The native process, Linux PID 1 and the NumPy evaluator agreed on all 10,000. The serial stream also reproduced every one of the 7,840 model bytes.}
+
+\sub{Where the classifier failed}
+It assigned 119 true fives to class three and 114 true fours to class nine. It recognized 611 of 892 fives, compared with 1,092 of 1,135 ones. A single rounded average cannot represent every handwriting style. This baseline tests execution fidelity. A stronger recognition model would require a separate comparison.
+
+\sub{What the clock measured}
+The Ubuntu runner launched a fresh native process for each trial after one warmup. Training, prediction and I/O took 186.624, 181.209 and 182.597 ms. Separately, the virtual machine reached its marker in 6.616 seconds including boot, emulation and serial transfer. These intervals answer different questions. Neither includes downloading MNIST or compiling.
+
+\vfill
+\note{\href{\snapshot/mnist}{Inputs, predictions and model tables} \quad / \quad \href{\snapshot/guest}{Guest evidence} \quad / \quad \href{\repo/native/mnist}{Training code}}
+
+\newpage
+\pdfbookmark[1]{A checked image transform in the classifier pipeline}{combined}
+\eyebrow{09 \enspace / \enspace COMBINED EXPERIMENT}
+\headline{Three plans, one output, two more hits}
+\deck{A smaller abstract cost changed which plans fit. It left almost no trace in the elapsed time of this file-to-file experiment.}
+
+\sub{Exactly where the two languages meet}
+The first compiler plans a five-operation tone filter. The second compiler binds the checked plan to \texttt{filter tone} in \texttt{transform.lsh}. For each input byte $x$ the independent test computes the following value using widened integers.
+\[
+  f(x)=8+\left\lfloor\frac{7}{8}\left(255-16\left\lfloor\frac{\min(255,x+1)}{16}\right\rfloor\right)\right\rfloor .
+\]
+The native program passes through the 60,000 training labels and transforms all 54,880,000 training and test pixels. Each run must match the reference byte for byte. Each implementation then feeds a fresh training and evaluation pass. Separate tests cover all six representations on seven programs over all 256 inputs, or 1,792 comparisons per backend.
+
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+Plan & Table bytes & Steps/pixel & Filter steps & Median ms\\
+\midrule
+Direct arithmetic & 0 & 7 & 384,160,000 & 264.401\\
+Offset table & 17 & 5 & 274,400,000 & 264.533\\
+Full lookup & 256 & 3 & 164,640,000 & 264.420\\
+\bottomrule
+\end{tabular*}
+\note{One warmup per plan. Three timed trials rotated the order. Medians cover launch, reading, filtering and writing to the filesystem cache. They exclude compilation, durable flush and classification. The step column counts only imported filter work.}
+
+\sub{Two tests of the claim}
+With 17 bytes, removing one unit from 274,400,000 forced refusal before compilation. With 256 bytes, modeled work fell by 57.1\% relative to direct arithmetic. The three medians spanned only 0.132 ms. Process and stream costs may obscure a kernel difference. These data cannot isolate the cause or justify a speedup claim.
+
+\boxtext{Every plan produced the same filtered model and predictions. Against raw input, 17 errors became correct, 15 correct answers were lost and 10 wrong predictions changed to other wrong digits. The total rose from 8,205 to 8,207. Two extra hits on one test split provide little evidence for a recognition gain.}
+
+\sub{Reproduce or challenge}
+From \texttt{leash/}, run \texttt{python3 -B tools/replay\_native.py} to reconstruct scores and guest bytes offline. With NumPy 2.2.6 and the build tools, run \texttt{make native-test native-mnist}. With QEMU and an Ubuntu kernel, \texttt{make native-guest} also repeats both boots.
+
+\vfill
+\note{Archived run at revision \texttt{da4cbb0f43b0} \quad / \quad \href{\snapshot/mnist}{Filter sources, plans, refusals and paired rows}}

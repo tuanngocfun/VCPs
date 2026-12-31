@@ -98,6 +98,9 @@ def guests(stdout):
         serial = data.decode("ascii").replace("\r", "")
         check("Linux version " + record["kernel_release"] in serial
               and "Run /init as init process" in serial and "Kernel panic" not in serial, name)
+        # The kernel and /init share ttyS0. Keep the original hash check above,
+        # then ignore timestamped kernel messages between the application records.
+        serial = re.sub(r"^\[[ \t]*\d+\.\d{6}\] [^\n]*\n", "", serial, flags=re.MULTILINE)
         if name == "guest":
             check(record["sha256"]["native_report"] == digest((MNIST / "mnist.json").read_bytes()),
                   "guest host reference")
