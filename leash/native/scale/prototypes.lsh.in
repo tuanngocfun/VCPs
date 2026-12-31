@@ -1,0 +1,176 @@
+// Supervised MNIST prototypes. Input has three passes over the same training
+// records (digit, 784 pixels), followed by test images without their labels.
+budget 1000000000000;
+use input;
+use output;
+
+array seeded[10];
+array centers[@SIZE@];
+array sums[@SIZE@];
+array counts[@CENTERS@];
+array image[784];
+
+fn readImage() -> int {
+    let pixel: int = 0;
+    while (pixel < 784) {
+        let value: int = read();
+        if (value < 0) {
+            return 11;
+        }
+        image[pixel] = value;
+        pixel = pixel + 1;
+    }
+    return 0;
+}
+
+fn seed() -> int {
+    let row: int = 0;
+    while (row < 60000) {
+        let digit: int = read();
+        if (digit < 0 || digit > 9) {
+            return 10;
+        }
+        if (readImage() != 0) {
+            return 11;
+        }
+        // Keep the first K images for this class, in file order.
+        if (seeded[digit] < @K@) {
+            let base: int = (digit * @K@ + seeded[digit]) * 784;
+            let pixel: int = 0;
+            while (pixel < 784) {
+                centers[base + pixel] = image[pixel];
+                pixel = pixel + 1;
+            }
+            seeded[digit] = seeded[digit] + 1;
+        }
+        row = row + 1;
+    }
+    let label: int = 0;
+    while (label < 10) {
+        if (seeded[label] != @K@) {
+            return 12;
+        }
+        label = label + 1;
+    }
+    return 0;
+}
+
+fn squaredDistance(id: int) -> int {
+    // The distance is bounded by 784 * 255 * 255.
+    let base: int = id * 784;
+    let distance: int = 0;
+    let pixel: int = 0;
+    while (pixel < 784) {
+        let delta: int = image[pixel] - centers[base + pixel];
+        distance = distance + delta * delta;
+        pixel = pixel + 1;
+    }
+    return distance;
+}
+
+fn update() -> int {
+    let cluster: int = 0;
+    while (cluster < @CENTERS@) {
+        counts[cluster] = 0;
+        cluster = cluster + 1;
+    }
+    let cell: int = 0;
+    while (cell < @SIZE@) {
+        sums[cell] = 0;
+        cell = cell + 1;
+    }
+
+    // Every assignment uses the old centers from the start of the pass.
+    let row: int = 0;
+    while (row < 60000) {
+        let digit: int = read();
+        if (digit < 0 || digit > 9) {
+            return 10;
+        }
+        if (readImage() != 0) {
+            return 11;
+        }
+        let first: int = digit * @K@;
+        let best: int = first;
+        let minimum: int = 784 * 255 * 255 + 1;
+        let slot: int = 0;
+        while (slot < @K@) {
+            let id: int = first + slot;
+            let distance: int = squaredDistance(id);
+            if (distance < minimum) {
+                minimum = distance;
+                best = id;
+            }
+            slot = slot + 1;
+        }
+        counts[best] = counts[best] + 1;
+        let base: int = best * 784;
+        let pixel: int = 0;
+        while (pixel < 784) {
+            sums[base + pixel] = sums[base + pixel] + image[pixel];
+            pixel = pixel + 1;
+        }
+        row = row + 1;
+    }
+
+    // A cell sums at most 60,000 bytes. Round nonempty means half upward.
+    // A cluster with no assignments keeps its previous center.
+    let index: int = 0;
+    while (index < @SIZE@) {
+        let n: int = counts[index / 784];
+        if (n > 0) {
+            centers[index] = (sums[index] + n / 2) / n;
+        }
+        index = index + 1;
+    }
+    return 0;
+}
+
+fn predict() -> int {
+    // Digit-major storage and strict improvement break ties by digit then slot.
+    let best: int = 0;
+    let minimum: int = 784 * 255 * 255 + 1;
+    let id: int = 0;
+    while (id < @CENTERS@) {
+        let distance: int = squaredDistance(id);
+        if (distance < minimum) {
+            minimum = distance;
+            best = id;
+        }
+        id = id + 1;
+    }
+    return best / @K@;
+}
+
+fn main() -> int {
+    let status: int = seed();
+    if (status != 0) {
+        return status;
+    }
+    let pass: int = 0;
+    while (pass < 2) {
+        status = update();
+        if (status != 0) {
+            return status;
+        }
+        pass = pass + 1;
+    }
+    let index: int = 0;
+    while (index < @SIZE@) {
+        write(centers[index]);
+        index = index + 1;
+    }
+    let row: int = 0;
+    while (row < 10000) {
+        if (readImage() != 0) {
+            return 13;
+        }
+        let digit: int = predict();
+        write(digit);
+        row = row + 1;
+    }
+    if (read() != -1) {
+        return 14;
+    }
+    return 0;
+}

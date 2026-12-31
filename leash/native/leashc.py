@@ -46,6 +46,8 @@ def main():
     parser.add_argument("--filter", action="append", nargs=3, default=[],
                         metavar=("NAME", "SOURCE", "PLAN"))
     parser.add_argument("--static", action="store_true", help="request a static executable on Linux")
+    parser.add_argument("--meter", action="store_true",
+                        help="report consumed work on stderr after a normal return")
     parser.add_argument("--require-bound", action="store_true",
                         help="require a static work and filter-call bound before proceeding")
     parser.add_argument("--linux-init-stream", action="store_true",
@@ -71,7 +73,7 @@ def main():
             if args.action == "bound":
                 print(json.dumps(result, indent=2))
             if not result["proven"]:
-                print("work or filter-call upper bound exceeds the declared limit", file=sys.stderr)
+                print("work, call depth or filter-call upper bound exceeds the limit", file=sys.stderr)
                 return 3
             if args.action == "bound":
                 return 0
@@ -80,6 +82,8 @@ def main():
                   f" {program.budget} work units, {len(tables)} checked filters")
             return 0
         c = Emitter(program, tables).source()
+        if args.meter:
+            c = f"#define LEASH_METER_BUDGET {program.budget}\n" + c
         if args.linux_init_stream:
             c = "#define LEASH_INIT_STREAM 1\n" + c
         if args.out:

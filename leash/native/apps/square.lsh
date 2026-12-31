@@ -1,0 +1,21 @@
+budget 100000;
+use output;
+
+array data[1024];
+
+fn square(x: int) -> int {
+    return x * x;
+}
+
+fn main() -> int {
+    let i: int = 0;
+
+    while (i < 1024) {
+        data[i] = square(i);
+        i = i + 1;
+    }
+
+    print(data[100]);
+
+    return 0;
+}

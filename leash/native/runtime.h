@@ -113,6 +113,9 @@ static void ls_init(void) {
 }
 
 static int ls_finish(int code) {
+#ifdef LEASH_METER_BUDGET
+    fprintf(stderr, "LEASH_WORK=%" PRId64 "\n", (Word)LEASH_METER_BUDGET - ls_budget);
+#endif
 #ifdef LEASH_INIT_STREAM
     printf("\nLEASH_STATUS\n%d\nLEASH_DONE\n", code);
     fflush(stdout);

@@ -80,7 +80,7 @@ def controls(work):
         "input_dependent": "fn main() -> int { while (read() != -1) { write(1); } return 0; }",
         "bad_induction": ("fn main() -> int { let i: int = 0; while (i < 5) { "
                           "i = 0; i = i + 1; } return 0; }"),
-        "user_call": "fn helper() -> int { return 0; } fn main() -> int { return helper(); }",
+        "mutual_recursion": "fn helper() -> int { return main(); } fn main() -> int { return helper(); }",
         "recursive": "fn main() -> int { return main(); }",
     }
     for name, body in unsupported.items():

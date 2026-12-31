@@ -1,5 +1,6 @@
 """Conservative work/stream bounds for a counted-loop subset of Leash 2."""
 from collections import Counter
+from graphlib import CycleError, TopologicalSorter
 from math import prod
 
 from frontend import BUILTINS
@@ -22,10 +23,8 @@ def events(expr, count):
     costs = Counter()
     if expr.tag == "call":
         name = expr.token.text
-        if name == "main":
-            raise Unknown(f"line {expr.token.line}: recursive call")
         if name not in BUILTINS:
-            costs["filter/" + name] += count
+            costs["call/" + name] += count
         elif name in ("read", "write"):
             costs[name] += count
     for arg in expr.args:
@@ -91,22 +90,57 @@ def block(body, env):
     return result
 
 
+def summarize(program):
+    """Count each reachable body once. Compose calls without expanding paths."""
+    pending = ["main"]
+    direct, edges = {}, {}
+    while pending:
+        name = pending.pop()
+        if name in direct:
+            continue
+        local = block(program.functions[name].body, {})
+        # A function invocation executes at most one return. The expressions
+        # at every possible return site were already included by block().
+        local["statements"] += 1
+        direct[name] = local
+        edges[name] = {key[5:]: n for key, n in local.items()
+                       if key.startswith("call/") and n and key[5:] in program.functions}
+        pending.extend(edges[name])
+    try:
+        order = list(TopologicalSorter(edges).static_order())
+    except CycleError as exc:
+        raise Unknown("recursive calls: " + " -> ".join(exc.args[1])) from exc
+
+    # Propagate invocation multiplicities from callers to callees. A second
+    # edge to an already seen function adds to its count, not another AST walk.
+    visits = Counter(main=1)
+    depth = {"main": 1}
+    totals = Counter()
+    breakdown = {}
+    for name in reversed(order):
+        times = visits[name]
+        for child, multiplicity in edges[name].items():
+            visits[child] += times * multiplicity
+            depth[child] = max(depth.get(child, 0), depth[name] + 1)
+        for key, n in direct[name].items():
+            if not key.startswith("call/") or key[5:] in program.filters:
+                totals[key] += times * n
+        breakdown[name] = {"invocations": times, "calls_per_invocation": edges[name],
+                           "local_statements": direct[name]["statements"]}
+    return totals, breakdown, max(depth.values())
+
+
 def analyze(program, plans):
-    if len(program.functions) != 1:
-        raise Unknown("only single-function programs are analyzed")
-    main = program.functions["main"]
-    counts = block(main.body, {})
-    # There are no user calls. At most one return executes, even inside loops.
-    # Its expression is counted at every possible site by block().
-    statements = counts["statements"] + 1
+    counts, breakdown, depth = summarize(program)
+    statements = counts["statements"]
     filters = {}
     for name, plan in sorted(plans.items()):
-        calls = counts["filter/" + name]
+        calls = counts["call/" + name]
         filters[name] = {"calls": calls, "limit": plan["pixels"],
                          "work": calls * plan["steps_per_pixel"]}
     bound = statements + sum(info["work"] for info in filters.values())
-    return {"proven": bound <= program.budget and all(
+    return {"proven": bound <= program.budget and depth <= 128 and all(
                 f["calls"] <= f["limit"] for f in filters.values()),
             "budget": program.budget, "statements": statements, "work_bound": bound,
             "read_bound": counts["read"], "write_bound": counts["write"],
-            "filters": filters}
+            "filters": filters, "call_depth_bound": depth, "functions": breakdown}

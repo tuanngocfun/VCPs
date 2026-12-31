@@ -28,6 +28,7 @@ The last command prints the number of LF bytes, then words, then bytes. The last
 | `check SOURCE` | Parse, type-check, validate capabilities and verify any imported filters. Print the function count, array bytes, work limit and filter count. |
 | `bound SOURCE` | Report conservative work, filter calls, `read()` calls and `write()` calls for the counted-loop subset. |
 | `--require-bound` | Stop before emitting or compiling if that analysis cannot establish the limits. |
+| `--meter` | After a normal return, report consumed work as `LEASH_WORK=…` on stderr. Program output stays on stdout. |
 | `emit SOURCE [-o PATH]` | Perform the same checks and write a self-contained C translation unit to stdout or PATH. |
 | `build SOURCE -o PATH` | Perform the checks and build with `-std=c11 -O2 -Werror=return-type`. The output directory is created if needed. |
 | `--cc COMPILER` | Select a compiler executable. The fallback is `CC`, then `cc` on POSIX or `clang` on Windows. |
@@ -129,7 +130,16 @@ python3 -B native/leashc.py bound native/mnist/transform.lsh \
   --filter tone evidence/native/mnist/mnist_offset.leash evidence/native/mnist/mnist_offset.json
 ```
 
-The `bound` command uses the same typed syntax tree as the compiler. It accepts a single nonrecursive `main` with loops shaped like `let i: int = 0; while (i < 784) { ... i = i + 1; }`. The limit must be a nonnegative integer literal. No other write to the index is allowed. Loops can nest. With `--require-bound` the build fails before emitting code if the check fails. Runtime metering remains active.
+The `bound` command uses the typed syntax tree and follows calls from `main`. Every reachable function must use loops shaped like `let i: int = 0; while (i < 784) { ... i = i + 1; }`. The limit must be a nonnegative integer literal. No other write to the index is allowed. Loops can nest. With `--require-bound` the build stops before emitting code if the check fails. Runtime metering remains active.
+
+The checker counts each function body once. In caller-first order it multiplies the number of times a caller can run by its local call counts. It sums contributions from all callers before analyzing a shared callee's totals. Return statements cost one tick per invocation. The longest call chain includes `main` and must fit 128 active functions. A reachable cycle produces `UNKNOWN`. An unused recursive helper has no effect. Input-dependent calls can make these bounds loose. Each function's counts are available in the `functions` field.
+
+```sh
+python3 -B native/leashc.py bound native/apps/square.lsh
+python3 -B native/leashc.py build --meter --require-bound native/apps/square.lsh -o build/square
+./build/square
+python3 -B native/leashc.py bound native/mnist/centroid.lsh
+```
 
 For each loop the analysis counts one condition per iteration and a final condition, plus at most one increment per iteration. It multiplies body counts by the number of index combinations. An `if` comparing an active index with a constant using `<` partitions that range. Other branches conservatively charge both arms. This matters when the cheaper arm changes from iteration to iteration. Both operands of short-circuit expressions count. At most one `return` statement executes, but the expressions at all return sites count. The calculated total includes per-call filter work. The two I/O counters count `read` and `write` calls only, excluding text output and runtime diagnostics.
 

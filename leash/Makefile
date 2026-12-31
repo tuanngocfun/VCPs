@@ -1,7 +1,7 @@
 CXX ?= g++
 CXXFLAGS ?= -O3 -std=c++20 -Wall -Wextra -Wpedantic -Werror
 CPPFLAGS += -Isrc
-.PHONY: all check study report native native-test native-mnist native-guest
+.PHONY: all check study report native native-test native-mnist native-guest native-scale
 all: build/leash build/leash-pool
 build:
 	mkdir -p build
@@ -25,13 +25,16 @@ study: check build/bench
 	cmp evidence/study/pools.json results/pools.json
 	cmp evidence/study/claims.json results/claims.json
 	cmp evidence/study/grid.json results/grid.json
-NATIVE_APPS := wc rle_encode rle_decode route
+NATIVE_APPS := wc rle_encode rle_decode route square
 native: $(addprefix build/,$(NATIVE_APPS))
 build/%: native/apps/%.lsh native/leashc.py native/backend.py native/frontend.py native/bounds.py native/runtime.h | build
 	python3 -B native/leashc.py build $< -o $@
 native-test: native build/leash
 	python3 -B native/tests/run.py --out build/portable
+	python3 -B native/tests/call_bounds.py
 	python3 -B native/tests/filters.py --out build/mnist
+native-scale:
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -u native/scale/experiment.py
 native-mnist: build/leash
 	python3 -B native/mnist/run.py --out build/mnist
 	python3 -B native/mnist/combined.py --out build/mnist
