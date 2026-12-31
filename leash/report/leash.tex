@@ -76,7 +76,7 @@ Open the \href{https://github.com/tuanngocfun/VCPs/blob/research/leash-checked-p
 \note{\href{\repo}{Source and reproduction guide} \quad / \quad
 \href{\runlink}{Recorded native run} \quad / \quad
 \href{https://tuanngocfun.github.io/}{Author portfolio}}
-\note{Pages 7--9 follow Leash into a Linux boot and a 70,000-image experiment. Built with OpenAI Codex.}
+\note{Pages 7--10 cover a Linux boot, 70,000 images and a failure on the last tick. Built with OpenAI Codex.}
 
 \newpage
 \pdfbookmark[1]{Byte semantics and limits}{semantics}
@@ -241,14 +241,14 @@ A larger instruction set may admit a cheaper implementation. The frontier cannot
 \input{report/native.tex}
 \newpage
 \pdfbookmark[1]{Research statement}{statement}
-\eyebrow{10 \enspace / \enspace RESEARCH STATEMENT}
+\eyebrow{11 \enspace / \enspace RESEARCH STATEMENT}
 \headline{I want to check the refusals, too}
 \deck{A failed search can close off a promising path. I want the claim that an idea cannot work to be as inspectable as a proposed solution.}
 
 \sub{The work I would show first}
 I call the approach \emph{Discovery without Trust}. If several AI agents explore a problem, what can a reader verify after the search is over? One example from my public work is \href{https://github.com/tuanngocfun/open_solving}{Erd\H{o}s problem 203}. The repository records partial results, including \href{https://github.com/tuanngocfun/open_solving/tree/erdos-203-binomial-hybrids/erdos-203/binomial-hybrids}{Lean certificates for specific finite checks}. The general question remains open. Separating the exact claim from the wider ambition is the part of the work I want a reader to be able to inspect.
 
-With Leash I could change a refusal by letting one filter see the first 16 bytes of a 17-byte table. Then I took a harder test. Could I train a classifier as the first program Linux starts and recover every prediction from the console? The model matched. My expectation that fewer abstract steps would reliably buy speed survived much less well.
+With Leash I changed a refusal by letting one filter see the first 16 bytes of a 17-byte table. I then trained a classifier as the first program Linux starts and recovered the model and all 10,000 predictions from the console. A separate test surprised me. The filter wrote all 54,940,000 expected bytes and still failed. Checking only the output would have missed it.
 
 \sub{A belief worth testing}
 I would spend more of an AI research budget checking abandoned ideas. A search system can show its successes and quietly discard everything it failed to represent. If it has to state which possibilities it considered, a rejection becomes a precise invitation to change one assumption. The risk is that checking costs more than it teaches. That tradeoff can be measured.

@@ -89,6 +89,30 @@ def digits():
     return stdout
 
 
+def boundaries():
+    report = load(EVIDENCE / "bounds/mnist_cost.json")
+    summary = load(MNIST / "mnist_combined.json")
+    check(report["verified"] and report["input_sha256"] == summary["input_sha256"]
+          and report["transformed_sha256"] == summary["transformed_sha256"], "boundary inputs")
+    ticks = 3 * 54880000 + 5 * 70000 + 3 * 60000 + 4
+    for kind, cost in (("direct", 7), ("offset", 5), ("lut", 3)):
+        record = report["plans"][kind]
+        bound = record["bound"]
+        total = ticks + cost * 54880000
+        check(bound["proven"] and bound["work_bound"] == total and bound["statements"] == ticks
+              and bound["read_bound"] == 54940001 and bound["write_bound"] == 54940000
+              and not record["one_extra_call"]["proven"], "static accounting " + kind)
+        for key, delta, build, status in (("exact", 0, 0, 0), ("short", 1, 3, 70)):
+            sample = record[key]
+            run = sample["runtime"]
+            check(sample["budget"] == total - delta and sample["required_build_exit"] == build
+                  and run["exit"] == status and run["bytes"] == 54940000
+                  and run["sha256"] == summary["transformed_sha256"], "boundary " + kind + key)
+            if delta:
+                check(run["diagnostic"] == "Leash line 28: work budget exhausted", "last tick")
+    print("Six full filter outputs agree, three exited successfully and three failed at return")
+
+
 def guests(stdout):
     for name in ("boot", "guest"):
         folder = EVIDENCE / name
@@ -137,3 +161,4 @@ def portability():
 if __name__ == "__main__":
     portability()
     guests(digits())
+    boundaries()

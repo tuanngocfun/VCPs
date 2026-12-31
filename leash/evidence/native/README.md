@@ -4,6 +4,8 @@
 
 ## Start with the output
 
+**Follow-up experiment.** [Run 53009713910](https://github.com/tuanngocfun/VCPs/actions/runs/53009713910) used [revision ac3201849483](https://github.com/tuanngocfun/VCPs/commit/ac32018494838a7a49292fb54e90ec23f3184d2b). Its [whole-program bounds and six execution records](bounds/mnist_cost.json) show that output equality alone missed failures at line 28. At one tick below each bound, the default runtime wrote all 54,940,000 bytes before returning status 70. With `--require-bound` all three insufficient builds stopped before compilation. The five CSV files matched the earlier archive byte for byte. The `mnist` ZIP had SHA-256 `7b5df5402314198d7bc8061918550fcb2a81702ea7dd746d4f2a9f1872b90f2c`.
+
 | Question | Open these files |
 | --- | --- |
 | What did the program predict? | [10,000 test labels and predictions](mnist/mnist_predictions.csv) · [Confusion matrix](mnist/mnist_confusion.csv) · [Learned templates](mnist/mnist_centroids.csv) |

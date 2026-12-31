@@ -1,0 +1,212 @@
+{
+  "verified": true,
+  "input_sha256": "a8defe94f20cb6b8291b3ae024b9d1fb2cd09f12b74c39937e3672f65024b847",
+  "transformed_sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+  "final_return_line": 28,
+  "controls": {
+    "zero_trip": {
+      "work": 3,
+      "reads": 0,
+      "writes": 0
+    },
+    "nested": {
+      "work": 29,
+      "reads": 0,
+      "writes": 6
+    },
+    "split": {
+      "work": 25,
+      "reads": 4,
+      "writes": 7
+    },
+    "unreachable_guard": {
+      "work": 15,
+      "reads": 3,
+      "writes": 3
+    },
+    "early_return": {
+      "work": 3,
+      "reads": 1,
+      "writes": 1
+    },
+    "mixed_branches": {
+      "work": 27,
+      "reads": 4,
+      "writes": 4
+    },
+    "input_dependent": {
+      "bound_exit": 4,
+      "required_build_exit": 4
+    },
+    "bad_induction": {
+      "bound_exit": 4,
+      "required_build_exit": 4
+    },
+    "user_call": {
+      "bound_exit": 4,
+      "required_build_exit": 4
+    },
+    "recursive": {
+      "bound_exit": 4,
+      "required_build_exit": 4
+    }
+  },
+  "plans": {
+    "direct": {
+      "bound": {
+        "proven": true,
+        "budget": 550000000,
+        "statements": 165170004,
+        "work_bound": 549330004,
+        "read_bound": 54940001,
+        "write_bound": 54940000,
+        "filters": {
+          "tone": {
+            "calls": 54880000,
+            "limit": 54880000,
+            "work": 384160000
+          }
+        }
+      },
+      "one_extra_call": {
+        "proven": false,
+        "budget": 1000000000,
+        "statements": 164640006,
+        "work_bound": 548800013,
+        "read_bound": 0,
+        "write_bound": 0,
+        "filters": {
+          "tone": {
+            "calls": 54880001,
+            "limit": 54880000,
+            "work": 384160007
+          }
+        }
+      },
+      "exact": {
+        "budget": 549330004,
+        "required_build_exit": 0,
+        "runtime": {
+          "exit": 0,
+          "bytes": 54940000,
+          "sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+          "diagnostic": ""
+        }
+      },
+      "short": {
+        "budget": 549330003,
+        "required_build_exit": 3,
+        "runtime": {
+          "exit": 70,
+          "bytes": 54940000,
+          "sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+          "diagnostic": "Leash line 28: work budget exhausted"
+        }
+      }
+    },
+    "offset": {
+      "bound": {
+        "proven": true,
+        "budget": 550000000,
+        "statements": 165170004,
+        "work_bound": 439570004,
+        "read_bound": 54940001,
+        "write_bound": 54940000,
+        "filters": {
+          "tone": {
+            "calls": 54880000,
+            "limit": 54880000,
+            "work": 274400000
+          }
+        }
+      },
+      "one_extra_call": {
+        "proven": false,
+        "budget": 1000000000,
+        "statements": 164640006,
+        "work_bound": 439040011,
+        "read_bound": 0,
+        "write_bound": 0,
+        "filters": {
+          "tone": {
+            "calls": 54880001,
+            "limit": 54880000,
+            "work": 274400005
+          }
+        }
+      },
+      "exact": {
+        "budget": 439570004,
+        "required_build_exit": 0,
+        "runtime": {
+          "exit": 0,
+          "bytes": 54940000,
+          "sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+          "diagnostic": ""
+        }
+      },
+      "short": {
+        "budget": 439570003,
+        "required_build_exit": 3,
+        "runtime": {
+          "exit": 70,
+          "bytes": 54940000,
+          "sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+          "diagnostic": "Leash line 28: work budget exhausted"
+        }
+      }
+    },
+    "lut": {
+      "bound": {
+        "proven": true,
+        "budget": 550000000,
+        "statements": 165170004,
+        "work_bound": 329810004,
+        "read_bound": 54940001,
+        "write_bound": 54940000,
+        "filters": {
+          "tone": {
+            "calls": 54880000,
+            "limit": 54880000,
+            "work": 164640000
+          }
+        }
+      },
+      "one_extra_call": {
+        "proven": false,
+        "budget": 1000000000,
+        "statements": 164640006,
+        "work_bound": 329280009,
+        "read_bound": 0,
+        "write_bound": 0,
+        "filters": {
+          "tone": {
+            "calls": 54880001,
+            "limit": 54880000,
+            "work": 164640003
+          }
+        }
+      },
+      "exact": {
+        "budget": 329810004,
+        "required_build_exit": 0,
+        "runtime": {
+          "exit": 0,
+          "bytes": 54940000,
+          "sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+          "diagnostic": ""
+        }
+      },
+      "short": {
+        "budget": 329810003,
+        "required_build_exit": 3,
+        "runtime": {
+          "exit": 70,
+          "bytes": 54940000,
+          "sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+          "diagnostic": "Leash line 28: work budget exhausted"
+        }
+      }
+    }
+  }
+}

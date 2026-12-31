@@ -10,6 +10,7 @@ Leash 2 is a typed programming language with a native compiler. Its programs cou
 | Train on 60,000 MNIST images and predict 10,000 digits | 8,205 correct. All predictions and 7,840 model bytes agreed with NumPy | [Training log](evidence/native/mnist/mnist.log) · [Predictions](evidence/native/mnist/mnist_predictions.csv) |
 | Boot Linux and run the same classifier as `/init` | 17,840 output bytes matched the native process | [Console](evidence/native/guest/serial.log) · [Result](evidence/native/guest/guest.json) |
 | Compile three plans and filter 54,880,000 pixels | Identical output across plans. Against raw images, 17 fixes and 15 losses | [Paired rows](evidence/native/mnist/mnist_paired.csv) · [Timing log](evidence/native/mnist/mnist_combined.log) |
+| Run each plan at its computed work bound and one tick below | All six output streams matched, yet the three shorter runs failed on the final return. Strict builds refused those budgets. | [Six executions](evidence/native/bounds/mnist_cost.json) · [Static analysis](native/bounds.py) |
 
 ### Try the language
 
