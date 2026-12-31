@@ -56,7 +56,7 @@
 \vspace{6mm}
 {\fontsize{43}{46}\selectfont\bfseries Office Bridge\par}
 \vspace{3mm}
-{\fontsize{20}{24}\selectfont From two spreadsheet exports\\to a reviewable handoff\par}
+{\fontsize{20}{24}\selectfont From spreadsheet exports\\to a reviewable handoff\par}
 \vspace{6mm}
 {\large A local tool for bookkeepers and their AI assistants\par}}
 \vspace{7mm}
@@ -85,7 +85,7 @@ Pricing & Test \$49 per firm per month with an explicit scope. & A repeat cycle 
 \sub{How to read this report}
 \textbf{For a prospective client}, pages 3–4 explain the problem and sample close. Pages 15–19 show how to run a trial and decide whether to buy.
 
-\textbf{For an engineer}, pages 5–8 describe implementation and trust boundaries. Pages 9–12 document the vote, fixes, tests and measurements. Pages 13–14 cover deployment and scaling. Pages 20–21 give reproduction steps and sources.
+\textbf{For an engineer}, pages 5–8 describe implementation and trust boundaries. Pages 9–12 document the vote, fixes, tests and measurements. Pages 13–14 cover deployment and scaling. Pages 20–21 give reproduction steps and sources. Pages 22–25 cover purchasing, run comparison and evidence exports.
 \callout{First decision gate}{Review every known miss before relying on the tool. A faster workflow that overlooks an important discrepancy needs another iteration.}
 
 \sect{02 \quad Customer need}{Why begin with matching bills?}{Finance teams can show a concrete before-and-after result. The customer already has both files, and a human can inspect each difference.}
@@ -242,8 +242,8 @@ The Flagged tab now counts all exceptions, even those already checked. Open, Fol
 The vote set engineering priorities for a local prototype. It does not establish market demand or authorize use on live financial records. A real pilot can overturn any ranking. Repeatedly failing to import a client's actual export, for example, would move format support ahead of additional reporting features.
 
 \sect{10 \quad Verification}{What passed and what remains open}{Functional checks use synthetic records, temporary databases and real browser interactions. They cover the intended review process without contacting a model provider.}
-\stat{49}{Automated tests}{Unit, API and live stdio}\hfill
-\stat{3}{Browser programs}{Smoke, workflow, pilot}\hfill
+\stat{85}{Automated tests}{Unit, API and live stdio}\hfill
+\stat{4}{Browser programs}{Including purchasing}\hfill
 \stat{2}{Pilot delivery modes}{Local HTTP and offline HTML}
 \sub{Evidence by layer}
 \tabstart
@@ -442,4 +442,72 @@ Use a TeX Live installation with LuaLaTeX, TeX Gyre, Fontspec, TikZ, fancyhdr, t
 \reference{8}{https://www.glean.com/work-ai-institute/reports/work-ai-index}{Glean · Work AI Index 2026}{The 6,000-worker survey informs the multi-tool context. Switching between tools cannot establish purchase intent.}
 \reference{9}{https://mem0.ai/pricing}{Mem0 · Memory platform pricing}{The developer offering illustrates competition for general-purpose memory.}
 \callout{Project evidence}{The branch includes the review ledger, raw timing observations, browser programs, video captions and client protocol. All recorded financial records and scorecard examples are synthetic.}
+\sect{21 \quad Purchasing}{Does the bill match what arrived?}{The new workflow connects a purchasing export, a receiving log and a supplier invoice. The reviewer can distinguish late deliveries from price discrepancies before an invoice is paid.}
+\boxshot{purchasing.png}{81mm}
+\captext{Sample studio, using synthetic records. The selected run has 31 lines. The comparison includes one removed line as well, so the review contains 32 results.}
+\sub{The test case for a client}
+Ask a buyer to export the same set of purchase orders at two points in time. Ask receiving for its delivery records and accounts payable for the invoices. Choose one currency, a common unit for each item and a stable order ID plus line ID. If the business cannot supply a stable key, stop and reconcile its identifiers before automating.
+\sub{Walk through two runs}
+The first delivery of PAPER-A4 covers 40 units. The invoice shows all 100 at \$12 per unit. The reviewer sees 60 billed beyond the recorded delivery. In the next export a receipt for 60 units completes the order. The invoice is now \$12.50 per unit. The quantity question closes and a price question remains.
+\callout{Demonstrate repeat use}{Select First pass under Compare with. Of the 32 distinct lines across both runs, one changed, one appeared, one disappeared and 29 stayed the same. The reviewer can focus on those three differences while keeping the full evidence available.}
+
+\sect{22 \quad Calculation and trace}{How a line earns its status}{A match requires usable evidence across all three sources. Every quantity and price uses decimal arithmetic. The engine checks the price of each invoice separately.}
+\begin{minipage}[t]{.51\linewidth}\vspace{0pt}
+\boxshot{purchasing-trace.png}{94mm}
+\captext{The receipts at rows 2 and 3 account for all 100 units. Invoice INV-9100 bills \$1,250.}
+\end{minipage}\hfill
+\begin{minipage}[t]{.45\linewidth}\vspace{0pt}
+\stamp{RECEIVED VALUE}\\
+$ (40 + 60) \times \$12 = \$1{,}200 $\\[6pt]
+\stamp{VARIANCE}\\
+$ \$1{,}250 - \$1{,}200 = \$50 $
+
+The earlier variance was \$720 because only 40 units had arrived. A lower variance can conceal a different reason for the exception. Read the reason and both sets of source rows.
+\end{minipage}
+\sub{Order of decisions}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{29mm}Y@{}}\toprule
+\textbf{Result}&\textbf{Rule and reviewer action}\\\midrule
+Exception&Investigate missing or repeated order lines, invalid fields, repeated references on the same line, excess quantities and unit prices outside tolerance. Uncertain totals stay blank.\\
+Pending&An otherwise consistent line still needs a receipt or a bill. Check cut-off dates and request the outstanding document.\\
+Matched&Quantities agree and each unit price is within the chosen tolerance. Check the underlying business authorization independently.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Test a policy before adopting it}
+Save another run using an absolute tolerance of \$0.02. CLIP-A now matches, even though the total variance remains \$1.20. PAPER-A4 still fails. Both explanations change. A price rise on one invoice and a fall on another cannot cancel each other out during the per-unit check.
+\caution{Limits}{The pilot assumes one currency and consistent units. Returns, credits, tax allocation, freight and conversions require separate review. Treat the variance as a diagnostic. It does not estimate savings or authorize a payment.}
+
+\sect{23 \quad Review and evidence}{What another reviewer receives}{A saved run is independent of the source library. The owner can reopen a prior result after files change or disappear. Each handoff is a separate decision about which evidence to release.}
+\sub{Second review round}
+Two of three internal reviewers chose run comparison first. They wanted to find a corrected shipment without repeating every check. The storage reviewer chose the workbook and archive because a recipient can inspect them offline. The agent handoff received no first choices. All three capabilities shipped. The ballots and peer findings are recorded in \ttt{review/purchasing.json}.
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{34mm}Y@{}}\toprule
+\textbf{Destination}&\textbf{Scope and handling}\\\midrule
+Comparison CSV&All lines that meet the search, status and change filters, including pages beyond the browser view. Columns show both runs. A missing side stays empty. Import identifiers as text.\\
+Workbook&One full run. Start with Summary and Exceptions. Follow the group number into All lines and Source rows. Inputs identifies the original sheets, columns and file fingerprints.\\
+Evidence ZIP&The same workbook plus the saved JSON and a checksum manifest. The JSON includes file metadata and all headers. Keep the original imports separately.\\
+Shared memory&The owner publishes the complete set of pending lines and exceptions with reasons, quantities and references. The copy can be searched by workspace agents. Delete it separately.\\
+Agent preview&An authorized client can call \ttt{match\_purchase\_orders} on current imports. No historical run is accessible through that grant. Source rows and groups have independent offsets.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Corrections from the discussion}
+Comparisons ignore source row moves and preserve repeated values. A price tie with different decimal scales now gives the same explanation regardless of ordering. During a run switch, controls are temporarily disabled. Export, share and deletion target the run named in their dialogs.
+\callout{Check a downloaded example}{From the project folder, run \ttt{.venv/bin/python -m bridge.evidence examples/evidence.zip}. The verifier checks both files without extracting them. The unsigned manifest detects damage. Sender identity requires a separate trusted channel.}
+
+\sect{24 \quad Scaling the purchasing review}{Where the time goes}{The largest synthetic run saved in 1.21 seconds. Comparing it against a baseline took 52 ms. Building an Excel workbook and packaging it with the complete run took more than 20 seconds.}
+\sub{Recorded measurements in milliseconds}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}Yrrrrr@{}}\toprule
+\textbf{Lines}&\textbf{Save}&\textbf{Page}&\textbf{Compare}&\textbf{Build ZIP}&\textbf{Verify}\\\midrule
+100 &140.6&0.47&1.39&272&1.14\\
+1,000 &275.5&0.43&6.82&2,216&1.97\\
+5,000 &860.0&0.67&44.63&9,936&6.90\\
+9,999 &1,212.7&0.25&52.33&20,471&16.08\\\bottomrule
+\end{tabularx}\tabend
+\captext{Python 3.12.3 and SQLite 3.45.1. A fresh disk database per size, with five lines per order and one row per source per line. Every tenth invoice changes. The complete measurements are in \ttt{report/purchasing.jsonl}.}
+\sub{What these timings cover}
+The save includes calculation and commit after import. Page and comparison timings are medians of five in-process reads returning at most 25 rows. Comparison requests only changed lines. Export reads the complete run and builds a ZIP. Save, export and verification are single observations. Host activity, caches and document structure affect timing. HTTP, parsing and browser rendering are outside the measurements.
+\sub{Implications for deployment}
+At 9,999 lines the second snapshot added 7.13 MB to SQLite and the ZIP was 1.90 MB. One earlier exercise produced a ZIP in 13.25 seconds at the same size. Keep a visible progress message, use filtered CSV for quick follow-ups and measure concurrent exports before committing to turnaround targets. A larger service should queue expensive workbook generation and enforce per-client storage budgets.
+\sub{Reproduce the trial}
+Run \ttt{.venv/bin/python scripts/bench\_purchase.py 100 1000 5000 9999}. Then run \ttt{tests/browser\_purchasing.py} with the Playwright environment. The latter exercises import, comparison, tracing, tolerance changes, three export formats, sharing and deletion. The separate \ttt{media/record\_purchasing.py} script reproduces the video.
+\callout{Commercial test}{Ask the same team to repeat the review with its next receiving export. Measure preparation, investigation and correction time, missed exceptions and support minutes. A paid repeat with acceptable accuracy is the next signal for investing in integration work.}
 \end{document}

@@ -1,0 +1,5 @@
+{"python": "3.12.3", "sqlite": "3.45.1", "algorithm": "three-way-v1", "csv_max_lines": 9999, "page_size": 25, "page_and_diff_repeats": 5}
+{"lines": 100, "changed": 10, "save_ms": 140.612, "first_page_ms": 0.474, "diff_ms": 1.388, "export_ms": 271.742, "verify_ms": 1.144, "db_growth_bytes": 73728, "xlsx_bytes": 29752, "zip_bytes": 33554}
+{"lines": 1000, "changed": 100, "save_ms": 275.496, "first_page_ms": 0.425, "diff_ms": 6.823, "export_ms": 2216.076, "verify_ms": 1.972, "db_growth_bytes": 729088, "xlsx_bytes": 182556, "zip_bytes": 204846}
+{"lines": 5000, "changed": 500, "save_ms": 859.97, "first_page_ms": 0.668, "diff_ms": 44.627, "export_ms": 9936.018, "verify_ms": 6.904, "db_growth_bytes": 3657728, "xlsx_bytes": 856327, "zip_bytes": 958691}
+{"lines": 9999, "changed": 1000, "save_ms": 1212.676, "first_page_ms": 0.247, "diff_ms": 52.334, "export_ms": 20471.353, "verify_ms": 16.083, "db_growth_bytes": 7131136, "xlsx_bytes": 1698025, "zip_bytes": 1899495}

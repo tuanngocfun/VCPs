@@ -9,7 +9,7 @@ A collection of independent software experiments and portfolio projects. Each pr
 | [Lab Relay](lab-relay/) | Play a scripted research race and inspect a frozen Qwen model’s editor handoffs | [Run the demo](lab-relay/README.md) · [Qwen pilot](lab-relay/editors/README.md) |
 | [After Hours Arcade](arcade-trio/) | A walkable neon arcade with seven live cabinets, a timed floor challenge and a 21-stage story | [Play online](https://arcade-trio.tuanngoccs50.workers.dev/) · [Documentation](arcade-trio/README.md) |
 | [PhysCal-Flow](physcal-flow/) | 3D dice and pen simulations, with a handwriting measurement study awaiting hardware checks | [Open live lab](https://illustrious-respect-production-8d004de3.up.railway.app/) · [Setup guide](physcal-flow/lab/) · [Benchmark](physcal-flow/lab/BENCHMARK.md) · [Evidence review](physcal-flow/docs/DEC31_AUDIT.md) |
-| [Office Bridge](office-bridge/) | Compare spreadsheet exports, search office files and share review notes with MCP clients | [Walkthrough](office-bridge/media/walkthrough.mp4) · [Report](office-bridge/report/Office-Bridge.pdf) · [Setup](office-bridge/README.md) |
+| [Office Bridge](office-bridge/) | Match orders, deliveries and invoices, compare snapshots and share findings with MCP clients | [Three-way demo](office-bridge/media/three-way.mp4) · [Original walkthrough](office-bridge/media/walkthrough.mp4) · [Report](office-bridge/report/Office-Bridge.pdf) · [Setup](office-bridge/README.md) |
 
 ## Play After Hours Arcade
 

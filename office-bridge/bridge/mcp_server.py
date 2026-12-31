@@ -20,6 +20,29 @@ class ExportColumns(BaseModel, extra="forbid", strict=True):
     value: NonNegativeInt
 
 
+class PurchaseLine(BaseModel, extra="forbid", strict=True):
+    """Item ID, sheet and zero-based PO, line and quantity columns."""
+
+    id: PositiveInt
+    sheet: NonNegativeInt
+    po: NonNegativeInt
+    line: NonNegativeInt
+    qty: NonNegativeInt
+
+
+class PurchaseOrder(PurchaseLine):
+    price: NonNegativeInt
+
+
+class GoodsReceipt(PurchaseLine):
+    ref: NonNegativeInt
+
+
+class VendorBill(PurchaseLine):
+    price: NonNegativeInt
+    ref: NonNegativeInt
+
+
 def load_token(token_file: Path | None) -> str:
     if token_file is None:
         if token := os.environ.get("BRIDGE_TOKEN"):
@@ -153,6 +176,44 @@ def create_server(
                 "offset": offset,
                 "limit": limit,
                 "review": review,
+            },
+        )
+
+    @server.tool(annotations=read_only)
+    async def match_purchase_orders(
+        space_id: PositiveInt,
+        orders: PurchaseOrder,
+        receipts: GoodsReceipt,
+        invoices: VendorBill,
+        currency: Annotated[str, Field(pattern="^[A-Z]{3}$")],
+        tolerance: str = "0",
+        status: Literal["all", "match", "exception", "pending"] = "all",
+        evidence_offset: NonNegativeInt = 0,
+        offset: NonNegativeInt = 0,
+        limit: Annotated[int, Field(ge=1, le=20)] = 20,
+    ) -> dict[str, Any]:
+        """Check three current exports, without creating or reading a saved run.
+
+        Use list_items to identify three distinct sheets and zero-based columns.
+        Match on PO plus line. ref means a receipt or invoice ID per line.
+        Confirm one currency and consistent units before comparing. Tolerance
+        is an absolute decimal per unit. Cite source rows. This cannot approve
+        a payment. Use status to filter and offset to page through groups.
+        For long splits, check evidence_counts. Increment evidence_offset by
+        20 to read additional rows per source while keeping group offset fixed.
+        """
+        return await request(
+            f"{space_path(space_id)}/three-way-preview",
+            payload={
+                "orders": orders.model_dump(),
+                "receipts": receipts.model_dump(),
+                "invoices": invoices.model_dump(),
+                "currency": currency,
+                "tolerance": tolerance,
+                "status": status,
+                "evidence_offset": evidence_offset,
+                "offset": offset,
+                "limit": limit,
             },
         )
 

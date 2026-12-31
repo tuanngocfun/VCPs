@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.386
+01   /   Purchasing · Office Bridge   •   Match purchase orders, receipts and invoices. The example uses synthetic records.
+
+00:00:04.386 --> 00:00:11.942
+02   /   Review · Two exports arrived at different times. We have 31 order lines to review in the new run.
+
+00:00:11.942 --> 00:00:18.227
+03   /   Compare · Compare with the first pass. One line changed, one arrived and one disappeared.
+
+00:00:18.227 --> 00:00:24.031
+04   /   Trace · Two receipts cover all 100 units. The invoice charges $12.50 per unit against an order price of $12.
+
+00:00:24.031 --> 00:00:28.506
+04   /   Trace · The first pass was missing a shipment. Now the quantity agrees, but the price adds $50.
+
+00:00:28.506 --> 00:00:36.036
+05   /   Export · Save only the changed line as a comparison CSV. The evidence ZIP covers the entire selected run.
+
+00:00:36.036 --> 00:00:42.700
+06   /   Rerun · Test a two-cent tolerance per unit. The earlier run stays intact.
+
+00:00:42.700 --> 00:00:48.554
+06   /   Rerun · Two explanations changed. Only CLIP-A moved into the matched group.
+
+00:00:48.554 --> 00:00:56.291
+07   /   Handoff · The owner can share all five exceptions and three pending lines with workspace readers.
+
+00:00:56.291 --> 00:01:00.391
+07   /   Handoff · The report includes source references. A person still needs to investigate before any payment.

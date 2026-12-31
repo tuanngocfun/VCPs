@@ -238,7 +238,7 @@ def timestamp(seconds, vtt=False):
     return f"{hour}:{minute:02}:{sec:02}.{part:02}"
 
 
-def encode(source, cues):
+def encode(source, cues, stem="walkthrough"):
     import subprocess
 
     offset = cues[0][0]
@@ -262,7 +262,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for style, txt, x in [("Topic", chapter, 32), ("Copy", words, 284)]:
             subtitles += f"Dialogue: 0,{timestamp(start)},{timestamp(end)},{style},,0,0,0,,{{\\pos({x},855)}}{txt}\n"
     (TMP / "labels.ass").write_text(subtitles)
-    (OUT / "walkthrough.vtt").write_text(vtt.rstrip() + "\n")
+    (OUT / f"{stem}.vtt").write_text(vtt.rstrip() + "\n")
     subprocess.run(
         [
             imageio_ffmpeg.get_ffmpeg_exe(),
@@ -291,7 +291,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             "-movflags",
             "+faststart",
             "-an",
-            str(OUT / "walkthrough.mp4"),
+            str(OUT / f"{stem}.mp4"),
         ],
         check=True,
         cwd=ROOT,

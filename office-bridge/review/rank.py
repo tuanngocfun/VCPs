@@ -1,6 +1,7 @@
 """Validate the review round and generate a traceable roll-up. Stdlib only."""
 
 import json
+from collections import Counter
 from pathlib import Path
 
 
@@ -70,7 +71,45 @@ def render(review):
     return "\n".join(lines) + "\n"
 
 
+def purchasing(review):
+    """This round used one first choice per reviewer, without inferred ranks."""
+    ballots = review["ballots"]
+    if not ballots or len({b["reviewer"] for b in ballots}) != len(ballots):
+        raise ValueError("Expected one vote per reviewer")
+    choices = review["choices"]
+    totals = Counter(b["choice"] for b in ballots)
+    if not set(totals) <= set(choices) or not all(b["why"].strip() for b in ballots):
+        raise ValueError("Each vote must name a proposal and explain why")
+    lines = [
+        "# Purchasing review",
+        "",
+        f"Baseline {review['baseline'][:8]} · {review['date']}",
+        "",
+        "Each AI reviewer voted for the single most valuable feature. The table counts first choices. These votes set engineering priorities and provide no evidence of buyer demand.",
+        "",
+        review["scope"],
+        "",
+        "| Rank | Feature | Votes |",
+        "| ---: | --- | ---: |",
+    ]
+    for choice in sorted(choices, key=lambda key: (-totals[key], key)):
+        place = 1 + sum(totals[key] > totals[choice] for key in choices)
+        lines.append(f"| {place} | {choices[choice]} | {totals[choice]} |")
+    lines += ["", "## Ballots", ""]
+    for b in ballots:
+        lines.append(
+            f"- **{b['reviewer']}** voted for {choices[b['choice']]}. {b['why']}"
+        )
+    lines += ["", "## Findings and resolutions", ""]
+    for title, issue, fix in review["findings"]:
+        lines.extend([f"### {title}", "", issue, "", fix, ""])
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     root = Path(__file__).parent
     data = json.loads((root / "ballots.json").read_text())
     (root / "README.md").write_text(render(data))
+
+    current = json.loads((root / "purchasing.json").read_text())
+    (root / "purchasing.md").write_text(purchasing(current))

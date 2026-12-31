@@ -1,10 +1,24 @@
 # Office Bridge
 
-Compare two exports from tools that do not talk to each other. Inspect exceptions, keep the source references and share a handoff with the next person or AI assistant.
+Check a supplier bill against what you ordered and what arrived. Compare revisions, trace each result to its source rows and share a handoff with a colleague or a connected assistant. The original two-export review is also available.
 
-[Download the captioned walkthrough (MP4)](https://github.com/tuanngocfun/VCPs/raw/refs/heads/feature/office-bridge/office-bridge/media/walkthrough.mp4) · [Read the 21-page report](report/Office-Bridge.pdf) · [LuaLaTeX source](report/Office-Bridge.tex)
+**[Watch the 60-second purchasing demo](https://github.com/tuanngocfun/VCPs/raw/refs/heads/feature/office-bridge/office-bridge/media/three-way.mp4)** · [Transcript](media/three-way.vtt) · [Excel and JSON sample](examples/evidence.zip) · [One changed line](examples/changed.csv)
+
+[![Compare two purchasing runs](report/purchasing.png)](media/three-way.mp4)
+
+[Download the captioned walkthrough (MP4)](https://github.com/tuanngocfun/VCPs/raw/refs/heads/feature/office-bridge/office-bridge/media/walkthrough.mp4) · [Read the 25-page report](report/Office-Bridge.pdf) · [LuaLaTeX source](report/Office-Bridge.tex)
 
 [![Reconcile the sample invoice and ledger exports](preview.png)](media/walkthrough.mp4)
+
+## Try a three-way match
+
+1. In **Sample studio**, select **Three-way match → Load demo**. The latest snapshot has 31 lines, including six exceptions and three pending lines. Each outcome has a separate filter.
+2. Set **Compare with** to **First pass**. Choose **Changed** and open PAPER-A4. The two receipts total 100 units. The order price is $12 and the invoice price is $12.50. The $50 difference needs review. The comparison also contains one new line, one removed line and 29 unchanged lines.
+3. **Export** offers the complete run as Excel or a ZIP. **Comparison CSV** uses the current change, search and status filters across every page. Import identifiers as text in spreadsheet software.
+4. **Run again** with an absolute tolerance of 0.02 per unit. Check both changed explanations. CLIP-A now matches. PAPER-A4 still needs review. This creates a separate snapshot.
+5. **Share handoff** copies every exception and pending line into shared memory. Agents can preview current imports, but only the owner has API access to saved runs and their exports. Removing an import, a run and a published report are independent actions.
+
+For your own data, choose a private workspace and import three worksheets or CSVs. Download the [sample inputs](examples/purchasing-samples.zip) for the required fields. See the [purchasing guide](docs/purchasing.md) for column rules, evidence verification, agent examples and performance. The [review log](review/purchasing.md) records this round's votes and fixes.
 
 ## Explore without a server
 
@@ -60,11 +74,11 @@ Open the sign-in link in your local browser after the tunnel is ready. If the lo
 ## Data rules
 
 - CSV, TSV and XLSX support comparison. Use one nonempty header row with unique names and at least one record. CSV citations count logical records, so a quoted multiline cell stays in one record. Export CSV with commas or TSV with tabs. Use UTF-8 or UTF-16 with a byte order mark.
-- Comparisons use one trimmed, case-sensitive key and one value per table. Blank IDs, ambiguous duplicates, formulas and invalid amounts need review. Amounts compare exactly with a decimal point, optional sign and optional thousands commas. Use a single currency, consistent units and plain values. Text mode compares trimmed, case-sensitive strings. Difference is B minus A.
+- The original two-file comparisons use one trimmed, case-sensitive key and one value per table. Blank IDs, ambiguous duplicates, formulas and invalid amounts need review. Amounts compare exactly with a decimal point, optional sign and optional thousands commas. Use a single currency, consistent units and plain values. Text mode compares trimmed, case-sensitive strings. Difference is B minus A.
 - Excel uses stored values. Display-only leading zeros and number formatting are lost. Hidden sheets are skipped. Formulas stay as text. A sheet without usable headers can leave the whole workbook searchable only.
 - PDF, DOCX, PPTX, TXT, Markdown and JSON also support keyword search and source citations. Scanned images require separate OCR. No macros or Excel formulas run. Text extraction can miss embedded content and visual layout.
 - Limits include 12 MiB per upload, 500 PDF pages, 4 million extracted characters, 10,000 chunks and 500,000 projected data cells. Long lines can create multiple chunks. The Linux parser runs with CPU, wall-time and memory limits. Use trusted files. Those resource limits do not isolate a parser from the operating system.
-- SQLite FTS5 uses word-prefix matching, up to 16 terms and 30 hits. Agent-created notes may require a refresh in the browser. Imported files are indexed as text and normalized table data. Keep your original files separately. Reimporting a renamed or revised file creates a separate item. Removing an item leaves independent notes, reports and downloads intact.
+- SQLite FTS5 uses word-prefix matching, up to 16 terms and 30 hits. Agent-created notes may require a refresh in the browser. Imported files are indexed as text and normalized table data. Keep your original files separately. Reimporting a renamed or revised file creates a separate item. Removing an item leaves independent notes, saved purchasing runs, reports and downloads intact.
 
 ## Connect an assistant
 
@@ -77,6 +91,7 @@ Use **Connect agents** in the desired workspace. Give each assistant a unique co
 | `search_memory` | Finds text with file and location references |
 | `read_item` | Returns up to 20 chunks from an offset |
 | `compare_exports` | Returns up to 20 comparison groups per call, exceptions only by default |
+| `match_purchase_orders` | Checks three current sheets. Returns up to 20 groups and up to 20 source rows per role per group. |
 | `add_note` | Publishes a note only for connections granted note access |
 
 Example request for an assistant connected to Sample studio
@@ -104,16 +119,19 @@ uv pip install --python .qa/bin/python playwright
 .qa/bin/python tests/browser_smoke.py
 .qa/bin/python tests/browser_workflow.py
 .qa/bin/python tests/browser_pilot.py
+.qa/bin/python tests/browser_purchasing.py
 ```
 
 ## Reproduce the release
 
-- Run `python3 review/rank.py` to validate ballots and refresh the [review summary](review/README.md). Inputs are the recorded review round in `review/ballots.json`. It does not poll GitHub.
+- Run `python3 review/rank.py` to validate ballots and refresh the [review summary](review/README.md). Inputs are the recorded review round in `review/ballots.json`. The newer round uses `review/purchasing.json` and first-choice votes. The script works offline.
 - Run `.venv/bin/python report/measure.py` for a fresh set of synthetic local timings in `.tmp/measurements.json`. See the [original measurements](report/measurements.json) and page 12 of the report for the method.
-- To re-record, install `imageio-ffmpeg` in the Playwright environment, install the DejaVu Sans system font, and run `.qa/bin/python media/record.py`. This replaces the demo files, preview and three screenshots using a temporary workspace. Use `--check` to exercise the same interactions and refresh screenshots without encoding video. If timings change, update the chapter table.
+- To re-record, install `imageio-ffmpeg` in the Playwright environment, install the DejaVu Sans system font, and run `.qa/bin/python media/record.py`. This replaces the demo files, preview and three screenshots using a temporary workspace. Use `--check` to exercise the same interactions and refresh screenshots without encoding video. Run `.qa/bin/python media/record_purchasing.py` for the purchasing demo. If timings change, update the chapter table.
 - To compile the report, use LuaLaTeX with TeX Gyre fonts, Fontspec, TikZ, fancyhdr, tabularx, booktabs, enumitem, geometry and hyperref. Run `lualatex Office-Bridge.tex` twice inside `report/` after finalizing the screenshots. The tables describe the checked-in measurements.
 
 ## Code map
+
+- The purchasing workflow uses `bridge/procurement.py`, `bridge/runs.py`, `bridge/run_api.py`, `bridge/evidence.py` for matching, storage, HTTP endpoints and Excel packaging.
 
 - `bridge/workflow.py` handles comparison-specific decisions and workspace presets.
 - `bridge/connections.py` manages per-assistant grants and `bridge/handoff.py` renders complete Markdown exports in one request.

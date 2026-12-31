@@ -19,7 +19,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from . import connections, handoff, store, workflow
+from . import connections, handoff, run_api, store, workflow
 from .compare import compare, csv_export
 from .extract import MAX_BYTES, SUPPORTED, extract
 
@@ -138,7 +138,7 @@ def dispatch(req, raw):
                 or (
                     method == "POST"
                     and (
-                        action == "compare"
+                        action in ("compare", "three-way-preview")
                         or (action == "notes" and scope[1] == "notes")
                     )
                 )
@@ -148,6 +148,14 @@ def dispatch(req, raw):
                 {"error": "This connection does not have that permission."}, 403
             )
         store.required(db.execute("SELECT 1 FROM spaces WHERE id=?", (sid,)).fetchone())
+        if action == "three-way-preview" and method == "POST":
+            return run_api.preview(db, sid, payload())
+        if parts[2] == "runs":
+            if not owner:
+                return JSONResponse(
+                    {"error": "Saved runs are private to the owner."}, 403
+                )
+            return run_api.route(db, sid, parts[3:], method, req.query_params, payload)
         if action in {"mappings", "resolve-mapping", "decisions"} and not owner:
             return JSONResponse({"error": "Workspace owner access required."}, 403)
         if action == "mappings":
@@ -172,17 +180,25 @@ def dispatch(req, raw):
                 if method == "POST":
                     obj = payload()
                     return connections.issue(
-                        db, state.home, sid, state.port, field(obj, "role"),
+                        db,
+                        state.home,
+                        sid,
+                        state.port,
+                        field(obj, "role"),
                         field(obj, "name", 48) if "name" in obj else None,
                     )
             if method == "GET" and len(parts) == 4 and parts[3].isdecimal():
-                return connections.config(db, state.home, sid, state.port, int(parts[3]))
+                return connections.config(
+                    db, state.home, sid, state.port, int(parts[3])
+                )
             if method == "GET" and parts[2] == "items" and parts[3].isdecimal():
                 iid = int(parts[3])
                 return Response(
                     handoff.markdown(db, sid, iid),
                     media_type="text/markdown",
-                    headers={"Content-Disposition": f"attachment; filename=handoff-{iid}.md"},
+                    headers={
+                        "Content-Disposition": f"attachment; filename=handoff-{iid}.md"
+                    },
                 )
             raise store.Missing()
         if len(parts) == 4 and parts[2] == "items" and parts[3].isdecimal():
@@ -225,7 +241,14 @@ def dispatch(req, raw):
                 author if owner else "Agent · " + author,
                 extract("note.txt", field(obj, "text", 20000).encode()),
             )
-        if action in ("compare", "csv", "report", "decisions", "mappings", "resolve-mapping"):
+        if action in (
+            "compare",
+            "csv",
+            "report",
+            "decisions",
+            "mappings",
+            "resolve-mapping",
+        ):
             left, right = [
                 store.get_table(db, sid, obj.get(k)) for k in ("left", "right")
             ]
@@ -239,7 +262,9 @@ def dispatch(req, raw):
             mode = field(obj, "mode")
             rows = compare(left, right, mode)
             if action == "mappings":
-                return workflow.save_mapping(db, sid, field(obj, "name", 60), left, right, mode)
+                return workflow.save_mapping(
+                    db, sid, field(obj, "name", 60), left, right, mode
+                )
             if owner:
                 scope = workflow.comparison_key(left, right, mode)
                 if action == "decisions":
@@ -325,6 +350,8 @@ def create_app(home, port=8765, demo=True):
                     "/opportunity",
                     "/app.css",
                     "/app.js",
+                    "/purchasing.js",
+                    "/purchasing.css",
                     "/logo.svg",
                     "/font.woff2",
                 )

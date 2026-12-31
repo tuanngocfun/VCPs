@@ -238,8 +238,10 @@ def report(db, sid, left, right, mode, rows):
 
 
 def init(path, demo=True):
+    from .runs import SCHEMA as run_schema
+
     with connect(path) as db:
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA + "\n" + run_schema)
         db.execute("BEGIN IMMEDIATE")
         cols = {row["name"] for row in db.execute("PRAGMA table_info(connections)")}
         if cols and "id" not in cols:

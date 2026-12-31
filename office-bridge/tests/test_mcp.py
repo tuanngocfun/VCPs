@@ -66,6 +66,7 @@ class TestMCP(unittest.IsolatedAsyncioTestCase):
                     "search_memory",
                     "read_item",
                     "compare_exports",
+                    "match_purchase_orders",
                 },
             )
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))

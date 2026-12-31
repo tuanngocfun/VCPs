@@ -59,6 +59,7 @@ let sequence = 0,
 const perPage = 25;
 const views = {
   compare: ["reconcile", "Reconcile"],
+  purchasing: ["box", "Three-way match"],
   files: ["folder", "File library"],
   notes: ["memory", "Shared memory"],
   agents: ["link", "Connect agents"],
@@ -175,7 +176,7 @@ async function load(view = page, preferred = []) {
   items = res.items;
   page = view;
   frame();
-  if (preferred.length) {
+  if (preferred.length && page !== "purchasing") {
     const ordered = Array.from(new Set(preferred));
     const all = tables();
     const first = ordered.map((id) => all.find((t) => t.id === id)).filter(Boolean);
@@ -183,6 +184,7 @@ async function load(view = page, preferred = []) {
     if (a && b) columns = { left: defaults(a), right: defaults(b), mode: "money" };
     filter = "review";
   }
+  if (page === "purchasing") return Purchasing.load(preferred);
   if (page === "compare") return reconcile();
   if (page === "agents") return agents();
   library();
@@ -199,7 +201,7 @@ const importButton = () => btn("import", "up", "Import files", "primary");
 function importFiles() {
   popup(
     "Import files",
-    `<p>Files are indexed in <strong>${esc(space.name)}</strong>. Agents connected to this workspace can read the extracted text.</p>
+    `<p>Files are indexed in <strong>${esc(space.name)}</strong>. Agents connected to this workspace can read extracted text and preview matches across current tables.</p>
     ${space.sample ? `<div class="tip">Using real data? ${btn("space:" + spaces.find((s) => !s.sample).id, "", "Switch to My workspace", "inline")} first.</div>` : ""}
     <label class="drop">${icon("up", 24)}<strong>Choose files or drop them here</strong><small>Up to 12 MiB per file</small>
       <input id="picker" type="file" multiple accept="${supported.join(",")}"></label>
@@ -253,7 +255,7 @@ async function upload(selected) {
   input.disabled = false;
   done.disabled = false;
   if (space.id === target && token) {
-    if (imported.length) columns = null;
+    if (imported.length && page !== "purchasing") columns = null;
     await load(page, imported);
   }
 }
@@ -275,7 +277,7 @@ async function showMappings(selected) {
   const existing = mappings.length
     ? `<section class="preset">
          <label>Saved in ${esc(space.name)}
-           <select id="mapping-select">${mappings.map(m => opt(m.id, m.name, active)).join("")}</select>
+           <select id="mapping-select">${mappings.map((m) => opt(m.id, m.name, active)).join("")}</select>
          </label>
          <div id="mapping-preview"></div>
          <label class="verification"><input type="checkbox" id="mapping-confirm">
@@ -286,14 +288,17 @@ async function showMappings(selected) {
          </div>
        </section>`
     : `<p>Reuse the same columns when next month’s exports arrive. Only the four selected header names and comparison mode are saved.</p>`;
-  popup("Column mappings", `${existing}
+  popup(
+    "Column mappings",
+    `${existing}
     <label>Save current settings as
       <input id="mapping-name" maxlength="60" placeholder="e.g. Monthly invoices">
     </label>
-    <div class="actions">${btn("save-mapping", "save", "Save mapping")}</div>`);
+    <div class="actions">${btn("save-mapping", "save", "Save mapping")}</div>`,
+  );
   if (!mappings.length) return;
   const preview = () => {
-    const profile = mappings.find(m => m.id === Number($("#mapping-select").value));
+    const profile = mappings.find((m) => m.id === Number($("#mapping-select").value));
     const side = (key, label) => {
       const input = columns[key];
       const item = find(input.id);
@@ -347,7 +352,9 @@ async function reconcile() {
     return;
   }
   if (!columns || ["left", "right"].some((side) => !all.some((t) => ref(t) === ref(columns[side])))) {
-    columns = { left: defaults(all[0]), right: defaults(all[1]), mode: "money" };
+    const candidates = all.filter((t) => find(t.id).author !== "Purchasing demo");
+    const [a, b] = candidates.length >= 2 ? candidates : all;
+    columns = { left: defaults(a), right: defaults(b), mode: "money" };
     filter = "review";
   }
   $("#content").innerHTML =
@@ -387,7 +394,7 @@ function badge(r) {
 }
 function results() {
   const issues = rows.filter((r) => r.status !== "match");
-  const count = (state) => issues.filter(r => r.review_state === state).length;
+  const count = (state) => issues.filter((r) => r.review_state === state).length;
   const progress = issues.length
     ? `<div id="review-progress" aria-live="polite">
          <span>${count("open")} open</span><span>${count("follow_up")} follow up</span>
@@ -442,7 +449,9 @@ function detail(r) {
     ${btn("open:" + columns[key].id, "file", "View source", "inline")}</div>`;
   const editor = r.review_state
     ? `<div class="review-editor" data-index="${rows.indexOf(r)}">
-         <label>Review status<select id="review-state">${Object.entries(states).map(([v, label]) => opt(v, label, r.review_state)).join("")}</select></label>
+         <label>Review status<select id="review-state">${Object.entries(states)
+           .map(([v, label]) => opt(v, label, r.review_state))
+           .join("")}</select></label>
          <label>Reviewer comment<textarea rows="2" id="review-comment" maxlength="500" placeholder="Record what you checked or who to contact">${esc(r.review_comment)}</textarea></label>
          <small>Checked records a review only. It never approves payment. Saved decisions appear in CSV exports and new handoffs.</small>
        </div>`
@@ -568,20 +577,22 @@ async function agents() {
   const ticket = sequence;
   const { connections } = await here("connections");
   if (ticket !== sequence || page !== "agents") return;
-  const grants = connections.map((c) => {
-    const role = c.role === "read" ? "Read only" : "Read and add notes";
-    const title = c.name ?? "Shared access (legacy)";
-    const date = c.created ? " · Issued " + shortDate(c.created) : "";
-    return `<div class="grant-row">
+  const grants = connections
+    .map((c) => {
+      const role = c.role === "read" ? "Read only" : "Read and add notes";
+      const title = c.name ?? "Shared access (legacy)";
+      const date = c.created ? " · Issued " + shortDate(c.created) : "";
+      return `<div class="grant-row">
       <div class="grant-title"><strong>${esc(title)}</strong><small>${role}${date}</small></div>
       <div class="row">${btn("show-config:" + c.id, "copy", "Show config")}${btn("revoke:" + c.id, "", "Revoke")}</div>
     </div>`;
-  }).join("");
+    })
+    .join("");
   $("#content").innerHTML =
     heading("Connect agents", "Share this workspace with an assistant that supports local MCP servers.") +
     `
     <section class="panel pad"><h2>${esc(space.name)}</h2>
-    <p>Choose a separate name for each trusted client. It can search files, compare tables and read handoffs in this workspace. Its provider may receive the content it reads.</p>
+    <p>Choose a separate name for each trusted client. It can search files, compare tables, preview three-way matches and read handoffs. Saved runs are private to the owner. Its provider may receive the content it reads.</p>
     <div class="grant-form">
       <label>Connection name<input id="agent-name" placeholder="e.g. Invoice reviewer" maxlength="48" required></label>
       <label>Agent permissions<select id="role">${opt("read", "Read only", "read")}${opt("notes", "Read and add notes")}</select></label>
@@ -600,6 +611,8 @@ async function agents() {
 async function act(action) {
   const [name, arg, extra] = action.split(":");
   switch (name) {
+    case "po":
+      return Purchasing.act(arg, extra);
     case "lock":
       lock();
       location.reload();
@@ -635,8 +648,11 @@ async function act(action) {
     }
     case "remove-mapping": {
       const id = Number($("#mapping-select").value);
-      popup("Remove mapping?", `<p>Remove this preset from the workspace? Existing decisions and reports stay intact.</p>
-        <div class="actions">${btn("mappings", "", "Cancel")}${btn("drop-mapping:" + id, "trash", "Remove", "danger")}</div>`);
+      popup(
+        "Remove mapping?",
+        `<p>Remove this preset from the workspace? Existing decisions and reports stay intact.</p>
+        <div class="actions">${btn("mappings", "", "Cancel")}${btn("drop-mapping:" + id, "trash", "Remove", "danger")}</div>`,
+      );
       break;
     }
     case "drop-mapping":
@@ -659,7 +675,10 @@ async function act(action) {
       const editor = $(".review-editor");
       const row = rows[editor.dataset.index];
       const saved = await post("decisions", {
-        ...columns, anchor: row.anchor, state: $("#review-state").value, comment: $("#review-comment").value,
+        ...columns,
+        anchor: row.anchor,
+        state: $("#review-state").value,
+        comment: $("#review-comment").value,
       });
       if (editor !== $(".review-editor")) break;
       Object.assign(row, saved);
@@ -740,7 +759,7 @@ async function act(action) {
       const entry = find(arg) || (await here("items/" + arg + "?limit=1")).item;
       popup(
         "Remove this item?",
-        `<p>Remove <strong>${esc(entry.title)}</strong> and its search entries from this workspace. Separate notes, reports and downloads will keep their copies.</p>
+        `<p>Remove <strong>${esc(entry.title)}</strong> and its search entries from this workspace. Saved runs, notes, reports and downloads keep their own copies.</p>
        <div class="actions">${btn("close", "", "Cancel")}${btn("delete:" + arg, "trash", "Remove", "danger")}</div>`,
       );
       break;
@@ -840,4 +859,4 @@ document.addEventListener("submit", async (e) => {
     fail(e);
   }
 });
-login().catch((e) => lock(e.message));
+window.addEventListener("DOMContentLoaded", () => login().catch((e) => lock(e.message)));
