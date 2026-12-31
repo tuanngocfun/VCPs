@@ -1,75 +1,90 @@
 "use client";
 
-import { useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import * as THREE from "three";
-import { useAnimatedShader } from "@/lib/useAnimatedShader";
-import { createThermalShader, createEMIShader } from "@/lib/shaders";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import type { CableRenderer } from "./cableRenderer";
+import "../viewer.css";
 
-interface ThreatVisualizerProps {
-  type: "thermal" | "emi" | "none";
-  intensity?: number;
-}
+export function ThreatScene({ type }: { type: "thermal" | "emi" }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [live, setLive] = useState(false);
+  const label = type === "thermal" ? "Thermal stress" : "Electromagnetic interference";
 
-function ThreatMesh({ type, intensity = 0.7 }: ThreatVisualizerProps) {
-  const meshRef = useRef<THREE.Mesh>(null);
+  useEffect(() => {
+    const stage = host.current;
+    if (!stage) return;
+    const enabled = window.matchMedia("(min-width: 681px) and (prefers-reduced-motion: no-preference)");
+    const controller = new AbortController();
+    const { signal } = controller;
+    let active = false;
+    let requested = false;
+    let renderer: CableRenderer | undefined;
+    const view = { yaw: 0, pitch: 0, zoom: 0.92, exploded: false };
+    const fallback = () => {
+      if (signal.aborted) return;
+      renderer?.dispose();
+      renderer = undefined;
+      setLive(false);
+    };
 
-  // Always create shader, even if type is "none"
-  const shader = type === "thermal"
-    ? createThermalShader()
-    : type === "emi"
-    ? createEMIShader()
-    : createThermalShader(); // Fallback shader
-
-  // Always call the hook (React rules)
-  const material = useAnimatedShader(shader, intensity);
-
-  // Gentle rotation
-  useFrame((state, delta) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.y += delta * 0.15;
+    function sync() {
+      if (!stage || signal.aborted) return;
+      const animate = enabled.matches && active;
+      if (!requested && animate) {
+        requested = true;
+        import("./cableRenderer").then(({ createRenderer }) =>
+          createRenderer(`/models/${type}.glb`, signal, fallback, type)
+        ).then(result => {
+          if (signal.aborted) return result.dispose();
+          renderer = result;
+          renderer.mount(stage, stage);
+          sync();
+        }).catch(fallback);
+      }
+      renderer?.update(animate ? view : null);
+      setLive(!!renderer && animate);
     }
-  });
 
-  // Use fallback rendering if type is "none"
-  if (type === "none") {
-    return (
-      <mesh ref={meshRef}>
-        <cylinderGeometry args={[0.3, 0.3, 3, 32]} />
-        <meshStandardMaterial color="#e45d22" />
-      </mesh>
-    );
-  }
+    const observer = new IntersectionObserver(([entry]) => {
+      active = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(stage);
+    enabled.addEventListener("change", sync, { signal });
+    stage.addEventListener("pointerdown", event => {
+      if (event.isPrimary) stage.setPointerCapture(event.pointerId);
+    }, { signal });
+    stage.addEventListener("pointermove", event => {
+      if (!stage.hasPointerCapture(event.pointerId)) return;
+      view.yaw += event.movementX * 0.01;
+      view.pitch += event.movementY * 0.01;
+    }, { signal });
+    stage.addEventListener("keydown", event => {
+      if (!enabled.matches || !active || !renderer || !event.key.startsWith("Arrow")) return;
+      event.preventDefault();
+      if (event.key === "ArrowLeft") view.yaw -= 0.2;
+      if (event.key === "ArrowRight") view.yaw += 0.2;
+      if (event.key === "ArrowUp") view.pitch -= 0.2;
+      if (event.key === "ArrowDown") view.pitch += 0.2;
+    }, { signal });
+    return () => {
+      controller.abort();
+      observer.disconnect();
+      renderer?.dispose();
+    };
+  }, [type]);
 
   return (
-    <mesh ref={meshRef} material={material}>
-      <cylinderGeometry args={[0.3, 0.3, 3, 32]} />
-    </mesh>
-  );
-}
-
-export function ThreatScene({ type = "none", intensity = 0.7 }: ThreatVisualizerProps) {
-  return (
-    <div className="scene-canvas">
-      <Canvas
-        camera={{ position: [0, 0, 5], fov: 50 }}
-        gl={{ antialias: true, alpha: true }}
-      >
-        <color attach="background" args={["#111311"]} />
-        <ambientLight intensity={0.4} />
-        <directionalLight position={[5, 5, 5]} intensity={0.8} />
-        <directionalLight position={[-5, -5, -5]} intensity={0.3} />
-
-        <ThreatMesh type={type} intensity={intensity} />
-
-        <OrbitControls
-          enableZoom={false}
-          enablePan={false}
-          minPolarAngle={Math.PI / 3}
-          maxPolarAngle={Math.PI / 1.5}
-        />
-      </Canvas>
+    <div className="scene-card threat-scene-card">
+      <div className="scene-fallback">
+        <Image src={`/renders/${type}.webp`} alt={`${label} sleeve`} unoptimized fill />
+      </div>
+      <div className="scene-canvas" ref={host} tabIndex={live ? 0 : -1}
+        role="img" inert={!live} aria-hidden={!live} aria-label={`${label} illustration. Drag or use arrow keys to rotate.`}
+        style={{ opacity: live ? 1 : 0 }} />
+      <span className="scene-label">
+        {live ? type === "thermal" ? "Cool → Hot" : "EMI field" : label} · Concept view
+      </span>
     </div>
   );
 }

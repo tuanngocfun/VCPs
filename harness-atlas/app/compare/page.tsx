@@ -10,21 +10,20 @@ export const metadata: Metadata = {
 
 export default function ComparePage() {
   return (
-    <div className="shell">
+    <div className="shell tool-page">
       <header className="page-hero">
-        <p className="eyebrow">Side-by-side reference</p>
-        <h1 className="page-title">Compare the properties that shape selection.</h1>
+        <p className="eyebrow">Engineering tools</p>
+        <h1 className="page-title">Compare products</h1>
         <p className="lede">
-          Add up to six products. This view compares catalog metadata, not approved
-          equivalence or application suitability.
+          Compare materials, operating ranges and protection across up to six products.
         </p>
       </header>
-      <Disclaimer compact />
-      <section className="section" style={{ paddingTop: "3rem" }}>
-        <Suspense fallback={<p>Loading comparison…</p>}>
+      <div className="tool-body">
+        <Suspense fallback={<p role="status">Loading comparison…</p>}>
           <ComparisonTool />
         </Suspense>
-      </section>
+        <Disclaimer compact />
+      </div>
     </div>
   );
 }

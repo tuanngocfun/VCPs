@@ -6,7 +6,7 @@ export interface Application {
   challenge: string;
   standards: string[];
   zones: { name: string; need: string; family: string }[];
-  accent: string;
+  catalogKey: string;
 }
 
 export const applications: Application[] = [
@@ -24,7 +24,7 @@ export const applications: Application[] = [
       { name: "Inverter signals", need: "EMI attenuation", family: "EMI" },
       { name: "Underbody HV", need: "Point-impact resistance", family: "Impact" },
     ],
-    accent: "#ff6428",
+    catalogKey: "EV",
   },
   {
     slug: "construction-machines",
@@ -40,7 +40,7 @@ export const applications: Application[] = [
       { name: "Engine bay", need: "Heat resistance", family: "Thermal" },
       { name: "Undercarriage", need: "Impact protection", family: "Impact" },
     ],
-    accent: "#e87722",
+    catalogKey: "Construction",
   },
   {
     slug: "railway",
@@ -56,7 +56,7 @@ export const applications: Application[] = [
       { name: "Bogie routes", need: "Abrasion and impact", family: "Impact" },
       { name: "Retrofit branches", need: "Post-assembly closure", family: "Self-closing" },
     ],
-    accent: "#47617b",
+    catalogKey: "Railway",
   },
   {
     slug: "buses-and-trucks",
@@ -72,7 +72,7 @@ export const applications: Application[] = [
       { name: "Chassis trunk", need: "Abrasion and bundling", family: "Mechanical" },
       { name: "Service additions", need: "Retrofit access", family: "Self-closing" },
     ],
-    accent: "#be4f2f",
+    catalogKey: "Trucks",
   },
   {
     slug: "agriculture",
@@ -88,7 +88,7 @@ export const applications: Application[] = [
       { name: "Engine and exhaust", need: "Heat resistance", family: "Thermal" },
       { name: "Exterior branches", need: "Impact and retrofit", family: "Self-closing" },
     ],
-    accent: "#677447",
+    catalogKey: "Agriculture",
   },
 ];
 

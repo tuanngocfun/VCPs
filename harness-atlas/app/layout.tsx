@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import "@fontsource-variable/inter";
+import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./globals.css";
+import "./tools.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://harness-atlas.example"),
+  metadataBase: process.env.ATLAS_ORIGIN ? new URL(process.env.ATLAS_ORIGIN) : undefined,
   title: {
     default: "Harness Atlas | Interactive Wire Protection Study",
     template: "%s | Harness Atlas",
@@ -26,7 +29,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f4f2eb",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({

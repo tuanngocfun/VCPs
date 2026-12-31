@@ -9,20 +9,18 @@ export const metadata: Metadata = {
 
 export default function EngineeringPage() {
   return (
-    <div className="shell">
+    <div className="shell tool-page">
       <header className="page-hero">
-        <p className="eyebrow">Route-to-material workflow</p>
-        <h1 className="page-title">Describe the environment. Build a shortlist.</h1>
+        <p className="eyebrow">Engineering tools</p>
+        <h1 className="page-title">Engineering selector</h1>
         <p className="lede">
-          This educational selector exposes its reasoning. It narrows the catalog;
-          it does not replace an application engineer, test plan, or approved data
-          sheet.
+          Set the operating conditions to see which products match your route and why.
         </p>
       </header>
-      <Disclaimer compact />
-      <section className="section" style={{ paddingTop: "3rem" }}>
+      <div className="tool-body">
         <EngineeringSelector />
-      </section>
+        <Disclaimer compact />
+      </div>
     </div>
   );
 }

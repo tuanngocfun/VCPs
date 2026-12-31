@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { products } from "@/data/catalog";
 import {
+  catalogOrder,
   filterProducts,
   normalizeCompareSlugs,
   recommendProducts,
 } from "@/lib/catalog";
 
 describe("catalog filtering", () => {
+  it("shows every reference exactly once and starts with five distinct families", () => {
+    expect([...catalogOrder].map(p => p.slug).sort()).toEqual(products.map(p => p.slug).sort());
+    expect(new Set(catalogOrder.slice(0, 5).map(p => p.family)).size).toBe(5);
+  });
+
   it("filters by family, application, and free text", () => {
     const result = filterProducts(products, {
       family: "Thermal",
@@ -40,6 +46,31 @@ describe("engineering recommendations", () => {
         item.reasons.includes("can be installed after termination"),
       ),
     ).toBe(true);
+  });
+
+  it("does not treat bundling alone as an abrasion claim", () => {
+    const matches = recommendProducts({
+      maxTemperature: 150,
+      installStage: "new",
+      application: "Automotive",
+      threats: ["abrasion"],
+    });
+    expect(matches.some(item => item.reasons.includes("addresses abrasion"))).toBe(true);
+    for (const { product, reasons } of matches) {
+      if (reasons.includes("addresses abrasion")) {
+        expect(product.protection.some(term => /abrasion/i.test(term))).toBe(true);
+      }
+    }
+  });
+
+  it("never trades the temperature limit for retrofit or threat points", () => {
+    const result = recommendProducts({
+      maxTemperature: Math.max(...products.map(item => item.maxTemp)) + 1,
+      installStage: "terminated",
+      application: "Automotive",
+      threats: ["heat", "abrasion", "noise", "fire", "impact", "emi"],
+    });
+    expect(result).toEqual([]);
   });
 
   it("excludes products below the requested continuous temperature", () => {

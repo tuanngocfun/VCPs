@@ -2,30 +2,17 @@ import type { MetadataRoute } from "next";
 import { applications } from "@/data/applications";
 import { products } from "@/data/catalog";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://harness-atlas.example";
-  const staticRoutes = [
-    "",
-    "/solutions",
-    "/applications",
-    "/engineering",
-    "/compare",
-    "/consult",
-    "/sources",
-  ];
+export const dynamic = "force-static";
 
-  return [
-    ...staticRoutes.map((route) => ({
-      url: `${base}${route}`,
-      lastModified: new Date("2026-06-06"),
-    })),
-    ...products.map((product) => ({
-      url: `${base}/solutions/${product.slug}`,
-      lastModified: new Date("2026-06-06"),
-    })),
-    ...applications.map((application) => ({
-      url: `${base}/applications/${application.slug}`,
-      lastModified: new Date("2026-06-06"),
-    })),
+export default function sitemap(): MetadataRoute.Sitemap {
+  const base = process.env.ATLAS_ORIGIN;
+  if (!base) return [];
+  const paths = [
+    "", "solutions", "applications", "engineering", "compare", "consult", "sources",
+    ...products.map(product => `solutions/${product.slug}`),
+    ...applications.map(application => `applications/${application.slug}`),
   ];
+  return paths.map(path => ({
+    url: new URL(path + (path && process.env.ATLAS_STATIC === "1" ? "/" : ""), base).href,
+  }));
 }

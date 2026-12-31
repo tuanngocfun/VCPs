@@ -1,5 +1,6 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { useState } from "react";
 
 export function DownloadCatalogButton({
@@ -22,6 +23,7 @@ export function DownloadCatalogButton({
 
   return (
     <button className={className} disabled={status === "working"} onClick={download}>
+      <Download aria-hidden size={17} />
       {status === "working"
         ? "Preparing PDF…"
         : status === "error"
