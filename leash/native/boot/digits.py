@@ -11,7 +11,7 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from run import ROOT, QEMU, boot, make_initramfs, output, sha256, ubuntu_kernel
+from run import ROOT, QEMU, application_output, boot, make_initramfs, output, sha256, ubuntu_kernel
 
 SOURCE = ROOT / "native/mnist/centroid.lsh"
 INPUT_SIZE = 60000 * 785 + 10000 * 784
@@ -55,11 +55,7 @@ def verify_digits(serial, expected, truth, report):
     version = re.search(r"\bLinux version (\S+)", serial)
     require(version and "rdinit=/init" in serial, "missing Linux banner or init command")
     require("Kernel panic" not in serial and "Oops:" not in serial, "guest kernel error")
-    # The VM shares one UART between printk and /init. Remove only timestamped
-    # kernel messages. The archived serial.log itself is never rewritten.
-    start = serial.find("LEASH_PID\n")
-    require(start >= 0, "missing Leash PID marker")
-    clean = re.sub(r"\[[ \t]*\d+\.\d{6}\] [^\n]*\n", "", serial[start:])
+    clean = application_output(serial)
     frames = re.findall(r"^LEASH_PID\n1\nLEASH_HEX\n([0-9a-f]+)\nLEASH_STATUS\n0\nLEASH_DONE\n",
                         clean, re.MULTILINE)
     require(len(frames) == 1 and len(frames[0]) == 2 * OUTPUT_SIZE,

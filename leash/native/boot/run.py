@@ -74,6 +74,12 @@ def make_initramfs(binary, target, input_path=None):
     target.write_bytes(archive)
 
 
+def application_output(serial):
+    # A timestamped printk may interrupt even a single /init line on ttyS0.
+    # Remove its own line terminator only. Keep the raw console on disk.
+    return re.sub(r"\[[ \t]*\d+\.\d{6}\] [^\n]*\n", "", serial)
+
+
 def verify(serial):
     kernel = re.search(r"\bLinux version (\S+)", serial)
     if not kernel or "rdinit=/init" not in serial:
@@ -84,9 +90,11 @@ def verify(serial):
     primes = [n for n in range(2, LIMIT + 1)
               if all(n % k for k in range(2, math.isqrt(n) + 1))]
     expected = {"PID": 1, "LIMIT": LIMIT, "COUNT": len(primes), "SUM": sum(primes)}
-    events = re.findall(r"^LEASH_([A-Z]+)\n([0-9]+)$", serial, re.MULTILINE)
+    clean = application_output(serial)
+    events = re.findall(r"^LEASH_([A-Z]+)\n([0-9]+)$", clean, re.MULTILINE)
     actual = [(key, int(value)) for key, value in events]
-    if actual != list(expected.items()):
+    frame = "".join(f"LEASH_{key}\n{value}\n" for key, value in expected.items()) + "LEASH_DONE\n"
+    if actual != list(expected.items()) or frame not in clean:
         raise RuntimeError(f"incorrect serial results: {actual!r}, expected {expected!r}")
     return kernel.group(1), dict(actual)
 
@@ -107,7 +115,7 @@ def boot(kernel, archive, log, verifier=verify, timeout=TIMEOUT):
                     raise RuntimeError(f"QEMU exited before verification ({proc.returncode})")
                 if "Kernel panic" in serial or "Oops:" in serial:
                     raise RuntimeError("guest kernel error")
-                if "\nLEASH_DONE\n" in serial:
+                if "\nLEASH_DONE\n" in application_output(serial):
                     elapsed = time.monotonic() - start
                     version, results = verifier(serial)
                     return version, results, elapsed
