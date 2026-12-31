@@ -107,6 +107,17 @@ def check_canonical_model(page):
       eq(d296.bound, 'compute', 'decode B=296 above ridge');
       near(d296.attainableTflops, 989, 1e-6, 'decode B=296 peak');
 
+      // Each chat reads its own cache: 2 x 32 layers x 8 KV heads x 128 x 2 bytes per token
+      const long = kernel('decode', { batch: 100000, context: 4096 });
+      const kv = 131072 * 4096;
+      near(long.ceiling, (16e9 + 4 * kv) / kv, 1e-6, '4K intensity ceiling');
+      if (!(long.intensity < long.ceiling && long.ceiling < SPEC.ridge)) throw Error('4K decode must stay under the ridge');
+      eq(long.bound, 'memory', '4K decode at any batch');
+      eq(kernel('decode', { batch: 1, context: 4096 }).maxChats, 119, 'chats of 4K that fit');
+      eq(kernel('decode', { batch: 100000, context: 128 }).bound, 'compute', 'short cache can still cross');
+      near(kernel('decode', { batch: 1, context: 4096, check: 10 }).intensity,
+        10 * kernel('decode', { batch: 1, context: 4096 }).intensity, 1e-6, 'drafted tokens share both reads');
+
       // Prefill 2,048 tokens (8B BF16)
       const pf = kernel('prefill');
       near(pf.flops, 32.768e12, 1e9, 'prefill 2048 FLOPs');

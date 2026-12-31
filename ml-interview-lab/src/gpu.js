@@ -23,6 +23,9 @@ const gpuModel = (() => {
     ridge: 989 / 3.35
   });
 
+  const KV_BYTES = 2 * 32 * 8 * 128 * 2; // 131,072 B per cached token
+  const ctxLabel = s => s < 1024 ? s + '-token' : s / 1024 + 'K';
+
   const MEMORY_TIERS = Object.freeze([
     { id: 'regs', name: 'Registers', capacity: '256 KB / SM', detail: '65,536 × 32-bit · ≤255/thr', bandwidth: 'On-chip (per-cycle)', latency: '~1 cyc*', color: '#6944eb', bg: '#f3efff' },
     { id: 'smem', name: 'Shared / L1', capacity: '256 KB / SM', detail: 'Up to 228 KB shared', bandwidth: 'On-chip SM SRAM', latency: '~20–30 cyc*', color: '#159481', bg: '#eafaf6' },
@@ -51,13 +54,33 @@ const gpuModel = (() => {
     const batch = Math.max(1, Math.min(512, Math.round(opts.batch ?? 1)));
     if (id === 'decode') {
       const weightsBytes = 8e9 * 2; // 8B params in BF16 = 16 GB
-      const flops = 2 * 8e9 * batch;
-      const r = roofline(flops, weightsBytes);
-      const tokPerSec = batch / (r.timeFloorMs / 1e3);
+      // Each chat reads its own cache: 32 layers, 8 KV heads of 128, BF16. Attention costs 4 FLOP per
+      // head-dimension per cached token over 32 query heads. `check` tokens share both reads.
+      const context = Math.max(0, opts.context || 0), check = Math.max(1, opts.check || 1);
+      const kvPerChat = KV_BYTES * context, flopsPerChat = (weightsBytes + 4 * KV_BYTES * context) * check;
+      const flops = flopsPerChat * batch;
+      const r = roofline(flops, weightsBytes + kvPerChat * batch);
+      const tokPerSec = batch * check / (r.timeFloorMs / 1e3);
+      const ceiling = context ? flopsPerChat / kvPerChat : Infinity;
+      const ridgeBatch = ceiling > SPEC.ridge ? SPEC.ridge * weightsBytes / (flopsPerChat - SPEC.ridge * kvPerChat) : Infinity;
+      const maxChats = context ? Math.floor((SPEC.hbmGB * 1e9 - weightsBytes) / kvPerChat) : Infinity;
+      const extra = { batch, context, check, tokPerSec, ceiling, ridgeBatch, maxChats, fits: batch <= maxChats };
+      if (context || check > 1) {
+        const gb = (r.bytes / 1e9).toFixed(1);
+        return {
+          id, name: `Decode B=${batch}${context ? `, ${ctxLabel(context)} cache` : ''}`, shortName: `Decode B=${batch}`,
+          subtitle: 'Weights are shared by the batch; each cache is not',
+          ...extra, ...r,
+          activeTiers: ['hbm', 'l2', 'smem', 'regs'], sramLoop: batch * check >= 64,
+          tileLabel: `W → ×${batch * check}`,
+          flowNotes: { regs: `${batch * check}× reuse per weight`, smem: `Cache reused ×${check}`, hbm: `${gb} GB / step` },
+          explain: `This step reads 16 GB of shared weights and ${(kvPerChat * batch / 1e9).toFixed(1)} GB of private caches. Intensity is ${r.intensity.toFixed(1)} FLOP/byte.`
+        };
+      }
       return {
         id, name: `Decode GEMV (B=${batch})`, shortName: `Decode B=${batch}`,
         subtitle: '8B BF16 weights (16 GB) streamed per token step',
-        batch, tokPerSec, ...r,
+        ...extra, ...r,
         activeTiers: batch >= 295 ? ['hbm', 'l2', 'smem', 'regs'] : ['hbm', 'l2', 'regs'],
         sramLoop: batch >= 64,
         tileLabel: batch >= 295 ? 'W tile ×512' : `W → ×${batch}`,
@@ -193,14 +216,14 @@ const gpuModel = (() => {
   const { ink: K, clamp, seg, lerp, t, r, c, l, g, arrow, box, range } = V;
   scenes['gpu-exec'] = {
     title: 'Why tensor cores sit idle until reuse climbs',
-    idea: 'On an H100 SXM5, BF16 dense peak is \\(989\\text{ TFLOP/s}\\) and HBM3 runs at \\(3.35\\text{ TB/s}\\), putting the ridge at \\(989/3.35 \\approx 295\\text{ FLOP/byte}\\). Below the ridge, warps stall on HBM; above it, warp schedulers keep tensor cores busy.',
+    idea: 'On an H100 SXM5, BF16 dense peak is \\(989\\text{ TFLOP/s}\\) and HBM3 runs at \\(3.35\\text{ TB/s}\\), putting the ridge at \\(989/3.35 \\approx 295\\text{ FLOP/byte}\\). Below the ridge, warps stall on HBM; above it, warp schedulers keep tensor cores busy. This scene counts weight reads only.',
     sides: ['Decode B = 1 · 1 FLOP/byte', 'Batched B = 512 · 512 FLOP/byte'],
     h: 320, pace: 2000,
     beats: [
       ['Stream from HBM', 'An 8B BF16 model holds 16 GB of weights in HBM3. Every decode step must stream those weights over the 3.35 TB/s bus — a 4.78 ms floor regardless of tensor-core peak.'],
       ['Warp schedulers', 'Each of the 132 SMs splits into 4 sub-partitions with warp schedulers. At B = 1, warps fetch a weight, execute 2 FLOPs, and stall on the ~400–600 cycle HBM trip. At B = 512, ready warps swap in.'],
       ['Reuse in SRAM', 'With B = 512 (or tiled GEMM / FlashAttention), each loaded weight tile stays in shared memory and registers and is multiplied against 512 activations before eviction.'],
-      ['Roofline result', 'B = 1 lands at 3.35 TFLOP/s (0.3% of peak, ≤ ~209 tok/s). B = 512 crosses the ~295 FLOP/byte ridge to reach the 989 TFLOP/s BF16 compute roof.']
+      ['Roofline result', 'B = 1 lands at 3.35 TFLOP/s (0.3% of peak, ≤ ~209 tok/s). B = 512 crosses the ~295 FLOP/byte ridge to reach the 989 TFLOP/s BF16 compute roof. This counts weights only. The lab below adds the cache each chat must read, and the crossing disappears at 4K context.']
     ],
     draw(T, side) {
       const k1 = seg(T, 0, .85), k2 = seg(T, 1, 1.85), k3 = seg(T, 2, 2.85), k4 = seg(T, 3, 3.85);
@@ -288,7 +311,7 @@ traces['gpu-exec'] = alt => ({
     {
       cells: ['Decode B=295', '295 FLOP/B', 'Ridge', '4.78 ms'],
       code: 'B_ridge = 989 / 3.35  # 295.2 tokens per weight read',
-      why: 'Batching \\(B \\approx 295\\) amortizes the same \\(16\\text{ GB}\\) weight read up to the ridge point, keeping step latency near \\(4.78\\text{ ms}\\) while lifting throughput \\(\\approx 295\\times\\).'
+      why: 'Batching \\(B \\approx 295\\) amortizes the same \\(16\\text{ GB}\\) weight read up to the ridge point, keeping step latency near \\(4.78\\text{ ms}\\) while lifting throughput \\(\\approx 295\\times\\). This ignores cache reads. With 4K of cached context, intensity stops near \\(34\\text{ FLOP/byte}\\) at any batch size.'
     },
     {
       cells: ['Prefill 2048', '2,048 FLOP/B', 'Compute', '33.1 ms'],
@@ -338,6 +361,9 @@ function gpuLab(host) {
 
   let activeKernel = 'decode';
   let decodeBatch = 1;
+  let context = 0;
+  let check = 1;
+  const opts = () => ({ batch: decodeBatch, context, check });
   let threadsPerBlock = 256;
   let regsPerThread = 64;
   let smemKB = 48;
@@ -387,11 +413,18 @@ function gpuLab(host) {
         </label>
         <input id="gx-batch" class="gx-range" type="range" min="1" max="512" step="1" value="${decodeBatch}" aria-label="Decode batch size B">
         <div class="gx-batch-ticks">
-          <button type="button" class="gx-chip-btn" data-gx-set-batch="1">B=1 (memory)</button>
+          <button type="button" class="gx-chip-btn" data-gx-set-batch="1">B=1</button>
           <button type="button" class="gx-chip-btn" data-gx-set-batch="64">B=64</button>
-          <button type="button" class="gx-chip-btn" data-gx-set-batch="295">B=295 (ridge)</button>
-          <button type="button" class="gx-chip-btn" data-gx-set-batch="512">B=512 (compute)</button>
+          <button type="button" class="gx-chip-btn" data-gx-set-batch="295">B=295</button>
+          <button type="button" class="gx-chip-btn" data-gx-set-batch="512">B=512</button>
         </div>
+        <div class="gx-cache-row">
+          <div role="group" aria-label="Cached tokens per chat"><strong class="gx-lbl-title">Cached tokens per chat</strong>
+            <div class="gx-batch-ticks">${[[0, 'Ignore cache'], [128, '128'], [4096, '4K'], [32768, '32K'], [131072, '128K']].map(([v, l]) => `<button type="button" class="gx-chip-btn" data-gx-context="${v}">${l}</button>`).join('')}</div></div>
+          <div role="group" aria-label="Tokens checked per pass"><strong class="gx-lbl-title">Tokens checked per pass</strong>
+            <div class="gx-batch-ticks">${[[1, '1 (normal)'], [5, '5 (4 drafted)'], [10, '10 (9 drafted)']].map(([v, l]) => `<button type="button" class="gx-chip-btn" data-gx-check="${v}">${l}</button>`).join('')}</div></div>
+        </div>
+        <p class="gx-ceiling" data-gx-ceiling aria-live="polite"></p>
       </div>
     </div>
 
@@ -490,6 +523,15 @@ function gpuLab(host) {
       </details>
     </div>
   </section>`;
+
+  function ceilingNote(d) {
+    const drafts = d.check > 1 ? ` Rates assume every drafted token is accepted.` : '';
+    if (!d.context) return `<b>Weights only.</b> The ridge sits at B ≈ ${Math.ceil(d.ridgeBatch)}. Real chats also read a cache. Pick a context length to see what that changes.${drafts}`;
+    const room = `Beside the weights, one H100 has room for ${d.maxChats.toLocaleString('en-US')} such chat${d.maxChats === 1 ? '' : 's'}${d.fits ? '' : `, so B = ${d.batch} does not fit`}.`;
+    if (d.ceiling < SPEC.ridge) return `<b>No batch size reaches the ridge.</b> Every new chat brings its own cache, so intensity levels off at ${fmtIntensity(d.ceiling)} FLOP/byte. ${room}${drafts}`;
+    const b = Math.ceil(d.ridgeBatch);
+    return `<b>The ridge moves to B ≈ ${b}.</b> ${room}${b > d.maxChats ? ' Memory runs out before compute does.' : ''}${drafts}`;
+  }
 
   function renderKpis(k) {
     const isMem = k.bound === 'memory';
@@ -733,9 +775,15 @@ function gpuLab(host) {
 
     // Decode B=1..512 highlight trail when decode is selected
     if (activeKernel === 'decode') {
-      const xd1 = px(1), yd1 = py(3.35);
-      const xd512 = px(512), yd512 = yPeak;
-      svg += `<path d="M${xd1.toFixed(1)} ${yd1.toFixed(1)} L${xRidge.toFixed(1)} ${yPeak.toFixed(1)} L${xd512.toFixed(1)} ${yd512.toFixed(1)}" fill="none" stroke="#6944eb" stroke-width="4.5" opacity="0.32" stroke-linecap="round"/>`;
+      // Everything batching can reach at this context, from one chat to 512.
+      const lo = M.kernel('decode', { ...opts(), batch: 1 }), hi = M.kernel('decode', { ...opts(), batch: 512 });
+      const mid = lo.bound !== hi.bound ? `L${xRidge.toFixed(1)} ${yPeak.toFixed(1)} ` : '';
+      svg += `<path d="M${px(lo.intensity).toFixed(1)} ${py(lo.attainableTflops).toFixed(1)} ${mid}L${px(hi.intensity).toFixed(1)} ${py(hi.attainableTflops).toFixed(1)}" fill="none" stroke="#6944eb" stroke-width="4.5" opacity="0.32" stroke-linecap="round"/>`;
+      if (k.ceiling < SPEC.ridge) {
+        const xc = px(k.ceiling);
+        svg += `<line x1="${xc.toFixed(1)}" y1="${py(k.ceiling * SPEC.hbmTBps).toFixed(1)}" x2="${xc.toFixed(1)}" y2="${y1}" stroke="#c22f62" stroke-width="2"/>`;
+        svg += `<text x="${(xc - 6).toFixed(1)}" y="${y1 - 6}" fill="#b32556" font-size="11" font-weight="750" text-anchor="end">Batching stops at ${fmtIntensity(k.ceiling)}</text>`;
+      }
     }
 
     // Naive -> FlashAttention arrow when either attention preset is active
@@ -754,7 +802,7 @@ function gpuLab(host) {
     };
 
     PRESET_IDS.forEach(id => {
-      const kp = M.kernel(id, { batch: decodeBatch });
+      const kp = M.kernel(id, opts());
       const cx = px(kp.intensity), cy = py(kp.attainableTflops);
       const selected = id === activeKernel;
       const dotCol = selected ? '#6944eb' : (kp.bound === 'memory' ? '#e59419' : '#159481');
@@ -785,9 +833,9 @@ function gpuLab(host) {
 
     sel('[data-gx-roof-table]').innerHTML = `<div class="gx-rt-head"><b class="gx-rt-c0">Kernel</b><b class="gx-rt-c1">Intensity</b><b class="gx-rt-c2">Roof</b><b class="gx-rt-c3">Floor</b></div>` +
       PRESET_IDS.map(id => {
-        const kp = M.kernel(id, { batch: decodeBatch });
+        const kp = M.kernel(id, opts());
         const on = id === activeKernel;
-        const roofTag = id === 'decode' && decodeBatch === 295 ? 'Ridge' : kp.bound === 'memory' ? 'Memory' : 'Compute';
+        const roofTag = id === 'decode' && decodeBatch === 295 && !context && check === 1 ? 'Ridge' : kp.bound === 'memory' ? 'Memory' : 'Compute';
         const roofCls = roofTag === 'Compute' ? 'is-comp' : roofTag === 'Ridge' ? 'is-ridge' : 'is-mem';
         return `<button type="button" class="gx-rt-row${on ? ' is-active' : ''}" data-gx-row="${id}" aria-pressed="${on}">` +
           `<strong class="gx-rt-c0">${esc(kp.shortName)}</strong>` +
@@ -824,13 +872,16 @@ function gpuLab(host) {
   }
 
   function paint() {
-    const k = M.kernel(activeKernel, { batch: decodeBatch });
+    const k = M.kernel(activeKernel, opts());
     const occ = M.occupancy(threadsPerBlock, regsPerThread, smemKB);
 
     all('[data-gx-kernel]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.gxKernel === activeKernel)));
     sel('[data-gx-batch-wrap]').hidden = activeKernel !== 'decode';
     sel('#gx-batch').value = String(decodeBatch);
-    sel('[data-gx-batch-out]').textContent = `B = ${decodeBatch} (${decodeBatch === 295 ? 'at ~295.2 ridge' : decodeBatch < SPEC.ridge ? 'below ridge' : 'above ridge'})`;
+    sel('[data-gx-batch-out]').textContent = `B = ${decodeBatch} (${decodeBatch === 295 && !context && check === 1 ? 'at ~295.2 ridge' : M.kernel('decode', opts()).bound === 'memory' ? 'below ridge' : 'above ridge'})`;
+    all('[data-gx-context]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.gxContext === context)));
+    all('[data-gx-check]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.gxCheck === check)));
+    sel('[data-gx-ceiling]').innerHTML = ceilingNote(M.kernel('decode', opts()));
     sel('#gx-threads').value = String(threadsPerBlock);
     sel('#gx-regs').value = String(regsPerThread);
     sel('#gx-smem').value = String(smemKB);
@@ -873,6 +924,8 @@ function gpuLab(host) {
     stop();
     activeKernel = 'decode';
     decodeBatch = 1;
+    context = 0;
+    check = 1;
     threadsPerBlock = 256;
     regsPerThread = 64;
     smemKB = 48;
@@ -883,6 +936,8 @@ function gpuLab(host) {
     btn.onclick = () => { activeKernel = btn.dataset.gxKernel; paint(); };
   });
   sel('#gx-batch').oninput = e => { decodeBatch = +e.target.value; paint(); };
+  all('[data-gx-context]').forEach(btn => { btn.onclick = () => { context = +btn.dataset.gxContext; paint(); }; });
+  all('[data-gx-check]').forEach(btn => { btn.onclick = () => { check = +btn.dataset.gxCheck; paint(); }; });
   all('[data-gx-set-batch]').forEach(btn => {
     btn.onclick = () => { activeKernel = 'decode'; decodeBatch = +btn.dataset.gxSetBatch; paint(); };
   });

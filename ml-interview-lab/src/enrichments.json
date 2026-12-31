@@ -688,7 +688,7 @@
       },
       {
         "stage": "3. Hardware & scaling limits",
-        "summary": "Speculative decoding works only while target verification stays below the GPU compute roofline: once serving batch size \\(B\\) grows so that \\(B(K + 1)\\) approaches H100's ~295 FLOPs/byte BF16 ridge point, verifying \\(K + 1\\) tokens scales linearly in wall-clock time, eroding speedup and wasting FLOPs on rejected tokens."
+        "summary": "Speculative decoding works only while target verification stays below the GPU compute roofline: once serving batch size \\(B\\) grows so that \\(B(K + 1)\\) approaches H100's ~295 FLOPs/byte BF16 ridge point (weights only; long KV caches push it further out), verifying \\(K + 1\\) tokens scales linearly in wall-clock time, eroding speedup and wasting FLOPs on rejected tokens."
       },
       {
         "stage": "4. SOTA production approach",
