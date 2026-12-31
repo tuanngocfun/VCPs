@@ -1,4 +1,6 @@
-# Language and cost model
+# Single-filter language and cost model
+
+This document describes the candidate generator for one program. For multi-filter selection and independently checked rejections, see the [joint planner](../README.md#how-the-planner-works).
 
 Leash 1 maps each unsigned input byte to one unsigned output byte. The same operations apply independently at every position. A host supplies raw bytes, so a grayscale batch can be flattened and reshaped without moving boundaries. Encoded PNG and JPEG files must be decoded first. No operation reads adjacent pixels, state, files, a network, or a clock. The command-line host reads the designated source and plan and handles standard input and output. It runs with the caller's privileges. Treat the tool as a research prototype for trusted local use.
 

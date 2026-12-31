@@ -1,7 +1,7 @@
 % Build from leash/ with make report. Only TeX Live packages are used.
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=22mm,top=24mm,bottom=23mm,headheight=15pt,headsep=13pt,footskip=27pt]{geometry}
-\usepackage{fontspec,amsmath,booktabs,tabularx,array,xcolor,fancyhdr}
+\usepackage[margin=22mm,top=24mm,bottom=23mm,headheight=23pt,headsep=13pt,footskip=27pt]{geometry}
+\usepackage{fontspec,amsmath,amssymb,booktabs,tabularx,array,xcolor,fancyhdr}
 \setmainfont{Latin Modern Roman}
 \setsansfont{Latin Modern Sans}
 \setmonofont[Scale=MatchLowercase]{Latin Modern Mono}
@@ -173,8 +173,8 @@ Greedy selection shares equal arrays and commits to the best local plan that fit
 \newpage
 \pdfbookmark[1]{Independent checking and speed}{cost}
 \eyebrow{05 \enspace / \enspace VALIDATION AND PERFORMANCE}
-\headline{A small table is not a speed result}
-\deck{The hand-written kernel wins the timing comparison. The compiler's strongest result is a decision someone else can check.}
+\headline{The hand-written loop wins on speed}
+\deck{The compiler's strongest result is a decision someone else can check. Timing helps identify when that check is worth its cost.}
 
 \sub{Which claims were checked?}
 The checker takes the programs, sharing policy and budget from the caller. It reparses each program, builds its own menus and enumerates their Cartesian product. It compares the entire frontier, validates all plan fields, recomputes unique bytes and work, and tests each selected mapping on every input byte. If no point fits, it requires a null choice and null totals. A rejected claim has meaning only with the supplied sources and policy.
@@ -221,7 +221,7 @@ build/leash-pool --prefix-sharing 17 7424 build/?.leash > build/p.json\\
 python3 -B tools/check\_pool.py --prefix-sharing 17 7424 \textbackslash{}\\
 \hspace*{1em}build/p.json build/?.leash\\
 make study}
-The saved \href{\runlink}{GitHub Actions run} used commit \texttt{8bbe1ad84b3f} on Ubuntu 24.04 with Python 3.12.3. The published timing table uses that run only. Source programs, menus, caps and recorded claims are in \texttt{evidence/study}. Regeneration leaves this snapshot intact.
+The saved \href{\runlink}{GitHub Actions run} used commit \texttt{8bbe1ad84b3f} on Ubuntu 24.04 with Python 3.12.3. The published timing table uses that run only. Source programs, caps and recorded claims are in \texttt{evidence/study}. Regeneration leaves this snapshot intact.
 
 \sub{Limits a reviewer should test}
 A larger instruction set may admit a cheaper implementation. The frontier cannot rule it out. The checker validates a byte function and a model of work. Compiler lowering, host I/O, hardware behavior and memory outside table entries are separate questions. No measurement here establishes a production speedup, GPU saving or isolation guarantee.

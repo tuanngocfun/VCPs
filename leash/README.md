@@ -1,0 +1,84 @@
+# Leash
+
+**Can six filters share 17 bytes?** A compiler can give you two defensible answers to that question. Leash makes the assumptions visible, builds the chosen lookup tables and checks the result with a second implementation.
+
+[Read the technical report](report/leash.pdf) · [Download the offline budget explorer](frontier.html) · [Inspect the recorded study](evidence/study/) · [Read the language specification](docs/DESIGN.md)
+
+Open the downloaded HTML files locally. They need no installation or network. [The single-filter demo](demo.html) covers a separate 64-program experiment.
+
+## The result in a minute
+
+Six filters process 256 gray pixels each. Each filter adds a different amount of brightness, then maps the result to 16 tones. All share a 17-byte table budget. The goal is to minimize the total number of abstract pixel operations.
+
+| How the lookup bytes are counted | Minimum steps | Fits 7,424 steps? |
+| --- | ---: | --- |
+| Charge every filter separately | 9,984 | No |
+| Store identical tables once | 8,192 | No |
+| Allow a shorter table to use the beginning of a longer one | 7,424 | Yes |
+
+The first 16 entries of the shifted table already implement the unshifted filter. Change a single entry in one table and part of that advantage disappears. Make the tables distinct and all three strategies tie. The advantage of prefix views over sharing identical tables appears at only 128 of the 1,537 possible total byte limits for this suite.
+
+The experiment measures **modeled work and lookup payload**. The fastest single-filter implementation in the separate CPU timing was the hand-written C++ loop. The results give no bound on total memory, latency or energy.
+
+## Replay without a compiler
+
+From this directory, run the following with Python 3.10 or later. It uses only the standard library.
+
+```sh
+python3 -B tools/replay.py
+```
+
+The checker reads the recorded programs and 20 claims, rederives candidates, enumerates combinations, checks the accepted outputs and compares complete tradeoff curves for both successful and rejected jobs. It also writes the six example programs into `build/` for the commands below.
+
+## Build and challenge the result
+
+Use GNU Make, a C++20 compiler and Python 3. On a shared cluster use an allocated CPU. No GPU, model or dataset is required.
+
+```sh
+make check
+python3 -B tools/replay.py
+build/leash-pool 17 7424 build/?.leash > build/exact.json
+python3 -B tools/check_pool.py 17 7424 build/exact.json build/?.leash
+build/leash-pool --prefix-sharing 17 7424 build/?.leash > build/views.json
+python3 -B tools/check_pool.py --prefix-sharing 17 7424 build/views.json build/?.leash
+```
+
+The first claim is verified infeasible. The second chooses one prefix index and five shifted indices. Try reducing 7424 to 7423 in both commands for the second policy. **The caller must supply the same limits, policy and ordered sources to the producer and checker.** The checker never imports the C++ optimizer.
+
+To execute the admitted plan on all possible pixel values, supply exactly the declared pixel count for each input, concatenated in argument order.
+
+```sh
+python3 -B -c 'import sys; sys.stdout.buffer.write(bytes(range(256))*6)' > build/input.u8
+build/leash-pool --prefix-sharing --run build/views.json 17 7424 build/?.leash \
+  < build/input.u8 > build/output.u8
+wc -c build/output.u8
+```
+
+The output has 1,536 bytes. The C++ runtime rebuilds the canonical claim, requires a byte-for-byte match and executes the selected kernels against one backing buffer. A planning query exits successfully when it produces either a feasible or an infeasible answer. Attempting to execute a rejected query returns 3. A checker failure returns 1. The Python checker accepts any equally optimal certified choice. The native runner requires its own canonical serialization.
+
+For one filter, `build/leash explain examples/tone.leash` displays the menu. The `plan` and `run` subcommands operate on a single source. See [the specification](docs/DESIGN.md) for grammar, arithmetic, formulas and limitations.
+
+## How the planner works
+
+1. Derive an exact byte mapping and a canonical menu of at most six alternatives per source. Drop alternatives that fail that source's local limits.
+2. Keep the least accumulated work for each distinct set of resident tables. Equal byte counts can hide different opportunities for later reuse.
+3. Under `--prefix-sharing`, keep maximal value arrays. A keyless table can use a shorter view starting at offset zero. Run tables with keys must match in full.
+4. After the final source, derive the complete set of nondominated (bytes, steps) pairs. Report minimum feasible work and break ties by bytes. When no pair fits, return the curve and a null choice.
+
+The pool accepts 1–6 programs, 0–1,536 bytes and 0–60,000,000,000 steps. Rejection rules out choices in the canonical menus only. Changing the allowed representations, program rewrites or cost definitions can change the answer.
+
+## Reproduce and inspect
+
+| Location or command | Purpose |
+| --- | --- |
+| `src/` | C++20 parser, compiler, joint planner and execution kernels |
+| `tools/` | Independent single-plan and pooled checkers, plus replay |
+| `benchmarks/`, `config/`, `examples/` | Synthetic inputs, controls, timing harness and HTML generators |
+| `make check` | Native correctness, budget edges, altered claims, framing and mixed pools |
+| `make study` | Rebuild, test and generate fresh outputs under `results/`, then compare deterministic records against the saved study |
+| [Evidence notes](evidence/README.md) | Source runs, scope and timing methodology |
+| `make report` | Compile [LuaLaTeX source](report/leash.tex) twice to `build/leash.pdf` |
+
+The report uses TeX Live with LuaLaTeX, Latin Modern and recommended LaTeX packages. [GitHub Actions](../.github/workflows/leash.yml) records the Ubuntu build steps. Repeating the study does not replace the archived measurements.
+
+Leash is an independent research prototype motivated by [Rattle's resource-contract question](https://github.com/anthropics/rattle#open-questions). OpenAI Codex assisted with the implementation, tests and writing. No private training images, user contact details or model weights are included.
