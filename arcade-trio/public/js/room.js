@@ -314,6 +314,7 @@ export function mountRoom(root, { games, walker, stats, sound, launch, still, is
 
   return {
     stop,
+    redraw: resize,
     setStill(value) {
       still = value;
       paint();

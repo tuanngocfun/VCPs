@@ -1,4 +1,4 @@
-import { journey, PACES, rules, STAGES, TOTAL } from "./voyage.js";
+import { JOURNEY_KEY, journey, PACES, rules, STAGES, TOTAL } from "./voyage.js";
 
 const homecoming = "The last ferry noses up to the pier. Your father jumps ashore with two paper cups. “Told you I’d be back before the tea went cold.”";
 const intro = "Your father’s ferry vanished in a storm. Restore the harbour across seven cabinets to guide him home.";
@@ -37,7 +37,7 @@ function harbour(count) {
   </svg>`;
 }
 
-export function createFerry({ games, play, pause, sound, exit }) {
+export function createFerry({ games, play, pause, sound, exit, onProgress }) {
   const log = journey();
   const dialog = document.createElement("dialog");
   dialog.className = "ferry";
@@ -93,15 +93,20 @@ export function createFerry({ games, play, pause, sound, exit }) {
         </section>
       </div>${broadcast(id)}`;
     if (!dialog.open) dialog.showModal();
-    dialog.querySelector(focus).focus({ preventScroll: true });
+    const target = typeof focus === "number" ? dialog.querySelectorAll("button")[focus] : dialog.querySelector(focus);
+    target.focus({ preventScroll: true });
   }
 
   function showResult(won, reason) {
-    const { stage, pace } = active;
-    if (won) log.stamp(stage.key, pace);
-    const complete = log.count === TOTAL;
+    if (won) log.stamp(active.stage.key, active.pace);
     pause();
     sound.play(won ? "win" : "gameover");
+    renderResult(won, reason);
+  }
+
+  function renderResult(won, reason) {
+    const { stage, pace } = active;
+    const complete = log.count === TOTAL;
     dialog.innerHTML = heading() + `<section data-result="${won ? "won" : "lost"}">
       <small>${stage.title} · ${PACES[pace]}</small>
       <h3>${won ? complete ? "Home at last" : "Passage earned" : "Another crossing?"}</h3>
@@ -123,6 +128,17 @@ export function createFerry({ games, play, pause, sound, exit }) {
     if (result) exit();
     else dialog.close();
   }
+  window.addEventListener("storage", event => {
+    if (!event.key?.startsWith(JOURNEY_KEY) || !log.refresh()) return;
+    onProgress();
+    if (!dialog.open) return;
+    if (dialog.querySelector("[data-result]")) {
+      renderResult(result.won, result.reason);
+    } else {
+      const focused = [...dialog.querySelectorAll("button")].indexOf(document.activeElement);
+      map(focused < 0 ? undefined : focused);
+    }
+  });
   dialog.addEventListener("cancel", event => { event.preventDefault(); dismiss(); });
   window.addEventListener("keydown", event => {
     if (!dialog.open) return;
@@ -140,8 +156,9 @@ export function createFerry({ games, play, pause, sound, exit }) {
     if ("retry" in d) return play(active.stage.id, active);
     if ("depart" in d) return play(selected.id, { stage: selected, pace: log.state.pace });
     if ("next" in d) {
+      log.refresh();
       const i = STAGES.indexOf(active.stage);
-      selected = STAGES.slice(i + 1).find(s => !(s.key in log.state.marks)) ?? firstOpen(log);
+      selected = STAGES.slice(i + 1).find(s => !(s.key in log.state.marks)) ?? firstOpen(log) ?? active.stage;
     }
     if ("route" in d) selected = log.next(d.route);
     if ("stop" in d) selected = STAGES.find(s => s.id === selected.id && s.index === Number(d.stop));
@@ -159,6 +176,7 @@ export function createFerry({ games, play, pause, sound, exit }) {
     },
     open(id) {
       pause();
+      log.refresh();
       selected = active?.stage ?? (id ? log.next(id) : firstOpen(log) ?? STAGES[0]);
       map();
     },

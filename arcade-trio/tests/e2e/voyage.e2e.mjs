@@ -30,6 +30,36 @@ async function result(page, status) {
 }
 
 export async function runVoyageE2E({ baseUrl, runWithErrorGuards }) {
+  await runWithErrorGuards("Last Ferry: two live tabs keep the best stamps and refresh the map", DESKTOP, async (a, context) => {
+    const b = await context.newPage();
+    await Promise.all([a.goto(baseUrl), b.goto(baseUrl)]);
+    await a.locator("[data-story]").click();
+    await choose(a, "tetris", 0, 2);
+    await a.keyboard.press("Space");
+    await result(a, "won");
+    await b.locator('[data-cabinet="tetris"][data-stamps="2--"]').waitFor();
+    await b.locator("[data-story]").click();
+    await b.locator('[data-stop="1"][aria-pressed=true]').waitFor();
+    await choose(b, "tetris", 0, 0);
+    assert.deepEqual((await saved(b)).marks, { "tetris/0": 2 });
+    await b.keyboard.press("Space");
+    await result(b, "won");
+    assert.equal((await saved(a)).marks["tetris/0"], 2);
+    await a.locator("[data-map]").click();
+    await b.locator("[data-next]").click();
+    await depart(b, "tetris", 1, 0, "click");
+    for (const key of ["ArrowLeft", "ArrowLeft", "Space", "ArrowRight", "ArrowRight", "Space"]) {
+      await b.keyboard.press(key);
+    }
+    await result(b, "won");
+    await a.locator('[data-route=tetris] span', { hasText: '2/3' }).waitFor();
+    await a.locator("[data-route=tetris]").click();
+    await a.locator('[data-stop="2"][aria-pressed=true]').waitFor();
+    await a.locator('[data-pace="1"]').click();
+    await b.reload();
+    assert.deepEqual((await saved(b)).marks, { "tetris/0": 2, "tetris/1": 0 });
+  });
+
   await runWithErrorGuards("Last Ferry: keyboard map and three dock stops keep free-play records intact", DESKTOP, async page => {
     await page.goto(baseUrl);
     const records = await freePlay(page);

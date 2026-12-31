@@ -172,8 +172,14 @@ function createApp() {
   let navToken = 0;
   let stopAttract = null;
   const moduleRetryVersions = new Map();
+  function showStamps() {
+    for (const cabinet of root.querySelectorAll("[data-cabinet]")) {
+      cabinet.dataset.stamps = ferry.stamps(cabinet.dataset.cabinet);
+    }
+    room?.redraw();
+  }
   const ferry = createFerry({
-    games: GAME_CATALOG, sound,
+    games: GAME_CATALOG, sound, onProgress: showStamps,
     pause() { room?.stop(); activeModule?.pause?.(); },
     play: (id, run) => openGame(id, { pushState: true, run }),
     exit: () => goToHub({ pushState: true })
@@ -305,9 +311,7 @@ function createApp() {
       settingsButton: renderSettingsButton()
     });
     if (inRoom) {
-      for (const cabinet of root.querySelectorAll("[data-cabinet]")) {
-        cabinet.dataset.stamps = ferry.stamps(cabinet.dataset.cabinet);
-      }
+      showStamps();
       room = mountRoom(root, {
         games: GAME_CATALOG, walker, stats, sound, launch,
         still: settings.get("reduceMotion"),

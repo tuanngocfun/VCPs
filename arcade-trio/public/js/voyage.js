@@ -45,25 +45,76 @@ export const TOTAL = IDS.length * 3;
 export const STAGES = IDS.flatMap(id => ROUTES[id].map(([title, story, goal, hint, ending], index) =>
   ({ id, index, key: id + "/" + index, title, story, goal, hint, ending })));
 
+export const JOURNEY_KEY = "arcade-trio:last-ferry:v1";
+const receipt = (key, pace) => `${JOURNEY_KEY}:${key}:${pace}`;
+const validPace = pace => Number.isInteger(pace) && Boolean(PACES[pace]);
+
+function normalize(raw) {
+  const marks = {};
+  for (const { key } of STAGES) {
+    const pace = raw?.marks?.[key];
+    if (validPace(pace)) marks[key] = pace;
+  }
+  return { marks, pace: validPace(raw?.pace) ? raw.pace : 1 };
+}
+
 export function journey() {
-  const slot = createSlot("arcade-trio:last-ferry:v1", raw => {
-    const marks = {};
+  // Keep the v1 snapshot for existing saves. Separate, write-once receipts
+  // survive even two tabs racing to replace that snapshot on the same stage.
+  const snapshot = createSlot(JOURNEY_KEY, normalize);
+  const state = snapshot.read();
+  let pendingPace = false;
+
+  function refresh() {
+    // Read independently of any failed write buffered by createSlot.
+    const saved = createSlot(JOURNEY_KEY, normalize).read();
+    let changed = false;
     for (const { key } of STAGES) {
-      const pace = raw?.marks?.[key];
-      if (PACES[pace] && Number.isInteger(pace)) marks[key] = pace;
+      let best = Math.max(state.marks[key] ?? -1, saved.marks[key] ?? -1);
+      try {
+        for (let i = PACES.length - 1; i > best; i--) {
+          if (globalThis.localStorage?.getItem(receipt(key, i)) === "1") best = i;
+        }
+      } catch { /* Keep the in-memory progress when storage is unavailable. */ }
+      if (best > (state.marks[key] ?? -1)) {
+        state.marks[key] = best;
+        changed = true;
+      }
     }
-    return { marks, pace: PACES[raw?.pace] && Number.isInteger(raw.pace) ? raw.pace : 1 };
-  });
-  let state = slot.read();
+    return { changed, pace: saved.pace };
+  }
+
+  function save() {
+    const saved = refresh();
+    try {
+      for (const [key, pace] of Object.entries(state.marks)) {
+        const name = receipt(key, pace);
+        if (globalThis.localStorage?.getItem(name) !== "1") globalThis.localStorage?.setItem(name, "1");
+      }
+    } catch { /* Retry all unsaved receipts on the next change. */ }
+    // Finishing a run should not change the difficulty selected by another tab.
+    const pace = pendingPace ? state.pace : saved.pace;
+    snapshot.write({ marks: state.marks, pace });
+    if (pendingPace && createSlot(JOURNEY_KEY, normalize).read().pace === pace) pendingPace = false;
+  }
+  refresh();
   return {
+    refresh: () => refresh().changed,
     get state() { return state; },
     get count() { return Object.keys(state.marks).length; },
-    choose(pace) { state = slot.write({ ...state, pace }); },
+    choose(pace) {
+      if (!validPace(pace)) return;
+      state.pace = pace;
+      pendingPace = true;
+      save();
+    },
     stamp(key, pace) {
-      const marks = { ...state.marks, [key]: Math.max(state.marks[key] ?? 0, pace) };
-      state = slot.write({ ...state, marks });
+      if (!validPace(pace) || !STAGES.some(s => s.key === key)) return;
+      state.marks[key] = Math.max(state.marks[key] ?? 0, pace);
+      save();
     },
     next(id) {
+      refresh();
       const list = STAGES.filter(stage => stage.id === id);
       return list.find(stage => !(stage.key in state.marks)) ?? list[0];
     }

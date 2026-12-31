@@ -73,6 +73,37 @@ test("journey persists the chosen pace and highest stamp, including Drift and ou
   for (const id of IDS) assert.equal(completed.next(id).index, 0, "finished routes allow replay");
 });
 
+test("stale tabs cannot erase a stamp, downgrade it or lose a different stage", t => {
+  const storage = saveFile(t);
+  const a = journey(), b = journey();
+  a.stamp("tetris/0", 2);
+  b.choose(0);
+  assert.deepEqual(journey().state.marks, { "tetris/0": 2 });
+  b.stamp("tetris/0", 0);
+  assert.equal(journey().state.marks["tetris/0"], 2);
+  a.stamp("chess/0", 1);
+  b.stamp("tetris/1", 0);
+  assert.equal(a.next("tetris").index, 2);
+  const expected = { "tetris/0": 2, "chess/0": 1, "tetris/1": 0 };
+  assert.deepEqual(journey().state, { marks: expected, pace: 0 });
+  // Simulate a delayed snapshot overwriting a newer one after both writers exit.
+  storage.setItem("arcade-trio:last-ferry:v1", JSON.stringify({ marks: { "tetris/0": 0 } }));
+  assert.deepEqual(journey().state.marks, expected);
+});
+
+test("retry after blocked storage combines pending stamps with another tab's progress", t => {
+  const storage = saveFile(t);
+  const a = journey(), b = journey();
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("quota"); };
+  a.stamp("chess/1", 2);
+  a.choose(0);
+  storage.setItem = write;
+  b.stamp("tetris/2", 1);
+  a.stamp("tetris/2", 0);
+  assert.deepEqual(journey().state, { pace: 0, marks: { "chess/1": 2, "tetris/2": 1 } });
+});
+
 test("journey ignores invalid saved stamps and retains progress across a blocked write", t => {
   const storage = saveFile(t);
   const [a, b, c] = STAGES;
