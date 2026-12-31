@@ -6188,6 +6188,7 @@ const renderLab = (function () {
   function renderLabImpl(q, host) {
     if (!q || !host || !q.id) return false;
     if (q.id === 'cips') { cipsLab(host); return true; }
+    if (q.id === 'gpu-exec') { gpuLab(host); return true; }
     if (q.id === 'flash-attn') {
       if (typeof flashLab === 'function') { flashLab(host); return true; }
       host.hidden = true;

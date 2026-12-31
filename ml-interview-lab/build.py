@@ -29,6 +29,7 @@ def datasets():
     cases = [json.loads(read(f'{name}.json')) for name in ('compress', 'self-improve')]
     questions.extend(c['round'] for c in cases)
     questions.append(json.loads(read('cips.json')))
+    questions.append(json.loads(read('gpu.json')))
     assert len({r['id'] for r in questions}) == len(questions)
 
     enrich_path = SRC / 'enrichments.json'
@@ -133,13 +134,13 @@ def build():
     css = re.sub(r'src:url\((fonts/[^)]+.woff2)\)[^}]+',
                  lambda m: 'src:url('+uri('katex/'+m[1])+') format("woff2")',
                  (vendor / 'katex.min.css').read_text())
-    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage','design-lab','parts','cips'])
+    css += '\n'.join(read(n+'.css') for n in ['style','round','design','trace','trace-figures','cache-volume','math','flash','grpo-lab','stage','design-lab','parts','cips','gpu'])
     css = re.sub(r'asset\(([\w.-]+)\)',lambda m: 'url('+uri(m[1])+')',css)
     ds = datasets()
     write_netlify_catalog(ds)
     data = json.dumps(ds, ensure_ascii=False, separators=(',',':')).replace('<',r'\u003c')
     js = '\n'.join(read(n+'.js') for n in ['main','math','flash','grpo-lab','labs','round','game','weekly','design-lab','parts','design',
-            'trace-math','trace-reasoning','trace-systems','trace-rl','trace-frontier','trace-figures','cache-volume','trace','stage','stage-math','stage-systems','stage-rl','stage-people','stage-mechanisms','stage-frontier','cips'])
+            'trace-math','trace-reasoning','trace-systems','trace-rl','trace-frontier','trace-figures','cache-volume','trace','stage','stage-math','stage-systems','stage-rl','stage-people','stage-mechanisms','stage-frontier','cips','gpu'])
     html = read('shell.tpl').replace('/*CSS*/',css).replace('/*VENDOR*/',(vendor/'katex.min.js').read_text())
     html = html.replace('/*DATA*/',data).replace('/*SCRIPT*/',js)
     licenses = '\n'.join(p.read_text() for p in sorted(ASSETS.rglob('*LICENSE.txt')))
