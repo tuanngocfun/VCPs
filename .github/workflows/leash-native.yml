@@ -39,6 +39,7 @@ jobs:
         run: |
           python native/tests/run.py --out build/portable
           python native/tests/call_bounds.py
+          python native/tests/optimizer.py
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -47,7 +48,7 @@ jobs:
           retention-days: 14
   scale:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
         with:
@@ -71,6 +72,20 @@ jobs:
             leash/build/scale/predictions.csv
             leash/build/scale/pruning.json
             leash/build/scale/budget.json
+          retention-days: 14
+      - name: Select on training images and evaluate after freezing the choice
+        run: |
+          set -o pipefail
+          mkdir -p build/selection
+          make native-opt | tee build/selection/trials.log
+          cp build/optimizer/result/{search.json,selected.lsh,evaluation.json} build/selection/
+          cp build/optimizer/calibration.u8 build/selection/
+          python3 -B tools/replay_optimizer.py build/selection
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: optimizer
+          path: leash/build/selection/
           retention-days: 14
   digits:
     runs-on: ubuntu-24.04

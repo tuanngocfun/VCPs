@@ -39,10 +39,13 @@ def load_filters(program, specs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "bound", "emit", "build"])
+    parser.add_argument("action", choices=["check", "bound", "emit", "build", "optimize"])
     parser.add_argument("source", type=Path)
     parser.add_argument("-o", "--out", type=Path)
     parser.add_argument("--cc", default=os.environ.get("CC", "clang" if os.name == "nt" else "cc"))
+    parser.add_argument("--calibration", type=Path, help="training-only stream for optimize")
+    parser.add_argument("--expected", type=Path, help="reference output for the calibration stream")
+    parser.add_argument("--rounds", type=int, help="odd timed rounds for optimize (default 3)")
     parser.add_argument("--filter", action="append", nargs=3, default=[],
                         metavar=("NAME", "SOURCE", "PLAN"))
     parser.add_argument("--static", action="store_true", help="request a static executable on Linux")
@@ -53,6 +56,23 @@ def main():
     parser.add_argument("--linux-init-stream", action="store_true",
                         help="run as Linux PID 1 with /input.u8 and hex-framed serial output")
     args = parser.parse_args()
+    if args.action == "optimize":
+        from optimizer.search import tune
+        if not args.out:
+            parser.error("optimize requires -o NEW_DIRECTORY")
+        if args.static or args.filter or args.linux_init_stream:
+            parser.error("optimize supports native prototype classifiers with no filter imports")
+        try:
+            report = tune(args.source, args.out, args.calibration, args.expected,
+                          3 if args.rounds is None else args.rounds, args.cc)
+            if report["winner"] is None:
+                return 5 if any(r["status"] == "mismatch" for r in report["candidates"].values()) else 3
+            return 0
+        except (ValueError, RecursionError, OSError, subprocess.SubprocessError) as exc:
+            print(f"optimization failed: {exc}", file=sys.stderr)
+            return 1
+    if any(x is not None for x in (args.calibration, args.expected, args.rounds)):
+        parser.error("calibration, expected and rounds options require optimize")
     if args.action == "build" and not args.out:
         parser.error("build requires -o PATH")
     if args.out and args.out.resolve() == args.source.resolve():

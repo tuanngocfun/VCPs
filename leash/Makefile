@@ -1,7 +1,7 @@
 CXX ?= g++
 CXXFLAGS ?= -O3 -std=c++20 -Wall -Wextra -Wpedantic -Werror
 CPPFLAGS += -Isrc
-.PHONY: all check study report native native-test native-mnist native-guest native-scale
+.PHONY: all check study report native native-test native-mnist native-guest native-scale native-opt
 all: build/leash build/leash-pool
 build:
 	mkdir -p build
@@ -37,6 +37,8 @@ native-scale:
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -u native/scale/experiment.py
 	python3 -B -u native/scale/prune.py
 	python3 -B -u native/limits/test_budget.py
+native-opt:
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -u native/optimizer/study.py
 native-mnist: build/leash
 	python3 -B native/mnist/run.py --out build/mnist
 	python3 -B native/mnist/combined.py --out build/mnist

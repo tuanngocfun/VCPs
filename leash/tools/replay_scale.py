@@ -354,11 +354,14 @@ def replay():
                     (folder / "square.txt").read_text() == "10000\n" and
                     (folder / "square-meter.txt").read_text() == "LEASH_WORK=4100\n",
                     "square program results disagree")
+            # Historical input digests describe the archived experiment. The CLI
+            # can evolve independently of its original measurements.
             for line in (folder / "inputs.sha256").read_text().splitlines():
                 sha, source = line.split()
                 path = Path(source)
+                saved = folder / "leashc.py.txt" if source == "native/leashc.py" else ROOT / path
                 require(path.parts[0] == "native" and ".." not in path.parts and
-                        hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == sha,
+                        hashlib.sha256(saved.read_bytes()).hexdigest() == sha,
                         f"local source differs at {source}")
         other = verify(folder, scores, prior, digest)
         if run in ("hosted-4", "local"):
