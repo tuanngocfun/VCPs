@@ -4,6 +4,7 @@ A collection of independent software experiments and portfolio projects. Each pr
 
 | Project | Description | Documentation |
 | --- | --- | --- |
+| [Threadkeeper](threadkeeper/) | Offline experiment on recovering an interrupted thought from six of your own words | [Download the demo](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/threadkeeper/threadkeeper/Threadkeeper.html) · [Study plan](threadkeeper/PILOT.md) |
 | [Harness Atlas](harness-atlas/) | Interactive 3D engineering catalog for wire-harness protection systems | [Setup and usage](harness-atlas/README.md) |
 | [Comma Lab](comma-lab/) | Semantic dashcam compression and experiments for the comma.ai video compression challenge | [Lab overview](comma-lab/README.md) · [Technical write-up](comma-lab/writeup/README.md) |
 | [Lab Relay](lab-relay/) | Play a scripted research race and inspect a frozen Qwen model’s editor handoffs | [Run the demo](lab-relay/README.md) · [Qwen pilot](lab-relay/editors/README.md) |

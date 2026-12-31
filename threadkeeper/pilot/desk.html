@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../style.css">
+  <title>Threadkeeper · Facilitated desk pilot</title>
+  <script defer src="../cue.js"></script>
+  <script defer src="../trial.js"></script>
+  <script defer src="desk.js"></script>
+</head>
+<body>
+<header><div class="brand">Threadkeeper</div><button id="clear" class="outline">Erase trial</button></header>
+<main id="stage">
+  <div class="eyebrow">Facilitated pilot · Desk only</div>
+  <section id="operator">
+    <h2 tabindex="-1">Prepare one trial</h2>
+    <p>Facilitator only. Check consent and the printed schedule. Keep this screen out of the speaker’s view.</p>
+    <div class="actions row">
+      <button class="outline" data-arm="none">None</button>
+      <button class="outline" data-arm="excerpt">Excerpt</button>
+      <button class="outline" data-arm="full">Full</button>
+    </div>
+  </section>
+  <section id="draft" hidden>
+    <h2 tabindex="-1">Start your explanation</h2>
+    <label for="writing">Write 24–40 words. Keep the next point on your covered card.</label>
+    <textarea dir="auto" id="writing" rows="5" maxlength="800" spellcheck="false" autocomplete="off"></textarea>
+    <p id="words" role="status"></p>
+    <div class="actions row"><button id="break" class="primary" disabled>Begin interruption</button></div>
+  </section>
+  <section id="switch" hidden>
+    <h2 tabindex="-1">Sort the cards</h2>
+    <p>Use the paper deck until the minute is up.</p>
+    <p id="left"></p>
+  </section>
+  <section id="ready" hidden>
+    <h2 tabindex="-1">Time to return</h2>
+    <p>The response clock has started. Select Continue to see your screen. This round closes after 30 seconds.</p>
+    <div class="actions row"><button class="primary" id="reveal">Continue</button></div>
+  </section>
+  <section id="speak" hidden>
+    <h2 tabindex="-1">Continue out loud</h2>
+    <blockquote class="quote" id="cue" dir="auto"></blockquote>
+    <div class="actions row"><button class="primary" id="finish">Clause complete</button></div>
+  </section>
+  <section id="report" hidden>
+    <h2 tabindex="-1">Facilitator’s record</h2>
+    <p id="counts"></p>
+    <p id="time"></p>
+    <p>Copy the counts and time to the trial sheet. Keep rater cards separate. Erase this trial before preparing the next one.</p>
+  </section>
+  <div class="actions row"><button id="pass" class="outline" hidden>No response</button></div>
+  <p class="small">No audio or data saved. Stay in this tab. If the tab is hidden during timing, mark the trial as interrupted.</p>
+</main>
+</body>
+</html>

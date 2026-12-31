@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <title>Threadkeeper · Where was I?</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="cue.js"></script>
+  <script defer src="trial.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 46 36" aria-hidden="true"><path d="M3 24C13 24 24 5 15 5S4 29 17 29C33 29 39 6 30 6S19 29 43 22"/></svg>
+      Threadkeeper
+    </div>
+    <nav aria-label="Session"><button id="about" class="quiet">How it works</button>
+      <button id="clear" class="outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Erase session</button>
+    </nav>
+  </header>
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Where was <em>I?</em></h1>
+        <p>Can six of your own words bring back the thought you hadn’t said yet?</p>
+      </div>
+      <svg class="art" viewBox="0 0 490 190" fill="none" aria-hidden="true">
+        <defs>
+          <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#c7ccc8"/></pattern>
+        </defs>
+        <rect x="22" y="10" width="448" height="173" fill="url(#dots)"/>
+        <path fill="#ffe0b4" d="M169 98a68 68 0 1 0 136 0a68 68 0 1 0-136 0"/>
+        <g stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="#2546bc" d="M7 134c26 3 49-18 44-38S19 97 42 117c33 29 83 9 93-27S103 30 91 64s16 72 61 39l16-11"/>
+          <path stroke="#c04625" d="M168 92c58-46 118 55 76 56-53 1-43-133 4-115 49 18-17 115-51 92-39-26 83-88 90-45 6 36-106 34-101-3 5-49 105 26 80 54-22 26-44-37-24-62 34-44 80 21 38 43-30 15-80 1-61-25s51 6 68 17l10 6"/>
+          <path stroke="#2546bc" d="M297 110c47 31 69 10 82-12s-13-32-17-11c-7 34 91 18 117-4"/>
+          <path stroke="#2546bc" d="m461 80 18 3-8 16"/>
+        </g>
+        <circle cx="7" cy="134" r="5" fill="#2546bc"/>
+      </svg>
+    </div>
+    <section class="desk" aria-label="Thought experiment">
+      <aside>
+        <div id="round" class="eyebrow">Quick demo</div>
+        <ol aria-label="Your progress">
+          <li data-step="1">Start a thought</li><li data-step="2">Take a break</li><li data-step="3">Continue</li><li data-step="4">Check the match</li>
+        </ol>
+        <div class="aside-foot">
+          <div class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>On this device</div>
+          <p>No microphone or cloud. Your writing stays in this tab.</p>
+        </div>
+      </aside>
+      <div id="stage"><noscript>Enable JavaScript to run the local demo.</noscript></div>
+    </section>
+    <div class="footnote">
+      <span>Desk demo only. Never use while driving or supervising a vehicle.</span>
+      <span id="notice" role="status"></span>
+    </div>
+  </main>
+
+  <template id="screen-start">
+    <div class="row">
+      <h2 tabindex="-1">Choose your words</h2>
+      <button class="link" id="mode">Compare 3 cues</button>
+    </div>
+    <p id="intro">Read this example or replace it with your own unfinished thought.</p>
+    <label class="sr-only" for="source">Unfinished thought</label>
+    <textarea dir="auto" id="source" maxlength="800" rows="3" spellcheck="false" autocomplete="off"
+      placeholder="I was just saying that…" aria-describedby="intro note"></textarea>
+    <div class="row edit">
+      <button class="link" id="example">Another example</button>
+      <button class="link" id="write">Use my words</button>
+      <span id="count"></span>
+    </div>
+    <p id="note"><strong>Think of what comes next.</strong> Keep it in your head or jot it on paper and cover it. Leave it out of the box.</p>
+    <div class="row actions"><button class="primary next" id="pause">Pause my thought</button></div>
+  </template>
+
+  <template id="screen-pause">
+    <h2 tabindex="-1">Switch tasks for a moment</h2>
+    <p>Your words are hidden. Pick the larger number in each pair.</p>
+    <div id="pairs">
+      <div id="pairNumber" class="eyebrow" aria-live="polite"></div>
+      <div class="choices"><button></button><button></button></div>
+    </div>
+    <div id="held" hidden>
+      <div class="pause-icon" aria-hidden="true">Ⅱ</div>
+      <p>Take as long as you like. Come back when you’re ready.</p>
+    </div>
+    <div class="row actions">
+      <button id="skip" class="outline">Skip numbers</button>
+      <button id="resume" class="primary next" hidden>Pick up the thread</button>
+    </div>
+  </template>
+
+  <template id="screen-continue">
+    <h2 tabindex="-1">What came next?</h2>
+    <div class="quote">
+      <div class="eyebrow" id="arm"></div>
+      <blockquote id="cue" dir="auto"></blockquote>
+    </div>
+    <label for="answer">Finish the thought in your own words.</label>
+    <textarea dir="auto" id="answer" maxlength="800" rows="2" placeholder="My next point was…" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row actions">
+      <button class="primary next" id="check">Check my thought</button>
+      <button class="quiet" id="lost">I lost it</button>
+    </div>
+  </template>
+
+  <template id="screen-review">
+    <h2 tabindex="-1">Did you get it back?</h2>
+    <div class="review">
+      <div class="eyebrow">Before the break</div>
+      <p id="original" dir="auto"></p>
+      <div class="eyebrow">Your continuation</div>
+      <p id="response" dir="auto"></p>
+    </div>
+    <p>Compare this with your private plan. A new idea on the same topic counts as a different point.</p>
+    <div class="row actions">
+      <button class="primary" data-rating="same">Same point</button>
+      <button class="outline" data-rating="different">Different point</button>
+      <button class="quiet" data-rating="unsure">Unsure</button>
+    </div>
+  </template>
+
+  <template id="screen-results">
+    <h2 tabindex="-1">Your observations</h2>
+    <p id="summary"></p>
+    <table>
+      <caption class="sr-only">Self-ratings and response times in round order</caption>
+      <thead><tr><th>Condition</th><th>Words shown</th><th>Response</th><th>Self-rating</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="small">Response time includes reading, thinking and typing. A few self-ratings can’t establish which cue works best.</p>
+    <div class="row actions">
+      <button class="primary next" id="again">Try again</button>
+      <button class="outline" id="download">Save metrics</button>
+    </div>
+    <p class="small">Optional JSON file with counts, times, conditions and ratings only. Erasing this tab won’t delete downloaded files.</p>
+  </template>
+
+  <dialog aria-labelledby="help-title">
+    <h2 id="help-title">How it works</h2>
+    <p>Imagine losing your train of thought halfway through an explanation. Threadkeeper gives you a few words you already wrote. You supply the ending.</p>
+    <h3>Try a single round</h3>
+    <p>Plan one specific next point privately. Pause, switch tasks, then request a cue. A simple rule quotes up to six words near the end of your text. It can miss context or change the sense of a sentence.</p>
+    <h3>Compare three conditions</h3>
+    <p>Try a short quote, the full text and no cue in shuffled order. Each round has a different example. Only you can judge whether the same point came back. This demonstration cannot assess your memory.</p>
+    <h3>Your data</h3>
+    <p>This page uses no audio, analytics or persistent storage. Erase the session or reload to clear it. Browser extensions and keyboards may handle typed text separately. Use invented examples on a shared device.</p>
+    <button class="primary" id="close">Got it</button>
+  </dialog>
+</body>
+</html>

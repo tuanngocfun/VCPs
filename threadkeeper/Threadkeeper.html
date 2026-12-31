@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V4LXJZwSPOlmWPVstTQMRzAR4pcx77gPeDwvRvbF8zY=' 'sha256-mxfHQTgYrTA8828Q6T3eu2985CeUbrAXq1RDc8OyEWQ=' 'sha256-upOzBpObvYdtv1/wNmAMZ62veJhwy6QZnIVn6OkVRj0='; style-src 'sha256-nSMAA+Wgdl375AGSZ4xfKwJOc6e79djGWIn0dSR0aIc='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <title>Threadkeeper · Where was I?</title>
+  <style>* { box-sizing: border-box; }
+:root {
+  color-scheme: light;
+  --paper: #f8f7f2;
+  --ink: #182039;
+  --muted: #525c6e;
+  --line: #dbdeda;
+  --blue: #2446b7;
+  --orange: #bc4524;
+  --serif: Georgia, 'Times New Roman', serif;
+}
+body {
+  margin: 0 auto;
+  max-width: 1120px;
+  padding: 0 42px 28px;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.48 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+header, nav, .brand, .row, .hero, .footnote, .privacy, .choices, button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header, .hero, .footnote, .row { justify-content: space-between; }
+header { min-height: 82px; border-bottom: 1px solid var(--line); }
+.brand { font-size: 21px; font-weight: 720; letter-spacing: -.9px; gap: 8px; }
+.brand svg { color: var(--blue); width: 41px; height: 36px; stroke-width: 3.7; }
+svg:not(.art) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+button {
+  justify-content: center;
+  font: inherit;
+  font-weight: 610;
+  font-size: .9rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+  padding: 11px 18px;
+  background: transparent;
+  color: var(--ink);
+  min-height: 44px;
+  gap: 8px;
+}
+button:hover { color: var(--blue); background: #edf1ff; }
+button:disabled { cursor: default; opacity: .48; }
+button:focus-visible, textarea:focus { outline: 3px solid #4563ca; outline-offset: 3px; }
+button svg, .privacy svg { width: 17px; height: 17px; stroke-width: 1.8; }
+.quiet { padding-inline: 10px; }
+.outline { border-color: #c7ccd5; }
+.primary { background: var(--blue); color: white; font-size: .97rem; padding: 13px 23px; }
+.primary:hover { background: #173282; color: white; }
+.next::after { content: "→" / ""; padding-left: 9px; font-size: 1.3rem; line-height: 1; }
+.link { padding: 4px 0; border-radius: 3px; color: var(--blue); font-size: .86rem; }
+.link:hover { text-decoration: underline; text-underline-offset: 4px; background: transparent; }
+.hero { margin: 30px 0; }
+h1, h2, h3, p, blockquote { margin: 0; }
+h1 { font: normal clamp(3rem, 6.8vw, 4.85rem)/1.06 var(--serif); letter-spacing: -.063em; }
+h1 em { color: var(--orange); }
+p { color: var(--muted); }
+.hero p { max-width: 465px; margin-top: 12px; font-size: 1.18rem; text-wrap: pretty; }
+.art { width: 47%; flex: none; }
+.desk {
+  display: grid;
+  grid-template-columns: 25% 1fr;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  overflow: hidden;
+  box-shadow: 0 6px 14px #242d4005, 0 20px 42px #242d4006;
+}
+aside { padding: 38px 27px; display: flex; flex-direction: column; background: #eef1f9; }
+.eyebrow { color: var(--blue); font: 650 .75rem/1.5 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .11em; }
+ol { list-style: none; padding: 0; margin: 27px 0 32px; }
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: .93rem;
+  font-weight: 500;
+}
+li::before {
+  content: attr(data-step);
+  width: 29px;
+  height: 29px;
+  border: 1px solid #bac2d2;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: .85rem;
+}
+li + li { margin-top: 19px; position: relative; }
+li + li::after { content: ''; position: absolute; bottom: 100%; height: 19px; left: 15px; border-left: 1px solid #bac2d2; }
+li[aria-current] { color: var(--blue); font-weight: 680; }
+li[aria-current]::before { background: var(--blue); color: white; border-color: var(--blue); }
+li.done::before { content: "✓"; color: var(--blue); border-color: var(--blue); }
+.aside-foot { margin-top: auto; border-top: 1px solid #d4d9e4; padding-top: 18px; }
+.privacy { font-weight: 640; font-size: .89rem; gap: 7px; }
+.aside-foot p, .small, .footnote { font-size: .83rem; color: var(--muted); }
+.aside-foot p { margin-top: 6px; }
+#stage { min-width: 0; padding: 30px 42px 35px; }
+h2 { font: 500 2rem/1.2 var(--serif); letter-spacing: -.04em; outline: none; }
+#stage > p { margin-top: 10px; }
+textarea, blockquote, .review p {
+  font: 1.24rem/1.48 var(--serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+textarea {
+  width: 100%;
+  display: block;
+  background: #fbfbf9;
+  padding: 15px 18px;
+  border: 1px solid #c9cfd8;
+  border-radius: 10px;
+  resize: vertical;
+  field-sizing: content;
+  max-height: 340px;
+  min-height: 88px;
+  margin-top: 15px;
+}
+.edit { justify-content: start; gap: 20px; }
+#count { margin-left: auto; color: var(--muted); font-size: .83rem; }
+#note { color: #444030; padding: 14px 18px; border-left: 3px solid #ec9750; background: #fff6e8; font-size: .92rem; }
+.actions { margin-top: 23px; justify-content: start; flex-wrap: wrap; }
+.footnote { margin: 18px 0; gap: 6px; flex-wrap: wrap; }
+#notice { color: var(--blue); }
+#pairs, #held, .quote, .review { margin: 23px 0; padding: 22px; background: #f4f6fd; border-radius: 10px; }
+#pairs, #held { text-align: center; padding: 32px 14px; }
+.choices { justify-content: center; margin-top: 20px; }
+.choices button { font: 2.3rem var(--serif); background: white; border: 1px solid #b5bfdc; padding: 18px 36px; }
+.choices button:hover { border-color: var(--blue); }
+.pause-icon { font-size: 3rem; color: var(--blue); }
+blockquote { margin-top: 8px; font-size: 1.45rem; }
+.review p { margin-top: 6px; }
+.review p + div { margin-top: 16px; }
+table { margin: 20px 0; border-collapse: collapse; width: 100%; text-align: left; font-size: .92rem; }
+th, td { padding: 11px 6px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-size: .83rem; }
+dialog { color: var(--ink); max-width: min(540px, 94vw); border: 0; padding: 30px; border-radius: 16px; }
+dialog::backdrop { background: #131d3e88; }
+dialog p { margin: 9px 0 16px; font-size: .94rem; }
+dialog h3 { font-size: 1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[hidden] { display: none !important; }
+
+@media (max-width: 920px) {
+  body { padding-inline: 24px; }
+  .desk { grid-template-columns: 202px 1fr; }
+  aside { padding: 29px 16px; }
+  #stage { padding: 26px; }
+  .hero p { font-size: 1.05rem; }
+  .art { width: 41%; }
+  .row { flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  .desk { display: block; border-radius: 15px; }
+  aside { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px; padding: 13px 20px; justify-content: space-between; }
+  ol { margin: 0; }
+  li:not([aria-current]), li + li::after, .aside-foot p { display: none; }
+  li[aria-current] { margin: 0; font-size: .83rem; gap: 6px; }
+  li[aria-current]::before { content: attr(data-step) "/4"; width: auto; height: auto; padding: 2px 6px; font-size: .73rem; border-radius: 6px; }
+  .aside-foot { border: 0; padding: 0; margin: 0; }
+  .hero { margin: 24px 0; }
+  h1 { font-size: clamp(2.1rem, 8.7vw, 3.7rem); }
+  h2 { font-size: 1.7rem; }
+  .brand { font-size: 18px; gap: 4px; }
+  nav { gap: 4px; }
+  header { min-height: 66px; }
+  nav button { padding: 6px 7px; font-size: .82rem; }
+}
+@media (max-width: 560px) {
+  body { padding-inline: 14px; }
+  .brand svg { width: 29px; }
+  .brand { font-size: 16px; }
+  header { flex-wrap: wrap; gap: 0; padding-block: 7px; }
+  nav { margin-left: auto; }
+  nav button { font-size: .78rem; padding-inline: 4px; }
+  #clear { border: 0; }
+  #clear svg { display: none; }
+  .hero { display: block; position: relative; margin: 18px 0 22px; }
+  .hero p { max-width: 395px; font-size: .98rem; margin-top: 9px; }
+  .art { position: absolute; width: 33%; right: 0; top: -1px; }
+  .aside-foot { display: none; }
+  aside { padding: 12px 16px; }
+  #stage { padding: 20px 16px; }
+  #stage > .row:first-child { gap: 0 12px; }
+  #stage > p, label { font-size: .92rem; }
+  #stage .small { font-size: .83rem; }
+  textarea { font-size: 1.12rem; padding: 12px; }
+  #source { min-height: 140px; }
+  .edit { gap: 11px; }
+  .link, #count { font-size: .8rem; }
+  #note { padding: 12px; }
+  .actions { margin-top: 18px; gap: 8px; }
+  .actions button { flex: 1 0 auto; }
+  table, th { font-size: .79rem; }
+  td, th { padding: 9px 3px; }
+  .footnote { font-size: .78rem; }
+  .quote, .review { padding: 15px; }
+  .choices button { padding-inline: 26px; }
+}
+@media (max-width: 369px) {
+  .art { display: none; }
+  #count { display: none; }
+  #source { min-height: 168px; }
+  table { table-layout: fixed; overflow-wrap: anywhere; }
+}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 46 36" aria-hidden="true"><path d="M3 24C13 24 24 5 15 5S4 29 17 29C33 29 39 6 30 6S19 29 43 22"/></svg>
+      Threadkeeper
+    </div>
+    <nav aria-label="Session"><button id="about" class="quiet">How it works</button>
+      <button id="clear" class="outline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Erase session</button>
+    </nav>
+  </header>
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Where was <em>I?</em></h1>
+        <p>Can six of your own words bring back the thought you hadn’t said yet?</p>
+      </div>
+      <svg class="art" viewBox="0 0 490 190" fill="none" aria-hidden="true">
+        <defs>
+          <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#c7ccc8"/></pattern>
+        </defs>
+        <rect x="22" y="10" width="448" height="173" fill="url(#dots)"/>
+        <path fill="#ffe0b4" d="M169 98a68 68 0 1 0 136 0a68 68 0 1 0-136 0"/>
+        <g stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="#2546bc" d="M7 134c26 3 49-18 44-38S19 97 42 117c33 29 83 9 93-27S103 30 91 64s16 72 61 39l16-11"/>
+          <path stroke="#c04625" d="M168 92c58-46 118 55 76 56-53 1-43-133 4-115 49 18-17 115-51 92-39-26 83-88 90-45 6 36-106 34-101-3 5-49 105 26 80 54-22 26-44-37-24-62 34-44 80 21 38 43-30 15-80 1-61-25s51 6 68 17l10 6"/>
+          <path stroke="#2546bc" d="M297 110c47 31 69 10 82-12s-13-32-17-11c-7 34 91 18 117-4"/>
+          <path stroke="#2546bc" d="m461 80 18 3-8 16"/>
+        </g>
+        <circle cx="7" cy="134" r="5" fill="#2546bc"/>
+      </svg>
+    </div>
+    <section class="desk" aria-label="Thought experiment">
+      <aside>
+        <div id="round" class="eyebrow">Quick demo</div>
+        <ol aria-label="Your progress">
+          <li data-step="1">Start a thought</li><li data-step="2">Take a break</li><li data-step="3">Continue</li><li data-step="4">Check the match</li>
+        </ol>
+        <div class="aside-foot">
+          <div class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>On this device</div>
+          <p>No microphone or cloud. Your writing stays in this tab.</p>
+        </div>
+      </aside>
+      <div id="stage"><noscript>Enable JavaScript to run the local demo.</noscript></div>
+    </section>
+    <div class="footnote">
+      <span>Desk demo only. Never use while driving or supervising a vehicle.</span>
+      <span id="notice" role="status"></span>
+    </div>
+  </main>
+
+  <template id="screen-start">
+    <div class="row">
+      <h2 tabindex="-1">Choose your words</h2>
+      <button class="link" id="mode">Compare 3 cues</button>
+    </div>
+    <p id="intro">Read this example or replace it with your own unfinished thought.</p>
+    <label class="sr-only" for="source">Unfinished thought</label>
+    <textarea dir="auto" id="source" maxlength="800" rows="3" spellcheck="false" autocomplete="off"
+      placeholder="I was just saying that…" aria-describedby="intro note"></textarea>
+    <div class="row edit">
+      <button class="link" id="example">Another example</button>
+      <button class="link" id="write">Use my words</button>
+      <span id="count"></span>
+    </div>
+    <p id="note"><strong>Think of what comes next.</strong> Keep it in your head or jot it on paper and cover it. Leave it out of the box.</p>
+    <div class="row actions"><button class="primary next" id="pause">Pause my thought</button></div>
+  </template>
+
+  <template id="screen-pause">
+    <h2 tabindex="-1">Switch tasks for a moment</h2>
+    <p>Your words are hidden. Pick the larger number in each pair.</p>
+    <div id="pairs">
+      <div id="pairNumber" class="eyebrow" aria-live="polite"></div>
+      <div class="choices"><button></button><button></button></div>
+    </div>
+    <div id="held" hidden>
+      <div class="pause-icon" aria-hidden="true">Ⅱ</div>
+      <p>Take as long as you like. Come back when you’re ready.</p>
+    </div>
+    <div class="row actions">
+      <button id="skip" class="outline">Skip numbers</button>
+      <button id="resume" class="primary next" hidden>Pick up the thread</button>
+    </div>
+  </template>
+
+  <template id="screen-continue">
+    <h2 tabindex="-1">What came next?</h2>
+    <div class="quote">
+      <div class="eyebrow" id="arm"></div>
+      <blockquote id="cue" dir="auto"></blockquote>
+    </div>
+    <label for="answer">Finish the thought in your own words.</label>
+    <textarea dir="auto" id="answer" maxlength="800" rows="2" placeholder="My next point was…" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row actions">
+      <button class="primary next" id="check">Check my thought</button>
+      <button class="quiet" id="lost">I lost it</button>
+    </div>
+  </template>
+
+  <template id="screen-review">
+    <h2 tabindex="-1">Did you get it back?</h2>
+    <div class="review">
+      <div class="eyebrow">Before the break</div>
+      <p id="original" dir="auto"></p>
+      <div class="eyebrow">Your continuation</div>
+      <p id="response" dir="auto"></p>
+    </div>
+    <p>Compare this with your private plan. A new idea on the same topic counts as a different point.</p>
+    <div class="row actions">
+      <button class="primary" data-rating="same">Same point</button>
+      <button class="outline" data-rating="different">Different point</button>
+      <button class="quiet" data-rating="unsure">Unsure</button>
+    </div>
+  </template>
+
+  <template id="screen-results">
+    <h2 tabindex="-1">Your observations</h2>
+    <p id="summary"></p>
+    <table>
+      <caption class="sr-only">Self-ratings and response times in round order</caption>
+      <thead><tr><th>Condition</th><th>Words shown</th><th>Response</th><th>Self-rating</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="small">Response time includes reading, thinking and typing. A few self-ratings can’t establish which cue works best.</p>
+    <div class="row actions">
+      <button class="primary next" id="again">Try again</button>
+      <button class="outline" id="download">Save metrics</button>
+    </div>
+    <p class="small">Optional JSON file with counts, times, conditions and ratings only. Erasing this tab won’t delete downloaded files.</p>
+  </template>
+
+  <dialog aria-labelledby="help-title">
+    <h2 id="help-title">How it works</h2>
+    <p>Imagine losing your train of thought halfway through an explanation. Threadkeeper gives you a few words you already wrote. You supply the ending.</p>
+    <h3>Try a single round</h3>
+    <p>Plan one specific next point privately. Pause, switch tasks, then request a cue. A simple rule quotes up to six words near the end of your text. It can miss context or change the sense of a sentence.</p>
+    <h3>Compare three conditions</h3>
+    <p>Try a short quote, the full text and no cue in shuffled order. Each round has a different example. Only you can judge whether the same point came back. This demonstration cannot assess your memory.</p>
+    <h3>Your data</h3>
+    <p>This page uses no audio, analytics or persistent storage. Erase the session or reload to clear it. Browser extensions and keyboards may handle typed text separately. Use invented examples on a shared device.</p>
+    <button class="primary" id="close">Got it</button>
+  </dialog>
+<script>// One whitespace-delimited token is one unit of the display budget.
+(() => {
+  "use strict";
+
+  const filler = /^\p{P}*(?:um+|uh+|erm*|h+m+|ừm+|ờ+)\p{P}*$/u;
+  const negative = /^\p{P}*(?:not|no|never|cannot|without|\p{L}+n['’]t|không|đừng|chưa|chẳng)\p{P}*$/u;
+  const sentenceEnd = /[.!?…。！？]["'”’)}\]]*$/u;
+
+  function count(text) {
+    return typeof text === "string" ? (text.match(/\S+/gu) || []).length : 0;
+  }
+
+  function extract(text, budget = 6) {
+    if (typeof text !== "string" || !Number.isSafeInteger(budget) || budget < 1) return "";
+    const tokens = Array.from(text.matchAll(/\S+/gu), match => ({
+      start: match.index,
+      end: match.index + match[0].length,
+      key: match[0].normalize("NFC").toLowerCase()
+    }));
+    const skip = token => /^\p{P}+$/u.test(token.key) || filler.test(token.key);
+    let last = tokens.length - 1;
+    while (last >= 0 && skip(tokens[last])) last--;
+    if (last < 0) return "";
+
+    // Work backwards from the latest content, stopping at a sentence or line break.
+    let first = last;
+    while (first > 0) {
+      const previous = tokens[first - 1];
+      if (sentenceEnd.test(previous.key) || /[\r\n]/u.test(text.slice(previous.end, tokens[first].start))) break;
+      first--;
+    }
+
+    let start = Math.max(first, last - budget + 1);
+    while (start < last && skip(tokens[start])) start++;
+    // Avoid dropping a nearby "not" or "don't" at the cut. This is a local
+    // heuristic, not a guarantee of preserving the meaning of the sentence.
+    for (let i = start - 1; i >= Math.max(first, start - 2); i--) {
+      if (negative.test(tokens[i].key)) {
+        start = i;
+        last = Math.min(last, start + budget - 1);
+        break;
+      }
+    }
+
+    // Normalization is for comparisons only. Even internal spacing is verbatim.
+    return text.slice(tokens[start].start, tokens[last].end);
+  }
+
+  globalThis.ThreadCue = Object.freeze({ count, extract });
+  if (typeof module !== "undefined") module.exports = globalThis.ThreadCue;
+})();
+</script>
+<script>/* Logic shared by the browser and the unit tests. No text in exported records. */
+(function (cue) {
+  'use strict';
+
+  const arms = ['none', 'excerpt', 'full'];
+  const outcomes = ['same', 'different', 'unsure', 'lost'];
+
+  function shuffle(items, random) {
+    const order = [...items];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  }
+
+  function schedule(compare, random = Math.random) {
+    if (!compare) return [{ arm: 'excerpt', example: 0 }];
+    const examples = shuffle([0, 1, 2], random);
+    return shuffle(arms, random).map((arm, index) => ({ arm, example: examples[index] }));
+  }
+
+  function displayCue(text, arm) {
+    if (!cue.count(text)) throw new Error('Enter a thought first.');
+    if (arm === 'none') return '';
+    if (arm === 'full') return text.trim();
+    if (arm === 'excerpt') return cue.extract(text, 6);
+    throw new Error('Unknown condition');
+  }
+
+  function pair(random = Math.random) {
+    const first = 10 + Math.floor(random() * 90);
+    const other = 10 + Math.floor(random() * 89);
+    return [first, other >= first ? other + 1 : other];
+  }
+
+  function round(arm, text, now = () => performance.now()) {
+    const shown = displayCue(text, arm);
+    const start = now();
+    let step = 'pause';
+    let reveal, finish;
+    let attempts = 0;
+    let correct = 0;
+    let lost = false;
+    let numbers = pair();
+
+    function requireStep(expected) {
+      if (step !== expected) throw new Error('Invalid step');
+    }
+    return {
+      get numbers() { return [...numbers]; },
+      get attempts() { return attempts; },
+      choose(index) {
+        requireStep('pause');
+        if (attempts >= 3 || ![0, 1].includes(index)) throw new Error('Invalid choice');
+        if (numbers[index] > numbers[1 - index]) correct++;
+        attempts++;
+        numbers = pair();
+      },
+      resume() {
+        requireStep('pause');
+        step = 'continue';
+        reveal = now();
+        return shown;
+      },
+      check(answer) {
+        requireStep('continue');
+        lost = !answer.trim();
+        step = 'review';
+        finish = now();
+      },
+      record(outcome) {
+        requireStep('review');
+        if (!outcomes.includes(outcome) || lost !== (outcome === 'lost')) {
+          throw new Error('Invalid self-rating');
+        }
+        step = 'done';
+        // Explicit allowlist. Never spread trial state into the download.
+        return {
+          arm, outcome,
+          sourceWords: cue.count(text),
+          shownWords: cue.count(shown),
+          choices: attempts, correct,
+          pauseMs: Math.round(reveal - start),
+          responseMs: Math.round(finish - reveal)
+        };
+      }
+    };
+  }
+
+  const api = { schedule, displayCue, pair, round };
+  if (typeof module !== 'undefined') module.exports = api;
+  else globalThis.ThreadTrial = api;
+})(typeof module !== 'undefined' ? require('./cue.js') : globalThis.ThreadCue);
+</script>
+<script>(() => {
+  'use strict';
+  const $ = selector => document.querySelector(selector);
+  const all = selector => document.querySelectorAll(selector);
+  const examples = [
+    'Our campus library is empty after six. What if every book came with a packet of seeds? My idea for the seed exchange is',
+    'The last bus leaves before the evening class ends. Several classmates cycle home together. We could start a bike train if',
+    'Our old family photos have no dates. My grandmother still knows the names of the streets. I want to map her stories by'
+  ];
+  const labels = { none: 'No cue', excerpt: 'Short quote', full: 'Full text' };
+  const ratings = { same: 'Same point', different: 'Different point', unsure: 'Unsure', lost: 'Lost' };
+  const steps = ['start', 'pause', 'continue', 'review', 'results'];
+  let plan, records, trial, source, example;
+
+  function screen(name, focus = true) {
+    $('#notice').textContent = '';
+    const step = steps.indexOf(name);
+    $('#round').textContent = name === 'results' ? 'Session complete' :
+      plan.length === 1 ? 'Quick demo' : 'Round ' + (records.length + 1) + ' of 3';
+    all('aside li').forEach((item, i) => {
+      item.classList.toggle('done', i < step);
+      if (i === step) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
+    });
+    $('#stage').replaceChildren($('#screen-' + name).content.cloneNode(true));
+    if (focus) {
+      $('#stage h2').focus({ preventScroll: true });
+      const desk = $('.desk');
+      if (desk.getBoundingClientRect().top < 0 || desk.getBoundingClientRect().bottom > innerHeight) {
+        desk.scrollIntoView({ block: 'start' });
+      }
+    }
+  }
+
+  function reset(compare = false, focus = true) {
+    plan = ThreadTrial.schedule(compare);
+    records = [];
+    start(focus);
+  }
+
+  function start(focus) {
+    trial = null;
+    source = '';
+    screen('start', focus);
+    const compare = plan.length === 3;
+    example = plan[records.length].example;
+    const input = $('#source');
+    const mode = $('#mode');
+    if (compare) {
+      $('#intro').textContent = 'Three rounds, in shuffled order. You’ll get a short quote, the full text or no cue. Use a different idea each time.';
+      mode.textContent = 'Quick demo';
+      mode.hidden = records.length > 0;
+      $('#example').hidden = true;
+    }
+    function update() {
+      const words = ThreadCue.count(input.value);
+      $('#count').textContent = words + (words === 1 ? ' word' : ' words');
+      $('#pause').disabled = !ThreadCue.extract(input.value);
+      $('#write').textContent = !input.value ? 'Restore example' :
+        examples.includes(input.value) ? 'Use my words' : 'Clear text';
+    }
+    input.value = examples[example];
+    input.oninput = update;
+    update();
+    mode.onclick = () => {
+      const draft = input.value;
+      reset(!compare);
+      if (!examples.includes(draft)) {
+        $('#source').value = draft;
+        $('#source').dispatchEvent(new Event('input'));
+      }
+    };
+    $('#example').onclick = () => {
+      example = (example + 1) % examples.length;
+      input.value = examples[example];
+      update();
+    };
+    $('#write').onclick = () => {
+      input.value = input.value ? '' : examples[example];
+      update();
+      input.focus();
+    };
+    $('#pause').onclick = () => {
+      source = input.value.trim();
+      input.value = '';
+      trial = ThreadTrial.round(plan[records.length].arm, source);
+      pause();
+    };
+  }
+
+  function pause() {
+    screen('pause');
+    const choices = all('.choices button');
+    const resume = $('#resume');
+    function draw() {
+      $('#pairNumber').textContent = 'Pair ' + (trial.attempts + 1) + ' of 3';
+      choices.forEach((button, index) => { button.textContent = trial.numbers[index]; });
+    }
+    function hold() {
+      $('#skip').hidden = $('#pairs').hidden = true;
+      $('#held').hidden = resume.hidden = false;
+      resume.focus();
+    }
+    draw();
+    choices.forEach((button, index) => {
+      button.onclick = () => {
+        trial.choose(index);
+        if (trial.attempts === 3) hold();
+        else draw();
+      };
+    });
+    $('#skip').hidden = plan.length === 3;
+    $('#skip').onclick = hold;
+    resume.onclick = continueThought;
+  }
+
+  function continueThought() {
+    const cue = trial.resume();
+    const arm = plan[records.length].arm;
+    screen('continue');
+    const total = ThreadCue.count(source);
+    $('#arm').textContent = labels[arm] + (cue ? ' · ' + ThreadCue.count(cue) + ' of ' +
+      total + (total === 1 ? ' word' : ' words') : '');
+    $('#cue').textContent = cue || 'Try to recall your next point unaided.';
+    const answer = $('#answer');
+    const check = $('#check');
+    check.disabled = true;
+    answer.oninput = () => {
+      check.disabled = !answer.value.trim();
+      $('#lost').hidden = !check.disabled;
+    };
+    $('#lost').onclick = () => {
+      trial.check('');
+      finish('lost');
+    };
+    check.onclick = () => {
+      const response = answer.value.trim();
+      trial.check(response);
+      answer.value = '';
+      screen('review');
+      $('#original').textContent = source;
+      $('#response').textContent = response;
+      all('[data-rating]').forEach(button => {
+        button.onclick = () => finish(button.dataset.rating);
+      });
+    };
+  }
+
+  function finish(outcome) {
+    records.push(trial.record(outcome));
+    source = '';
+    trial = null;
+    if (records.length < plan.length) {
+      start();
+      return;
+    }
+    screen('results');
+    const same = records.filter(r => r.outcome === 'same').length;
+    $('#summary').textContent = records.length === 1 ?
+      'You marked this thought as “' + ratings[outcome] + '”. Try all three conditions to compare.' :
+      'You recognized your intended point in ' + same + ' of 3 rounds.';
+    for (const r of records) {
+      const row = $('tbody').insertRow();
+      const values = [labels[r.arm], r.shownWords + ' / ' + r.sourceWords,
+        (r.responseMs / 1000).toFixed(1) + ' s', ratings[r.outcome]];
+      for (const value of values) row.insertCell().textContent = value;
+    }
+    $('#again').textContent = records.length === 1 ? 'Compare 3 cues' : 'New demo';
+    $('#again').setAttribute('aria-label', $('#again').textContent);
+    $('#again').onclick = () => reset(records.length === 1);
+    $('#download').onclick = download;
+  }
+
+  function download() {
+    const file = new Blob([JSON.stringify({ version: 1, rounds: records }, null, 2)], {
+      type: 'application/json'
+    });
+    const link = document.createElement('a');
+    link.download = 'threadkeeper-metrics.json';
+    link.href = URL.createObjectURL(file);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  $('#about').onclick = () => $('dialog').showModal();
+  $('#close').onclick = () => $('dialog').close();
+  $('#clear').onclick = () => {
+    reset(false, false);
+    $('#notice').textContent = 'Session erased.';
+    $('#stage h2').focus({ preventScroll: true });
+  };
+  window.addEventListener('pagehide', () => {
+    $('dialog').close();
+    reset(false, false);
+  });
+  reset(false, false);
+})();
+</script>
+</body>
+</html>
