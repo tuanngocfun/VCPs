@@ -238,6 +238,22 @@ test("the Signwright solver reaches each ferry bulb in exactly the Tempest move 
   }
 });
 
+test("Bell lift accepts the six-turn walking route when the turn budget permits", () => {
+  const stage = STAGES.find(s => s.key === "quarter-turn/1");
+  assert.equal(stage.goal, "Light 2 lamps and exit");
+  const route = "cw left left left up cw cw left down down up up right cw cw down right right right ccw down";
+  for (const pace of PACES.keys()) {
+    const game = new QuarterEngine(puzzleLevel({ ...stage, pace }, TOWERS));
+    for (const action of route.split(" ")) assert.ok(game.act(action).moved);
+    assert.equal(game.lit, 3);
+    assert.equal(game.won, true);
+    assert.equal(game.turns, 6);
+    const outcomes = [];
+    puzzleProgress({ ...stage, pace, progress() {}, finish: won => outcomes.push(won) }, game.turns, game.won);
+    assert.deepEqual(outcomes, [pace !== 2]);
+  }
+});
+
 test("each ferry tower can be finished at its exact minimum turn count", () => {
   for (const stage of STAGES.filter(stage => stage.id === "quarter-turn")) {
     const level = puzzleLevel({ ...stage, pace: 0 }, TOWERS);

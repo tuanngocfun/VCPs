@@ -35,7 +35,7 @@ export const ROUTES = {
   ],
   "quarter-turn": [
     ["Moon pier", "In the reflection of the tide, the pier has two ends. The keeper left a lantern at each.", "Light 2 lamps and exit", "Cross the roof, then rotate twice to join the distant walkway.", "A beam sweeps the empty bay."],
-    ["Bell lift", "A brass lift carries the bell rope. The bell is too high to hear from below.", "Ride the lift and light 2 lamps", "Light the low lamp before boarding the lift.", "A ship's bell answers from out at sea."],
+    ["Bell lift", "A brass lift carries the bell rope. The bell is too high to hear from below.", "Light 2 lamps and exit", "Light the low lamp first. The lift saves two turns.", "A ship's bell answers from out at sea."],
     ["Four winds", "Four rooftop lamps remember the way back. One of them hides behind a wall.", "Light 4 lamps and exit", "Visit the near end of the starting roof before leaving it.", "All four beams meet on a little white hull."]
   ]
 };
