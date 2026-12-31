@@ -1,7 +1,7 @@
 import { createCoach } from "../../js/coach.js";
 import { createStage } from "../../js/stage.js";
 import { HockeyEngine, LEVELS, TABLE } from "./hockeyEngine.js";
-import { HOCKEY_INK, RAIL, SIDE_COLORS, burst, drawMallet, drawPuck, drawSparks, drawTable } from "./hockeyArt.js";
+import { HOCKEY_INK, RAIL, SIDE_COLORS, burst, drawGate, drawMallet, drawPuck, drawSparks, drawTable } from "./hockeyArt.js";
 
 const KEY_SPEED = 620;
 const MOVES = [
@@ -40,6 +40,8 @@ export function mount(container, ctx = {}) {
     onPause: () => { held.clear(); pointers.clear(); },
     actions: {
       restart: () => begin(),
+      "table-classic": () => begin(mode, level, false),
+      "table-overdrive": () => begin(mode, level, true),
       "mode-solo": () => begin("solo"),
       "mode-duo": () => begin("duo"),
       ...Object.fromEntries(Object.keys(LEVELS).map((id) => [`level-${id}`, () => begin("solo", id)]))
@@ -50,16 +52,24 @@ export function mount(container, ctx = {}) {
         <span class="is-you"><small data-role="name-0">You</small><strong data-role="score-0" data-testid="hockey-score-0">0</strong></span>
         <span class="is-them"><small data-role="name-1">AI</small><strong data-role="score-1" data-testid="hockey-score-1">0</strong></span>
       </div>
-      <p class="hockey-note">First to 7. After eight hits the puck runs hot and a goal counts double.</p>
+      <div class="stage-segments" role="group" aria-label="Table rules">
+        <button type="button" data-action="table-classic">Classic</button>
+        <button type="button" data-action="table-overdrive" aria-describedby="hockey-boost-rule">Overdrive</button>
+      </div>
+      <div class="stage-buttons">
+        <button type="button" class="key-btn is-primary" data-action="pause">Pause</button>
+        <button type="button" class="key-btn" data-action="restart">Restart</button>
+      </div>
+      <p class="hockey-note">
+        <span id="hockey-boost-rule" hidden>Shoot through the moving gate for a speed boost.</span>
+        First to 7. Eight hits unlock double goals.
+        <span class="hockey-boosts" hidden>Boosts <strong data-role="boosts">0</strong></span>
+      </p>
       <div class="stage-segments" role="group" aria-label="Players">
         <button type="button" data-action="mode-solo">Play the AI</button><button type="button" data-action="mode-duo">Two players</button>
       </div>
       <div class="stage-segments" role="group" aria-label="AI level" data-role="levels">
         ${Object.keys(LEVELS).map((id) => `<button type="button" data-action="level-${id}">${TITLE[id]}</button>`).join("")}
-      </div>
-      <div class="stage-buttons">
-        <button type="button" class="key-btn is-primary" data-action="pause">Pause</button>
-        <button type="button" class="key-btn" data-action="restart">Restart</button>
       </div>`
   });
   const coach = settings ? createCoach(stage.$(".stage-frame"), {
@@ -67,12 +77,13 @@ export function mount(container, ctx = {}) {
     steps: [{ id: "hockey-move", keys: "Move the mouse to steer your striker", touch: "Drag anywhere on your half" }]
   }) : null;
 
-  function begin(nextMode = mode, nextLevel = level) {
+  function begin(nextMode = mode, nextLevel = level, overdrive = engine.overdrive) {
     mode = nextMode;
     level = nextLevel;
-    engine.restart({ mode, level });
+    engine.restart({ mode, level, overdrive });
     trail = [];
     sparks = [];
+    trauma = flash = hitstop = 0;
     resultDelay = 0;
     callout = null;
     stage.setPaused(false);
@@ -82,10 +93,13 @@ export function mount(container, ctx = {}) {
   }
 
   function syncButtons() {
+    const table = engine.overdrive ? "table-overdrive" : "table-classic";
     for (const button of stage.root.querySelectorAll(".stage-segments button")) {
       const action = button.dataset.action;
-      button.setAttribute("aria-pressed", String(action === `mode-${mode}` || action === `level-${level}`));
+      button.setAttribute("aria-pressed", String(action === table || action === `mode-${mode}` || action === `level-${level}`));
     }
+    stage.$("#hockey-boost-rule").hidden = !engine.overdrive;
+    stage.$(".hockey-boosts").hidden = !engine.overdrive;
     stage.$('[data-role="levels"]').hidden = mode !== "solo";
     stage.show("name-0", mode === "solo" ? "You" : "Player one");
     stage.show("name-1", mode === "solo" ? `AI, ${TITLE[level]}` : "Player two");
@@ -156,6 +170,10 @@ export function mount(container, ctx = {}) {
         sound?.play("puck");
         burst(sparks, event.x, event.y, Math.round(event.power * 9), engine.hot ? HOCKEY_INK.hot : HOCKEY_INK.bone);
         if (event.type === "hit") trauma = Math.min(1, trauma + event.power * 0.28);
+      } else if (event.type === "boost") {
+        sound?.play("powerup");
+        trail = [];
+        if (!settings?.get("reduceMotion")) burst(sparks, event.x, event.y, 16, HOCKEY_INK.boost, 240);
       } else if (event.type === "hot") {
         sound?.play("powerup");
         callout = { text: "Hot puck", sub: "Next goal counts double", life: 1.3 };
@@ -196,6 +214,7 @@ export function mount(container, ctx = {}) {
     sound?.play(mode === "duo" || won ? "win" : "gameover");
     stage.showResult({
       title,
+      badge: engine.overdrive ? `Overdrive · Table boosts ${engine.boosts}` : "",
       rows: [["Score", `${engine.score[0]} – ${engine.score[1]}`], ["Longest rally", engine.longestRally]],
       buttons: [["restart", "Play again"]]
     });
@@ -243,8 +262,9 @@ export function mount(container, ctx = {}) {
       g.translate(RAIL, RAIL);
     }
     drawTable(g, { score: engine.score, hot: engine.hot, clock, flash: settings?.get("reduceFlashes") ? 0 : flash });
+    if (engine.overdrive) drawGate(g, engine.gateX());
     engine.mallets.forEach((mallet, side) => drawMallet(g, mallet, side));
-    drawPuck(g, engine.puck, trail, engine.rally);
+    drawPuck(g, engine.puck, settings?.get("reduceMotion") ? [] : trail, engine.rally, engine.boosted);
     drawSparks(g, sparks);
     g.restore();
 
@@ -268,6 +288,7 @@ export function mount(container, ctx = {}) {
     }
     stage.show("score-0", String(engine.score[0]));
     stage.show("score-1", String(engine.score[1]));
+    stage.show("boosts", String(engine.boosts));
     sound?.setIntensity?.(engine.winner === null ? Math.min(1, 0.2 + engine.rally * 0.09 + Math.max(...engine.score) * 0.05) : 0);
   }
 

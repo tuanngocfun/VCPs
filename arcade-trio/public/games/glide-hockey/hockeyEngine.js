@@ -5,6 +5,7 @@
 export const TABLE = Object.freeze({ w: 360, h: 640, goal: 138, puck: 17, mallet: 29 });
 export const WIN_SCORE = 7;
 export const HOT_RALLY = 8;
+export const GATE_WIDTH = 108;
 const MAX_PUCK = 1150;
 const MAX_MALLET = 1500;
 const WALL_BOUNCE = 0.92;
@@ -26,14 +27,16 @@ export const LEVELS = Object.freeze({
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 export class HockeyEngine {
-  constructor({ rng = Math.random, mode = "solo", level = "medium" } = {}) {
+  constructor({ rng = Math.random, mode = "solo", level = "medium", overdrive = false } = {}) {
     this.rng = rng;
-    this.restart({ mode, level });
+    this.restart({ mode, level, overdrive });
   }
 
-  restart({ mode = this.mode, level = this.level } = {}) {
+  restart({ mode = this.mode, level = this.level, overdrive = this.overdrive } = {}) {
     this.mode = mode;
     this.level = LEVELS[level] ? level : "medium";
+    this.overdrive = overdrive;
+    this.boosts = 0;
     this.score = [0, 0];
     this.winner = null;
     this.longestRally = 0;
@@ -51,6 +54,8 @@ export class HockeyEngine {
     });
     this.rally = 0;
     this.lastHit = null;
+    this.shotSide = null;
+    this.boosted = false;
     this.lastHitAt = -1;
     this.serveTimer = SERVE_DELAY;
     this.settle();
@@ -58,6 +63,47 @@ export class HockeyEngine {
 
   get hot() {
     return this.rally >= HOT_RALLY;
+  }
+
+  /** The gate moves in game time, so pausing the match freezes the target. */
+  gateX(time = this.clock) {
+    const travel = (TABLE.w - GATE_WIDTH) / 2 - TABLE.puck;
+    return TABLE.w / 2 + travel * Math.sin(time * 2 * Math.PI / 4.8);
+  }
+
+  advancePuck(dt) {
+    const { puck } = this;
+    const { x, y } = puck;
+    puck.x += puck.vx * dt;
+    puck.y += puck.vy * dt;
+    if (this.overdrive) this.checkGate(x, y, dt);
+  }
+
+  checkGate(fromX, fromY, dt) {
+    const { puck, shotSide } = this;
+    if (shotSide === null || this.boosted) return;
+    // Only the attacker's outgoing shot can charge. Test the puck centre at
+    // the crossing instant, even if the end of this step misses a moving edge.
+    const forward = shotSide === 0 ? -1 : 1;
+    const mid = TABLE.h / 2;
+    if ((fromY - mid) * forward >= 0 || (puck.y - mid) * forward < 0 || puck.vy * forward <= 0) return;
+    const fraction = (mid - fromY) / (puck.y - fromY);
+    const remaining = (1 - fraction) * dt;
+    const x = fromX + (puck.x - fromX) * fraction;
+    if (Math.abs(x - this.gateX(this.clock - remaining)) > GATE_WIDTH / 2) return;
+    // A pinch can push the puck back and forth across centre in a single step.
+    if (this.mallets.every(mallet => Math.hypot(mallet.x - x, mallet.y - mid) <= TABLE.puck + TABLE.mallet)) return;
+    const speed = Math.hypot(puck.vx, puck.vy);
+    const factor = clamp(speed * 1.35, 740, MAX_PUCK) / speed;
+    puck.vx *= factor;
+    puck.vy *= factor;
+    if (remaining > 0) {
+      puck.x = x + puck.vx * remaining;
+      puck.y = mid + puck.vy * remaining;
+    }
+    this.boosted = true;
+    this.boosts += 1;
+    this.events.push({ type: "boost", x, y: mid });
   }
 
   drainEvents() {
@@ -107,8 +153,7 @@ export class HockeyEngine {
       mallet.blocked = false;
     }
     const puck = this.puck;
-    puck.x += puck.vx * dt;
-    puck.y += puck.vy * dt;
+    this.advancePuck(dt);
     const slow = Math.exp(-DRAG * dt);
     puck.vx *= slow;
     puck.vy *= slow;
@@ -129,6 +174,7 @@ export class HockeyEngine {
     if (gap >= touch) return;
     const nx = gap > 0.001 ? dx / gap : 0;
     const ny = gap > 0.001 ? dy / gap : side === 0 ? -1 : 1;
+    const fromX = puck.x, fromY = puck.y;
     puck.x = mallet.x + nx * touch;
     puck.y = mallet.y + ny * touch;
     const closing = (puck.vx - mallet.vx) * nx + (puck.vy - mallet.vy) * ny;
@@ -146,6 +192,15 @@ export class HockeyEngine {
       if (this.rally === HOT_RALLY) this.events.push({ type: "hot" });
     }
     if (-closing > 40) this.events.push({ type: "hit", side, power: Math.min(1, -closing / 1200), x: puck.x - nx * TABLE.puck, y: puck.y - ny * TABLE.puck });
+    if (this.overdrive) {
+      // A quick return still changes the shooter during the rally cooldown.
+      if (side !== this.shotSide) {
+        this.shotSide = side;
+        this.boosted = false;
+      }
+      // A moving mallet can carry the puck across centre as it separates.
+      this.checkGate(fromX, fromY, 0);
+    }
   }
 
   limit() {
@@ -255,6 +310,8 @@ export class HockeyEngine {
       Object.assign(puck, { x: TABLE.w / 2, y: TABLE.h / 2 + (touching === 0 ? -70 : 70), vx: 0, vy: 0 });
       this.rally = 0;
       this.lastHit = null;
+      this.shotSide = null;
+      this.boosted = false;
       this.settle();
       this.events.push({ type: "pinned", side: touching });
     } else if (Math.max(this.stall, this.held) >= STALL_LIMIT) {

@@ -1,9 +1,10 @@
-import { HOT_RALLY, TABLE } from "./hockeyEngine.js";
+import { GATE_WIDTH, HOT_RALLY, TABLE } from "./hockeyEngine.js";
 
 /** A pub table after closing: plum felt, brass rails, two turned-wood strikers. */
 const INK = Object.freeze({
   felt: "#3c1f4a", feltAlt: "#43254f", line: "#c79be0", brass: "#d9a441", brassDark: "#7a5317", brassLit: "#ffe2a0",
-  wood: "#2a1420", bone: "#f6ead2", mint: "#5fe0b0", mintDark: "#1d7d63", coral: "#ff7f5c", coralDark: "#a63a22", hot: "#ffce4a"
+  wood: "#2a1420", bone: "#f6ead2", mint: "#5fe0b0", mintDark: "#1d7d63", coral: "#ff7f5c", coralDark: "#a63a22", hot: "#ffce4a",
+  boost: "#58edff"
 });
 const SIDES = [{ face: INK.mint, dark: INK.mintDark }, { face: INK.coral, dark: INK.coralDark }];
 
@@ -82,6 +83,35 @@ export function drawTable(g, { score, hot, clock, flash }) {
   }
 }
 
+/** A two-way accelerator. The ends of the bright strip are the scoring edges. */
+export function drawGate(g, x) {
+  const r = GATE_WIDTH / 2;
+  g.save();
+  g.translate(x, TABLE.h / 2);
+  const glow = g.createLinearGradient(0, -42, 0, 42);
+  glow.addColorStop(0, "#148dff00");
+  glow.addColorStop(0.5, "#148dff9c");
+  glow.addColorStop(1, "#148dff00");
+  g.fillStyle = glow;
+  g.fillRect(-r, -42, GATE_WIDTH, 84);
+  g.fillStyle = INK.boost;
+  g.fillRect(-r, -2, GATE_WIDTH, 4);
+  g.lineWidth = 4;
+  g.strokeStyle = INK.boost;
+  for (let i = 0; i < 2; i += 1) {
+    g.fillRect(-r - 5, -16, 5, 32);
+    g.beginPath();
+    for (const dx of [-30, 0, 30]) {
+      g.moveTo(dx - 9, -10);
+      g.lineTo(dx, -18);
+      g.lineTo(dx + 9, -10);
+    }
+    g.stroke();
+    g.rotate(Math.PI);
+  }
+  g.restore();
+}
+
 export function drawMallet(g, mallet, side) {
   const r = TABLE.mallet;
   const { face, dark } = SIDES[side];
@@ -105,15 +135,17 @@ export function drawMallet(g, mallet, side) {
   g.stroke();
 }
 
-export function drawPuck(g, puck, trail, rally) {
+export function drawPuck(g, puck, trail, rally, boosted = false) {
   const heat = Math.min(1, rally / HOT_RALLY);
   const hot = heat >= 1;
   trail.forEach((point, i) => {
     const t = (i + 1) / trail.length;
-    g.globalAlpha = t * (hot ? 0.5 : 0.24);
-    disc(g, point.x, point.y, TABLE.puck * (0.35 + 0.6 * t), hot ? (i % 2 ? INK.hot : INK.coral) : INK.brassLit);
+    g.globalAlpha = t * (hot || boosted ? 0.5 : 0.24);
+    const color = hot ? (i % 2 ? INK.hot : INK.coral) : INK.brassLit;
+    disc(g, point.x, point.y, TABLE.puck * (0.35 + 0.6 * t), boosted ? INK.boost : color);
   });
   g.globalAlpha = 1;
+  if (boosted) disc(g, puck.x, puck.y, TABLE.puck + 3, INK.boost);
   disc(g, puck.x + 2, puck.y + 4, TABLE.puck, "rgba(8, 2, 14, 0.5)");
   disc(g, puck.x, puck.y, TABLE.puck, hot ? INK.coralDark : INK.brassDark);
   disc(g, puck.x, puck.y, TABLE.puck - 2.5, hot ? INK.hot : INK.bone);
