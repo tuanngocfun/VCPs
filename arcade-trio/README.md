@@ -6,6 +6,7 @@ The project began as *Arcade Trio*. The folder, Worker name, web address, health
 
 - Zero frontend build step (native ES modules, HTML5 Canvas, and CSS)
 - A walkable 3D arcade with seven live cabinet demos, a playable robot and the 20-second Spark Rush challenge
+- The Last Ferry, an optional 21-stage story with three difficulty settings and seven radio messages
 - Eight original songs, one for the menu and one per game, six of them with a second layer that joins as the game gets tense; a designed set of sound effects per game; a persistent mute toggle (see [`audio/README.md`](audio/README.md))
 - Saved settings: music, effects and screen-shake levels, softer flashes, less motion, Tetris symbols, scanlines and control hints
 - 24 tokens to earn across the seven games
@@ -41,6 +42,32 @@ Walk the robot up to a cabinet. An arrow marks the machine in reach, and the Pla
 Choose **Games** for the original menu, or press **1–7** from the hub to launch a game directly. The star coin opens the token tray. **Less motion** in Settings freezes the demos and idle animations while keeping the robot controllable.
 
 **Spark Rush** turns the room into a 20-second chase. Run through each gold bolt or tap it to send the robot sprinting. The next bolt appears across the floor as soon as you collect one. Settings, a hidden tab or loss of window focus pause the timer. Finish the round to save your personal best in this browser. Escape or **End rush** cancels the round.
+
+## The Last Ferry
+
+Your father’s ferry vanished in a storm. A crate at the docks carries his customs stamp, dated tomorrow. The seven cabinets hold clues to what happened.
+
+Walk up to a machine and select **Story** to open its first unfinished stage. You can also start from the middle of the room, the games menu or a game’s top bar. All 21 stages are open from the start. Choose any cabinet, stage and difficulty, then select **Start stage**. The bar above the game tracks the objective.
+
+| Cabinet | Three crossings |
+| --- | --- |
+| Tetris | Clear a loaded dock, make two doubles, then cut a channel with a four-line clear. |
+| Alien Shooter | Clear the opening wave, survive two hunter waves and confront a carrier with Nova ready. |
+| Chess | Find checkmates in one, two and three moves. Black plays the forced replies. |
+| Tidewall | Run a 110 m route, deliver three floats over 180 m and navigate three turns over 260 m. |
+| Glide Hockey | Face Pip, Kit and Sol in short matches. The last two use Overdrive. Sol starts two goals ahead. |
+| Signwright | Rewrite a wall rule, trade places with cats and guide a fuse into water on three new boards. |
+| Quarter Turn | Revisit three towers in reverse with new starting angles and lamp positions. |
+
+**Drift** gives route clues and gentler rules, including manual block drops, automatic cornering and unlimited puzzle moves. **Voyage** uses standard speed and allows five moves or turns above par in the puzzle games. **Tempest** asks for optimal puzzle routes, one guess per chess position and faster reactions in the action games. Select **Story** to restart on another setting. **Retry** repeats a stage at the same difficulty.
+
+Every clear earns a stamp. Each machine’s three lights show the highest difficulty cleared per stage in cyan, lime or coral. Clear all three to recover a radio message. Reopen that cabinet on the map to read it again. Every difficulty can reach the ending.
+
+The browser saves the highest stamps and last selected difficulty under `arcade-trio:last-ferry:v1`. Story runs leave free-play records, token awards, puzzle selections and saved chess matches alone. Refreshing opens the regular cabinet. Select **Story** again to resume from a stage boundary.
+
+### Design notes
+
+The first dock takes a single well-placed drop. The next two ask you to spot a pattern and then change pieces. Each cabinet follows that progression, with a quick retry to try a different solution. The separate assists for aiming, timing and planning draw on [Xbox’s difficulty guidance](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-108-difficulty-options) and [the Celeste team’s discussion of Assist Mode](https://www.vice.com/en/article/celeste-difficulty-assist-mode/). A player can solve a tower at minimum par and use automatic steering on the sea wall in the same journey.
 
 ## Games
 
@@ -127,6 +154,7 @@ arcade-trio/
 │   ├── _headers                # Security headers for directly served assets
 │   ├── js/
 │   │   ├── app.js              # Router, game loader, shared top bar
+│   │   ├── voyage.js, ferryPanel.js  # Story stages, game rules, progress and illustrated map
 │   │   ├── room.js             # Room controls, proximity prompts and challenge lifecycle
 │   │   ├── roomMotion.js, sparkRush.js   # Movement, bounds, pickups and scoring
 │   │   ├── roomCamera.js, roomArt.js, roomPilot.js  # Perspective, scenery and robot
@@ -142,7 +170,7 @@ arcade-trio/
 │   │   └── storage.js, persist.js         # localStorage records and safe read/write
 │   ├── audio/                  # Songs, effects and their licence notices (built from ../audio)
 │   ├── fonts/                  # Bungee and Barlow Semi Condensed (SIL OFL, licences included)
-│   ├── styles/                 # room.css, hub.css (theme, hub, settings) and stage.css (newer games)
+│   ├── styles/                 # room.css, hub.css, ferry.css and stage.css
 │   └── games/
 │       ├── tetris/             # tetrisEngine.js, tetrisView.js, tetrisArt.js, tetris.css
 │       ├── alien-shooter/      # alienEngine.js, alienView.js, alienArt.js, alien.css
@@ -159,7 +187,7 @@ arcade-trio/
 │   ├── unit/                   # Room movement, projection, Spark Rush, engines, levels, settings, storage and audio
 │   ├── worker.test.js          # 11 Worker route & security-header tests
 │   ├── e2e.mjs                 # Modular Playwright Chromium E2E runner against live wrangler dev
-│   └── e2e/                    # platform.e2e.mjs, room.e2e.mjs, tetris.e2e.mjs, alien.e2e.mjs, chess.e2e.mjs,
+│   └── e2e/                    # platform.e2e.mjs, room.e2e.mjs, voyage.e2e.mjs, tetris.e2e.mjs, alien.e2e.mjs, chess.e2e.mjs,
 │                               # action.e2e.mjs, puzzles.e2e.mjs, audio.e2e.mjs, regressions.e2e.mjs
 ├── wrangler.jsonc              # Cloudflare Workers config
 └── package.json
@@ -199,9 +227,10 @@ Open `http://127.0.0.1:8787`.
 
 ```bash
 cd arcade-trio
-npm run test:unit     # 146 unit/mock tests
+npm run test:unit     # 157 unit/mock tests
 npm run test:worker   # 11 Worker route & security-header tests
-npm run test:e2e      # 73 Playwright Chromium E2E scenarios against live wrangler dev
+npm run test:e2e      # 77 Playwright Chromium E2E scenarios against live wrangler dev
+node tests/e2e.mjs voyage       # Story routes, real clears, retry, saves and the ending
 node tests/e2e.mjs room action  # Focus on the arcade, Spark Rush, Tidewall and Glide Hockey
 npm test              # Runs unit, worker, and E2E suites sequentially
 ```

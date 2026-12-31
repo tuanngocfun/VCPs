@@ -1,3 +1,4 @@
+import { puzzleLevel, puzzleProgress } from "../../js/voyage.js";
 import { createCoach } from "../../js/coach.js";
 import { createLevelPicker } from "../../js/levels.js";
 import { createStage } from "../../js/stage.js";
@@ -13,7 +14,7 @@ const MEANINGS = [
 ];
 
 export function mount(container, ctx = {}) {
-  const { sound, storage, settings, tokens } = ctx;
+  const { sound, storage, settings, tokens, mission } = ctx;
   const engine = new SignwrightEngine(LEVELS[0]);
   let from = new Map();
   let slide = 1;
@@ -58,7 +59,7 @@ export function mount(container, ctx = {}) {
     settings,
     steps: [{ id: "sign-move", keys: "<kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> Walk, and push signs around", touch: "Swipe to walk, and push signs around" }]
   }) : null;
-  const picker = createLevelPicker(stage.$('[data-role="levels"]'), {
+  const picker = !mission && createLevelPicker(stage.$('[data-role="levels"]'), {
     levels: LEVELS,
     solved: () => storage?.getStats().signwright ?? {},
     slotKey: "arcade-trio:signwright:v1",
@@ -84,6 +85,7 @@ export function mount(container, ctx = {}) {
   }
 
   function sync() {
+    if (mission) puzzleProgress(mission, engine.moves);
     const best = (storage?.getStats().signwright ?? {})[engine.level.id];
     stage.show("moves", String(engine.moves));
     stage.show("best", best ? `Best ${best}` : "");
@@ -121,6 +123,7 @@ export function mount(container, ctx = {}) {
   }
 
   function finish() {
+    if (mission) return puzzleProgress(mission, engine.moves, true);
     const { level, moves } = engine;
     storage?.recordLevel?.("signwright", level.id, moves);
     ctx.onStatsChange?.();
@@ -216,7 +219,7 @@ export function mount(container, ctx = {}) {
   });
   for (const type of ["pointerup", "pointercancel"]) stage.listen(stage.canvas, type, () => { swipe = null; });
 
-  open(picker.level);
+  open(mission ? puzzleLevel(mission, LEVELS) : picker.level);
   stage.start(frame);
   return {
     /** No clock to stop, but a queued step must not carry on behind Settings. */

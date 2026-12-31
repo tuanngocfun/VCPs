@@ -5,6 +5,7 @@ import {
   PIECES,
   SPRINT_GOAL_LINES
 } from "./tetrisEngine.js";
+import { setupDock } from "../../js/voyage.js";
 import { TILE, drawBlock, drawGhostBlock, drawMiniPiece, drawWell } from "./tetrisArt.js";
 import { hasSystemModifier, releasePointerFocus } from "../../js/input.js";
 import { createCoach } from "../../js/coach.js";
@@ -105,6 +106,25 @@ export function mount(container, ctx = {}) {
   const setting = (name, fallback) => settings?.get(name) ?? fallback;
 
   const engine = new TetrisEngine();
+  const { mission } = ctx;
+  const limit = mission && [Infinity, 12, 4][mission.pace];
+  let pieces, doubles, four;
+  function resetDock() {
+    if (!mission) return;
+    pieces = doubles = 0;
+    four = false;
+    setupDock(engine, mission.index);
+    checkDock();
+  }
+  function checkDock() {
+    const won = [engine.lines >= 2, doubles >= 2, engine.lines >= 6 && four][mission.index];
+    const objective = mission.index === 1 ? doubles + " doubles" : engine.lines + " lines";
+    mission.progress(objective + (limit === Infinity ? "" : " · " + (limit - pieces) + " pieces left"));
+    if (won || pieces >= limit || engine.gameOver) {
+      mission.finish(won, engine.gameOver ? "The crates reached the roof." : "Out of pieces. Look for matching gaps in adjacent rows.");
+    }
+  }
+  resetDock();
   let highStats = readTetrisHigh(storage);
   let sessionStartBest = highStats.highScore;
   let newBestAchieved = false;
@@ -492,6 +512,9 @@ export function mount(container, ctx = {}) {
     let sawClear = false;
     let hardDropped = false;
     for (const ev of events) {
+      if (mission && ev.type === "lock") pieces++;
+      if (mission && ev.type === "clear" && ev.count === 2) doubles++;
+      if (mission && ev.type === "tetris") four = true;
       if (ev.type === "drop") {
         hardDropped = true;
         spawnDropTrail(ev);
@@ -515,6 +538,7 @@ export function mount(container, ctx = {}) {
       }
     }
 
+    if (mission) checkDock();
     if (sawClear) persistIfNeeded(state, false);
     if (state.gameOver && !persistedForGameOver) {
       persistedForGameOver = true;
@@ -525,6 +549,7 @@ export function mount(container, ctx = {}) {
   }
 
   function syncHud(state) {
+    if (mission && state.gameOver) checkDock();
     const sprint = state.mode === "sprint";
     const best = sprint
       ? (highStats.bestSprintMs ? formatSprint(highStats.bestSprintMs) : "–")
@@ -781,6 +806,7 @@ export function mount(container, ctx = {}) {
     dropTrails = [];
     floatingText = null;
     engine.restart({ mode });
+    resetDock();
     if (mode === "sprint") say("Sprint", "Clear 40 lines fast", "#7fe3d4");
     renderAll();
   }
@@ -815,6 +841,7 @@ export function mount(container, ctx = {}) {
   }
 
   function performAction(action) {
+    if (mission && action.includes("mode")) return;
     if (!mounted) return;
     advance(performance.now());
 
@@ -1121,7 +1148,7 @@ export function mount(container, ctx = {}) {
     const scoreBefore = engine.score;
     engine.addElapsed(rawDt - dtMs);
     repeatHeldKeys(dtMs);
-    const tickResult = engine.tick(dtMs);
+    const tickResult = engine.tick(dtMs * (mission ? [0, 1, 2.6][mission.pace] : 1));
     if (tickResult.events.length > 0) {
       handleEngineEvents(tickResult.events, engine.getState());
     } else if (engine.score !== scoreBefore) {
