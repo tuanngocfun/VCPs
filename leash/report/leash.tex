@@ -1,0 +1,254 @@
+% Build from leash/ with make report. Only TeX Live packages are used.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=22mm,top=24mm,bottom=23mm,headheight=15pt,headsep=13pt,footskip=27pt]{geometry}
+\usepackage{fontspec,amsmath,booktabs,tabularx,array,xcolor,fancyhdr}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont[Scale=MatchLowercase]{Latin Modern Mono}
+\definecolor{ink}{HTML}{122E2B}
+\definecolor{teal}{HTML}{006453}
+\definecolor{light}{HTML}{E6F2DF}
+\definecolor{accent}{HTML}{BEEC91}
+\definecolor{pale}{HTML}{F0F4EF}
+\definecolor{muted}{HTML}{395650}
+\definecolor{line}{HTML}{B7CCC1}
+\usepackage[colorlinks=true,urlcolor=teal,linkcolor=teal,
+ pdftitle={Leash | When can six filters share seventeen bytes?},
+ pdfauthor={Ngoc Tuan Nguyen},pdfsubject={Verifying finite resource decisions}]{hyperref}
+\urlstyle{same}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.17}
+\setlength{\emergencystretch}{2em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{teal} LEASH \enspace / \enspace SYSTEMS RESEARCH}
+\fancyhead[R]{\sffamily\small\color{muted} Ngoc Tuan Nguyen}
+\fancyfoot[L]{\sffamily\small\color{muted}Technical report \enspace / \enspace 31 December 2026}
+\fancyfoot[R]{\sffamily\small\bfseries\color{teal} \thepage}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height .5pt\hfill}}
+\newcommand{\eyebrow}[1]{{\color{teal}\sffamily\small\bfseries #1\par}}
+\newcommand{\headline}[1]{{\fontsize{23}{25}\selectfont\sffamily\bfseries #1\par}}
+\newcommand{\sub}[1]{\par\vspace{5pt}{\large\sffamily\bfseries\color{teal}#1\par}\nopagebreak}
+\newcommand{\deck}[1]{{\sffamily\large\color{muted} #1\par}}
+\newcommand{\note}[1]{{\small\sffamily\color{muted}#1\par}}
+\newcommand{\boxtext}[2][light]{\par\begingroup\setlength{\fboxsep}{9pt}%
+\noindent\colorbox{#1}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}\sffamily #2\end{minipage}}\par\endgroup}
+\newcommand{\barrow}[4]{#1 & \textcolor{#4}{\rule{#2mm}{9pt}} & #3\\}
+\newcommand{\repo}{https://github.com/tuanngocfun/VCPs/tree/research/leash-checked-plans/leash}
+\newcommand{\runlink}{https://github.com/tuanngocfun/VCPs/actions/runs/52998970898}
+\begin{document}
+\color{ink}
+\raggedbottom
+\pdfbookmark[1]{The finding}{finding}
+\eyebrow{01 \enspace / \enspace RESEARCH SUMMARY}
+{\fontsize{29}{31}\selectfont\sffamily\bfseries
+When can six filters share\\seventeen bytes?\par}
+\deck{Leash checks the answer both ways. It can show how to fit a budget and check a compiler's claim that no supported plan fits.}
+
+Imagine a scanner with six brightness settings. A developer asks for six filters, each operating on 256 gray pixels. The target allows 17 bytes of lookup entries and 7,424 abstract steps in total. A planner that shares identical tables says the job cannot run. A planner that also lets a filter use the beginning of another table finds an exact fit.
+
+\boxtext[ink]{\color{white}\textbf{Minimum work for six filters at a 17-byte limit}\par\smallskip
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}lr@{}}
+\barrow{Private tables}{71}{9,984}{white}
+\barrow{Identical tables shared}{58.26}{8,192}{white}
+\barrow{Prefix views allowed}{52.8}{7,424}{accent}
+\end{tabular*}\par\smallskip
+\small All bars start at zero. Units are modeled steps across all six filters.}
+
+\sub{What changed}
+The unshifted filter needs 16 lookup entries. Five other filters can use the same 17 entries with different index offsets. The first 16 bytes of their longer table already implement the unshifted filter. The runtime stores one array and hands the first filter a shorter view. The output of every filter stays unchanged.
+
+\sub{Why believe either decision?}
+A C++20 compiler searches combinations of plans. A separate Python checker derives the available plans from the source, tries every combination and checks each accepted mapping on all 256 possible bytes. At 7,423 steps, even the more permissive policy rejects this workload. A reader can replay both decisions without invoking the optimizer.
+
+\sub{What the result is worth}
+Prefix views reduced modeled work by 25.6\% against the best private arrangement at this cap. With six deliberately distinct tables they saved nothing. In a separate speed test, a hand-written loop beat the compact lookup kernel. The practical question is when the ability to explain a resource limit justifies the extra planning and checking.
+
+\vfill
+\note{\href{\repo}{Source and reproduction guide} \quad / \quad
+\href{\runlink}{Recorded native run} \quad / \quad
+\href{https://tuanngocfun.github.io/}{Author portfolio}}
+\note{Research prototype developed with OpenAI Codex. All results here use synthetic inputs.}
+
+\newpage
+\pdfbookmark[1]{Byte semantics and limits}{semantics}
+\eyebrow{02 \enspace / \enspace LANGUAGE}
+\headline{What does a step buy?}
+\deck{A small input domain makes an exhaustive check possible. It also sets a sharp boundary on what the result covers.}
+
+A program is a pure function from an unsigned byte to an unsigned byte. It applies the same ordered operations independently to every pixel. The host handles I/O. The language has no external calls, file operations or shared mutable state. This makes it unsuitable for neighborhood filters such as blur.
+
+\boxtext[pale]{\begin{minipage}[t]{.44\linewidth}\ttfamily
+leash 1\\pixels 256\\steps 5120\\table 256\\effects none
+\end{minipage}\hfill
+\begin{minipage}[t]{.50\linewidth}\ttfamily
+add 1\\quantize 16\\invert\\muldiv 7 8\\add 8
+\end{minipage}}
+\note{Read the left column first. These are local limits. The joint planner also receives a separate total budget from the caller.}
+
+\sub{A trace through the source}
+Each instruction produces a byte, saturating into $[0,255]$. The six instructions are add, invert, integer multiply then divide, clip, threshold and downward quantization. Division rounds down. For brightness $a$ the example computes
+\[
+  z=16\left\lfloor\frac{\min(255,x+a)}{16}\right\rfloor,\qquad
+  f_a(x)=8+\left\lfloor\frac{7(255-z)}8\right\rfloor .
+\]
+At $a=1$, inputs 14 and 15 produce 231 and 217. A table indexed only by $\lfloor x/16\rfloor$ would confuse them. Using $\lfloor(x+1)/16\rfloor$ separates them. At input 255 the index is 16. The extra entry repeats 21, which preserves saturation. The index addition must use a wider integer.
+
+\sub{Six candidate families}
+{\small\begin{tabularx}{\linewidth}{@{}lXrr@{}}
+\toprule
+Family & Implementation & Steps per pixel & Entry bytes\\
+\midrule
+Direct & Interpret $K$ instructions & $K+2$ & 0\\
+Threshold & One black-to-white transition & 3 & 0\\
+Full table & One entry per input & 3 & 256\\
+Prefix index & Shift by $s$ bits & 4 & $256/2^s$\\
+Offset index & Add $b$, then shift by $s$ & 5 & $1+\lfloor(255+b)/2^s\rfloor$\\
+Runs & Binary search $R-1$ boundaries & $3+2\lceil\log_2 R\rceil$ & $2R-1$\\
+\bottomrule
+\end{tabularx}}
+
+A read, write, source operation, lookup read, pixel comparison, index addition or shift costs one unit. A search round reads a key and compares it. The host multiplies the per-pixel bound by the declared pixel count. Work excludes dispatch, loop bookkeeping, setup, I/O and checking. Storage covers lookup payload only. Program text, immediates, buffers, stack and allocator overhead lie outside it.
+
+\newpage
+\pdfbookmark[1]{Joint planning}{joint}
+\eyebrow{03 \enspace / \enspace ALGORITHM}
+\headline{Why identities matter more than sizes}
+\deck{Two partial solutions may use the same number of bytes. Only one may already contain the table the next filter needs.}
+
+\sub{Step 1 \enspace Find exact index functions}
+Compute the 256 source outputs. Let $D$ contain every $k>0$ whose output differs from that of $k-1$. An index $\lfloor(x+b)/2^s\rfloor$ is exact precisely when $2^s$ divides $k+b$ for all $k\in D$. Necessity follows because a change inside a bucket would assign two outputs to one index. Sufficiency follows because every occupied bucket is then constant.
+
+For zero bias the compiler finds the largest $s$ from 1 to 8 dividing every boundary in this sense. For a shifted table it uses differences from the first boundary and chooses the bias that aligns it. The shifted candidate appears only if it permits a wider bucket than the best aligned one. A constant mapping admits a single aligned bucket. The checker instead tries candidate shifts and biases directly on the truth table.
+
+\sub{Step 2 \enspace Define what can share storage}
+Let $M_i$ contain the canonical plans for program $i$ that meet both local caps. Under exact sharing, payloads match when their ordered key and value arrays are identical. Under prefix sharing, a keyless array can also use the start of a longer keyless array. Keep only maximal distinct arrays under this relation. Tables with boundary keys still require exact equality. No suffix overlap, arbitrary packing or recomputation across filters is allowed.
+
+\sub{Step 3 \enspace Retain the cheapest history for each resident set}
+Denote canonicalization by $C$, work for a plan by $w_i(p)$ and its payload by $T(p)$. Start with $F_0(\varnothing)=0$. For each reachable set $S$ and $p\in M_i$, update
+\[
+  S'=C(S\cup\{T(p)\}),\qquad
+  F_i(S')\gets\min\{F_i(S'),\,F_{i-1}(S)+w_i(p)\}.
+\]
+Unseen states start at infinity. Each retained state remembers its chosen plans. An omitted prefix remains covered after any further union by transitivity. Equal canonical sets therefore have identical future storage options. Additivity of work lets us discard every more expensive history for the same set. Induction over filters proves the minimum for every final set.
+
+\boxtext{Only after the last filter does the solver group by total bytes. It drops any pair dominated in both costs, keeping ties only once. The remaining frontier answers every cap by selecting minimum feasible work, then minimum bytes.}
+
+\note{The search has at most six programs and six choices per program. The checker can visit at most $6^6=46{,}656$ combinations. Optimality is relative to these menus. A narrower table discarded locally might share better globally.}
+
+\newpage
+\pdfbookmark[1]{Joint evaluation}{ablation}
+\eyebrow{04 \enspace / \enspace CONTROLLED EXPERIMENT}
+\headline{One changed entry removes a saving}
+\deck{The strongest result has a simple failure test. Change the first value of one shifted table and keep its instruction count fixed.}
+
+The tone suite uses $a=0,\dots,5$. Each source permits 256 table bytes and 5,120 steps for 256 pixels. The pool cap is 17 bytes. The aligned filter uses four steps per pixel with 16 entries. Each shifted filter uses five with 17 entries. Interpreting the five source operations costs seven.
+
+\boxtext[pale]{\textbf{What the two tables actually contain}\par\smallskip
+{\ttfamily\footnotesize 231 217 203 189 175 161 147 133 119 105 91 77 63 49 35 21 \textcolor{teal}{\textbf{21}}}\par
+\small The unshifted view ends at the first 21. Shifted views include both.}
+
+With private tables the best choice spends 16 bytes on the aligned filter and interprets five others. With exact sharing the optimizer gives up the aligned table and shares one offset array across five consumers. With prefix views, all six use that array. The three costs per set of six pixels are respectively $4+5(7)=39$, $7+5(5)=32$ and $4+5(5)=29$.
+
+\sub{Minimum steps under each policy}
+{\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Case & Cap (B) & Private & Equal arrays & Prefix views\\
+\midrule
+Six brightness settings & 17 & 9,984 & 8,192 & 7,424\\
+Matched clip control & 17 & 11,264 & 8,448 & 7,424\\
+One changed entry & 17 & 11,264 & 9,216 & 8,192\\
+Distinct final offsets & 17 & 9,984 & 9,984 & 9,984\\
+Two masks & 3 & 3,072 & 2,560 & 2,560\\
+\bottomrule
+\end{tabular*}}
+
+The matched case appends a clip at 231 to all six pipelines. Lowering the last filter's clip to 230 changes just its first lookup entry. The prefix policy now interprets that filter and spends 768 extra steps. Changing every final addend to $8+a$ eliminates the benefit. The masks instead apply add 4, clip to $[16,239]$, scale by $9/8$, threshold at 76 or 75 and subtract one. Two different transitions can share the pair $[0,254]$.
+
+\sub{Is the 17-byte result representative?}
+Greedy selection shares equal arrays and commits to the best local plan that fits. On the tone suite it matches the exact-sharing optimum in 600 of 720 orders. All 120 orders starting with the aligned filter cost 9,984 steps. Scanning every integer cap from 0 to 1,536, prefix views beat equal-array sharing at just 128 of 1,537 caps. The first interval is 17 through 32. These constructed cases reveal a mechanism, with no estimate of prevalence in deployed software.
+
+\newpage
+\pdfbookmark[1]{Independent checking and speed}{cost}
+\eyebrow{05 \enspace / \enspace VALIDATION AND PERFORMANCE}
+\headline{A small table is not a speed result}
+\deck{The hand-written kernel wins the timing comparison. The compiler's strongest result is a decision someone else can check.}
+
+\sub{Which claims were checked?}
+The checker takes the programs, sharing policy and budget from the caller. It reparses each program, builds its own menus and enumerates their Cartesian product. It compares the entire frontier, validates all plan fields, recomputes unique bytes and work, and tests each selected mapping on every input byte. If no point fits, it requires a null choice and null totals. A rejected claim has meaning only with the supplied sources and policy.
+
+Across five cases and two policies, the study tested a generous work cap, the exact minimum and one step below it. All 30 decisions were checked. The executable ran each accepted selection on a concatenation of complete byte domains. Rejected executions returned status 3 and no output. The archive keeps the 20 boundary claims. The C++ execution path rebuilds the canonical plan and compares its serialized bytes before using views into a single lookup buffer.
+
+\sub{Separate tests of a single filter}
+Twelve test methods passed. The seeded single-program suite covered 150 programs and 38,400 native byte comparisons. A second grid varied brightness from 0 through 15 and quantization width over 8, 16, 32 and 64. At 17 bytes and five steps per pixel, 3 of 64 cases fit without offset indexing and 48 fit with it. The grid deliberately favors shifted bins.
+
+\sub{Median CPU time in microseconds per call}
+{\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Pixels & Interpreter & Full table & 17-byte table & Hand-written\\
+\midrule
+256 & 2.386 & 0.118 & 0.158 & 0.043\\
+16,384 & 170.651 & 7.098 & 9.467 & 2.772\\
+1,048,576 & 7,085.440 & 455.126 & 595.624 & 176.592\\
+\bottomrule
+\end{tabular*}}
+
+The single-filter speed test fixes brightness at one and width at 16. GCC 13.3 compiled C++20 at \texttt{-O3}. Each method had a warm-up and 13 timed observations with rotating order. Small batches were grouped to cover 65,536 bytes per observation. Input restoration and comparison fell outside timing. The interpreter and full table had relaxed limits. At the largest size the compact kernel's interquartile interval was 590.778 to 610.317 microseconds.
+
+\boxtext{From parsed inputs, planning plus JSON took 4.22 microseconds and the Python single-plan check took 490.37 microseconds at the median. Checking once per small image would overwhelm the kernel. These figures do not time the joint solver or measure process memory.}
+
+\newpage
+\pdfbookmark[1]{Research position and reproduction}{context}
+\eyebrow{06 \enspace / \enspace PRIOR WORK AND REPRODUCTION}
+\headline{Where the claim stops}
+\deck{The contribution is a reproducible example of how a storage policy changes a compiler's answer, together with an independent way to challenge that answer.}
+
+\sub{What already exists}
+\textbf{Resource contracts.} \href{https://github.com/anthropics/rattle\#open-questions}{Rattle} asks how to carry resource bounds into an optimizing backend. \href{https://www.raml.co/about/}{Resource Aware ML} already derives abstract resource bounds. \href{https://www.cs.cmu.edu/~janh/papers/CarbonneauxHRS17.pdf}{Carbonneaux et al.\ (CAV 2017)} generate machine-checkable resource proofs. Leash uses two executable implementations. Its checker and the native toolchain remain trusted.
+
+\textbf{Tables and sharing.} \href{https://www.libvips.org/API/8.16/libvips-create.html}{libvips} builds point mappings from identity tables. \href{https://doi.org/10.1145/3626202.3637575}{CompressedLUT} studies lossless hardware representations. \href{https://doi.org/10.1155/2017/7021056}{Asghar et al.} explore sharing FPGA tables. \href{https://onnx.ai/ir-py/_modules/onnx_ir/passes/common/initializer_deduplication.html}{ONNX IR} includes initializer deduplication. Leash compares policies while choosing implementations, before fixing which arrays exist.
+
+\textbf{Joint costs.} Goldschmidt, Nehme and Yu's \emph{Note on the set-union knapsack problem} (Naval Research Logistics 41, 1994, pp.\ 833--842) already charges shared elements once. \href{https://github.com/scipopt/vipr}{VIPR} checks optimization results with exact arithmetic. This prototype combines a bounded choice problem with complete byte semantics. These precedents rule out broad claims of priority for the individual techniques.
+
+\sub{How to reproduce the claim}
+From the \texttt{leash} directory, the following commands replay saved evidence and then rebuild the two solvers. The first command needs only Python 3.10 or later.
+\boxtext[pale]{\ttfamily\small
+python3 -B tools/replay.py\\
+make check\\
+build/leash-pool --prefix-sharing 17 7424 build/?.leash > build/p.json\\
+python3 -B tools/check\_pool.py --prefix-sharing 17 7424 \textbackslash{}\\
+\hspace*{1em}build/p.json build/?.leash\\
+make study}
+The saved \href{\runlink}{GitHub Actions run} used commit \texttt{8bbe1ad84b3f} on Ubuntu 24.04 with Python 3.12.3. The published timing table uses that run only. Source programs, menus, caps and recorded claims are in \texttt{evidence/study}. Regeneration leaves this snapshot intact.
+
+\sub{Limits a reviewer should test}
+A larger instruction set may admit a cheaper implementation. The frontier cannot rule it out. The checker validates a byte function and a model of work. Compiler lowering, host I/O, hardware behavior and memory outside table entries are separate questions. No measurement here establishes a production speedup, GPU saving or isolation guarantee.
+
+\newpage
+\pdfbookmark[1]{Research statement}{statement}
+\eyebrow{07 \enspace / \enspace RESEARCH STATEMENT}
+\headline{I want to check the refusals, too}
+\deck{A failed search can close off a promising path. I want the claim that an idea cannot work to be as inspectable as a proposed solution.}
+
+\sub{The work I would show first}
+I call the approach \emph{Discovery without Trust}. What survives after an AI-assisted search is over? One example from my public work is \href{https://github.com/tuanngocfun/open_solving}{Erd\H{o}s problem 203}. The repository records partial results, including \href{https://github.com/tuanngocfun/open_solving/tree/erdos-203-binomial-hybrids/erdos-203/binomial-hybrids}{Lean certificates for specific finite checks}. The general question remains open. Separating the exact claim from the wider ambition is the part of the work I want a reader to be able to inspect.
+
+I carried that question into software with Leash. Here I can make a compiler say a job cannot fit, change one rule about storage, and produce an executable counterexample to the broader interpretation of its refusal. Anyone can inspect the 17 bytes responsible.
+
+\sub{A belief worth testing}
+I would spend more of an AI research budget checking abandoned ideas. A search system can show its successes and quietly discard everything it failed to represent. If it has to state which possibilities it considered, a rejection becomes a precise invitation to change one assumption. The risk is that checking costs more than it teaches. That tradeoff can be measured.
+
+\sub{A question outside my current work}
+I keep coming back to the \href{https://www.claymath.org/millennium/yang-mills-the-maths-gap/}{Yang--Mills mass gap}. What draws me in is the distance between a physical effect that simulations suggest and a mathematical account of why it must occur. I want to understand where that distance comes from. This report makes no claim about solving it.
+
+\sub{What comes next}
+My machine learning work includes \href{https://doi.org/10.1007/978-3-032-36039-7_28}{historical Vietnamese N\^{o}m document recognition}. I will start by cataloguing ten real preprocessing chains with permission, before tuning the compiler. I will publish the count that falls outside this language. For supported chains, I will compare identical outputs, time to first result, steady-state speed, peak memory and the cost of checking against native code and an image library.
+
+\boxtext{My decision rule is to continue the storage work only if it changes a real deployment decision under a measured limit. If the native baseline is consistently better, the useful result is a reproducible checker and an account of where the optimization failed.}
+
+\vfill
+\note{Ngoc Tuan Nguyen \quad / \quad \href{https://tuanngocfun.github.io/}{Portfolio}\quad / \quad \href{\repo}{Leash project}\\
+OpenAI Codex assisted with implementation, experiments and preparation of this report.}
+\end{document}

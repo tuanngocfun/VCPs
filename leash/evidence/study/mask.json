@@ -1,0 +1,7 @@
+{
+  "format":"leash-1",
+  "pixels":1048576,"steps":3145728,"table":0,"effects":"none",
+  "ops":[["add",4],["clip",16,239],["muldiv",9,8],["threshold",147]],
+  "kind":"threshold","shift":0,"bias":0,"threshold":127,"keys":[],"values":[],
+  "steps_per_pixel":3,"worst_steps":3145728,"table_bytes":0
+}

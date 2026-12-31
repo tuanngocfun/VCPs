@@ -21,6 +21,10 @@ study: check build/bench
 	python3 -B benchmarks/study.py
 	python3 -B tools/check_plan.py examples/tone.leash results/tone.json
 	python3 -B benchmarks/pools.py
+	python3 -B tools/replay.py
+	cmp evidence/study/pools.json results/pools.json
+	cmp evidence/study/claims.json results/claims.json
+	cmp evidence/study/grid.json results/grid.json
 report: | build
 	lualatex -no-shell-escape -halt-on-error -interaction=nonstopmode -output-directory=build report/leash.tex
 	lualatex -no-shell-escape -halt-on-error -interaction=nonstopmode -output-directory=build report/leash.tex

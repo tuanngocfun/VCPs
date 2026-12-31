@@ -1,0 +1,7 @@
+{
+  "format":"leash-1",
+  "pixels":1048576,"steps":4194304,"table":17,"effects":"none",
+  "ops":[["add",0],["quantize",16],["invert"],["muldiv",7,8],["add",8]],
+  "kind":"prefix","shift":4,"bias":0,"threshold":0,"keys":[],"values":[231,217,203,189,175,161,147,133,119,105,91,77,63,49,35,21],
+  "steps_per_pixel":4,"worst_steps":4194304,"table_bytes":16
+}

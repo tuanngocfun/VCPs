@@ -1,0 +1,47 @@
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Python 3.12.3
+mkdir -p build
+g++ -Isrc -O3 -std=c++20 -Wall -Wextra -Wpedantic -Werror -c src/leash.cpp -o build/leash.o
+g++ -Isrc -O3 -std=c++20 -Wall -Wextra -Wpedantic -Werror src/main.cpp build/leash.o -o build/leash
+g++ -Isrc -O3 -std=c++20 -Wall -Wextra -Wpedantic -Werror src/pool.cpp build/leash.o -o build/leash-pool
+python3 -B -m unittest discover -s tests -v
+test_all_plan_kinds (test_leash.LeashTests.test_all_plan_kinds) ... ok
+test_examples_and_boundaries (test_leash.LeashTests.test_examples_and_boundaries) ... ok
+test_input_length (test_leash.LeashTests.test_input_length) ... ok
+test_malformed_source (test_leash.LeashTests.test_malformed_source) ... ok
+test_plan_changes_and_binding (test_leash.LeashTests.test_plan_changes_and_binding) ... ok
+test_seeded_programs (test_leash.LeashTests.test_seeded_programs) ... ok
+test_work_and_table_edges (test_leash.LeashTests.test_work_and_table_edges) ... ok
+test_empty_menu_and_no_tables (test_pool.PoolTest.test_empty_menu_and_no_tables) ... ok
+test_forged_results_and_framing (test_pool.PoolTest.test_forged_results_and_framing) ... ok
+test_limits (test_pool.PoolTest.test_limits) ... ok
+test_overlapping_tables (test_pool.PoolTest.test_overlapping_tables) ... ok
+test_random_mixed_pools (test_pool.PoolTest.test_random_mixed_pools) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 3.133s
+
+OK
+150 seeded programs x 256 inputs = 38400 byte comparisons, {'runs': 72, 'offset': 5, 'prefix': 2, 'direct': 64, 'threshold': 3, 'lut': 4}
+g++ -Isrc -O3 -std=c++20 -Wall -Wextra -Wpedantic -Werror benchmarks/bench.cpp build/leash.o -o build/bench
+mkdir -p results
+build/bench > results/timing.json
+python3 -B benchmarks/study.py
+Admission at the same budgets: 3 without offset, 48 with offset, 64 total.
+Median planning + JSON 4.22 us, checker on parsed objects 490.37 us.
+Median kernel microseconds per call
+256 direct 2.386  lut 0.118  offset 0.158  hand 0.043
+16384 direct 170.651  lut 7.098  offset 9.467  hand 2.772
+1048576 direct 7085.440  lut 455.126  offset 595.624  hand 176.592
+python3 -B tools/check_plan.py examples/tone.leash results/tone.json
+OK offset | 256/256 inputs | 5242880 worst-case steps | 17 table bytes
+python3 -B benchmarks/pools.py
+tones private 9984 exact 8192 prefix-sharing 7424 greedy steps and counts {8192: 600, 9984: 120}
+matched private 11264 exact 8448 prefix-sharing 7424 greedy steps and counts {8448: 600, 11264: 120}
+one-byte private 11264 exact 9216 prefix-sharing 8192 greedy steps and counts {9216: 480, 11264: 120, 11520: 120}
+distinct private 9984 exact 9984 prefix-sharing 9984 greedy steps and counts {9984: 120, 10240: 600}
+masks private 3072 exact 2560 prefix-sharing 2560 greedy steps and counts {2560: 2}

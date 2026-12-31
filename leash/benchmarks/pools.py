@@ -123,6 +123,9 @@ def main():
                   "greedy steps and counts", row["greedy_step_counts"])
 
     OUT.mkdir(exist_ok=True)
+    template = (ROOT / "benchmarks/frontier.template.html").read_text(encoding="utf-8")
+    (OUT / "frontier.html").write_text(template.replace("__POOLS__", json.dumps(summary)),
+                                       encoding="utf-8")
     (OUT / "pools.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="ascii")
     (OUT / "claims.json").write_text(json.dumps(claims, separators=(",", ":")) + "\n",
                                      encoding="ascii")

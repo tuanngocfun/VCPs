@@ -1,0 +1,6 @@
+limits: 1048576 pixels, 3145728 steps, 0 table bytes
+direct: 6 steps/pixel, 6291456 steps, 0 table bytes [work over by 3145728]
+threshold: 3 steps/pixel, 3145728 steps, 0 table bytes, threshold 127 [selected]
+offset: 5 steps/pixel, 5242880 steps, 2 table bytes, shift 8, bias 129 [table over by 2] [work over by 2097152]
+lut: 3 steps/pixel, 3145728 steps, 256 table bytes [table over by 256]
+runs: 5 steps/pixel, 5242880 steps, 3 table bytes [table over by 3] [work over by 2097152]

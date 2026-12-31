@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash · When can six filters share 17 bytes?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf9f3;color:#142e2b;font:16px/1.5 system-ui,sans-serif}
+main{max-width:970px;width:92%;margin:auto;padding:22px 0 40px}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+header,section,footer{border-top:1px solid #c9d6ca;padding-top:17px}
+header{border:0;padding:0 0 15px;border-bottom:1px solid #c9d6ca}
+header b{font-size:21px;letter-spacing:-.6px}header b span{color:#006c59}
+small,code,.tag,input{font:13px/1.5 ui-monospace,monospace}
+.tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:bold}
+h1,h2,p{margin:0 0 9px}h1{font-size:clamp(32px,5vw,49px);letter-spacing:-.05em;line-height:1.12;margin-top:25px}
+h2{font-size:19px;letter-spacing:-.02em}p,footer{color:#405551}nav{justify-content:flex-start;margin:22px 0 12px}
+button,input{background:#fff;color:inherit;border:1px solid #b4c9bf;border-radius:6px;padding:7px 11px}
+button{font:inherit;font-size:14px;cursor:pointer}button:hover{border-color:#006c59}
+button[aria-pressed=true]{background:#006452;color:white;border-color:#006452}
+:focus-visible{outline:3px solid #d3842c;outline-offset:2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section{margin:18px 0}.controls{gap:28px}
+label{font-size:15px;font-weight:600}input[type=number]{width:100px;font-size:16px;text-align:right}
+input[type=range]{width:100%;padding:0;margin:12px 0 4px;accent-color:#006452;cursor:pointer}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 20px}
+.actions button{background:transparent;font-size:13px;padding:5px 9px}
+article{border-radius:12px;padding:19px 21px;background:#f1e9e1}
+article.ok{background:#e3f3cf}article b{font-size:14px;color:#8b4127}article.ok b{color:#006452}
+strong{display:block;font-size:34px;line-height:1.18;letter-spacing:-.04em;margin:10px 0 1px}
+article p{margin-top:12px;font-size:14px}article small{font-size:12px}
+aside{background:#142e2b;color:#f5faf4;padding:20px 24px;border-radius:12px}
+aside p{color:#e1eee8;font-size:15px}aside .tag{color:#cbed89}
+.strip{display:grid;grid-template-columns:repeat(17,1fr);gap:2px;margin:10px 0 5px}
+.strip span{height:28px;border-radius:3px}.strip span:last-child{outline:2px solid #cbed89;outline-offset:-2px}
+#bracket{width:calc(16 / 17 * 100% - 2px);border:solid #cbed89;border-width:0 1px 1px;height:7px}
+aside small{display:block;text-align:center;color:#cbed89;margin:6px 0 12px}
+footer{font-size:13px;margin-top:18px}#description{min-height:48px}
+@media(max-width:620px){.pair{grid-template-columns:1fr;gap:10px}nav{gap:6px}button{padding:6px 8px}
+article,aside{padding:14px}strong{font-size:29px}.tag{font-size:10px}#description{min-height:0}}
+</style>
+<main>
+<header><b><span>▮▮▮</span> Leash</b><span class="tag">Joint planning &nbsp; / &nbsp; Offline study</span></header>
+<h1>Can six filters share 17 bytes?</h1>
+<p>Two storage rules, the same exact outputs. Change the limits to see when either rule can fit the whole batch.</p>
+<nav id="cases" aria-label="Study case"></nav>
+<p id="description"></p>
+<section class="pair controls">
+<div><div class="row"><label for="bytes">Lookup table budget · bytes</label><input type="number" id="bytes" min="0"></div>
+<input id="byteSlider" type="range" min="0" aria-label="Table bytes"></div>
+<div><div class="row"><label for="steps">Total work limit · steps</label><input type="number" id="steps" min="0"></div>
+<input id="stepSlider" type="range" min="0" aria-label="Total abstract steps"></div>
+</section>
+<div class="actions">
+<button id="reset">Tight budget</button><button id="less">One step below</button>
+<button id="whole">Allow whole tables</button><button id="none">No table storage</button>
+</div>
+<div class="pair" aria-live="polite">
+<article id="exact"><div class="row"><span class="tag">Identical tables only</span><b></b></div>
+<strong></strong><small></small><p></p></article>
+<article id="prefix-sharing"><div class="row"><span class="tag">Prefix views allowed</span><b></b></div>
+<strong></strong><small></small><p></p></article>
+</div>
+<section>
+<h2 id="result"></h2>
+<p>Both rules store identical tables once. Prefix views also let a shorter value array use the beginning of a longer one when every byte matches.</p>
+</section>
+<aside>
+<div class="tag">Worked example &nbsp; / &nbsp; Six tones at 17 bytes</div>
+<h2>One array, two ways to index it</h2>
+<div class="strip" id="strip" role="img" aria-label="The first 16 entries form the aligned table. The seventeenth repeats the darkest value."></div>
+<div id="bracket"></div><small>16 entries for the aligned filter</small>
+<p>Five brightness shifts use all 17 slots. The aligned filter needs just the first 16. Storing both arrays separately costs 33 bytes. At 17 bytes, whole-table sharing makes the aligned filter run its seven-step loop.</p>
+<p>With a prefix view, that filter takes four steps per pixel. The five others take five each. For 256 pixels per filter, <code>(4 + 5 × 5) × 256 = 7,424</code> steps. This saves 768 steps over whole-table sharing.</p>
+</aside>
+<footer>Each case uses 256 input bytes per filter. Step counts are abstract work, independent of elapsed time. Storage counts table payload only. The page looks up the complete tradeoff curves saved in <code>pools.json</code>. Decisions apply only to Leash’s canonical plan choices.</footer>
+</main>
+<script>
+const data = __POOLS__;
+const cases = {
+  tones:["Six tones","Six versions of a 16-level filter add brightness from 0 to 5 before grouping the pixels. The five shifted versions have different indices into one identical table."],
+  matched:["Matched control","All six filters add a clipping operation at 231. Outputs stay unchanged. Direct evaluation now takes one extra step per pixel."],
+  "one-byte":["One byte changed","Compared with the matched control, only the last filter clips at 230. Just one lookup entry differs, so that filter can no longer reuse the same shifted table."],
+  distinct:["Distinct tables","Each filter has a different final brightness adjustment. At 17 bytes, neither rule can reuse the tables across filters."],
+  masks:["Two masks","Two filters switch from 0 to 254 at inputs 64 and 63. Different offsets let them share the same two output values."]
+};
+const el=id=>document.getElementById(id), fmt=n=>n.toLocaleString("en-US");
+const policies=["exact","prefix-sharing"];
+let current;
+function update(){
+  const cap=Number(el("bytes").value), limit=Number(el("steps").value);
+  const work=policies.map(key=>{
+    const curve=current[key].frontier, card=el(key);
+    const [size,best]=curve.filter(([b])=>b<=cap).pop();
+    const possible=curve.find(([,w])=>w<=limit);
+    const ok=best<=limit;
+    card.classList.toggle("ok",ok);
+    card.querySelector("b").textContent=ok?"Fits":"Rejected";
+    card.querySelector("strong").textContent=fmt(best);
+    card.querySelector("small").textContent="minimum steps · "+fmt(size)+" B used";
+    card.querySelector("p").textContent=ok?fmt(limit-best)+" steps to spare.":
+      fmt(best-limit)+" steps over. "+(possible?"The work limit needs at least "+fmt(possible[0])+" bytes.":"No table budget meets this work limit.");
+    return best;
+  });
+  el("result").textContent=work[0]===work[1]?"Both rules need the same work here.":
+    "Prefix views save "+fmt(work[0]-work[1])+" steps at "+fmt(cap)+" bytes.";
+}
+function setLimits(b,s){
+  el("bytes").value=el("byteSlider").value=b;
+  el("steps").value=el("stepSlider").value=s;
+  update();
+}
+function preset(delta=0){
+  setLimits(current.byte_limit,current["prefix-sharing"].steps+delta);
+}
+function choose(key){
+  current=data[key];
+  for(const button of el("cases").children) button.setAttribute("aria-pressed",String(button.value===key));
+  el("description").textContent=cases[key][1];
+  const maxBytes=256*current.exact.kinds.length;
+  el("bytes").max=el("byteSlider").max=maxBytes;
+  el("steps").max=el("stepSlider").max=current.exact.frontier[0][1];
+  preset();
+}
+for(const [key,[title]] of Object.entries(cases)){
+  const button=document.createElement("button");
+  button.value=key;button.textContent=title;button.onclick=()=>choose(key);
+  el("cases").append(button);
+}
+for(const [field,slider] of [["bytes","byteSlider"],["steps","stepSlider"]]){
+  const input=el(field), range=el(slider);
+  range.oninput=()=>{input.value=range.value;update()};
+  input.oninput=()=>{if(input.value!==""&&input.validity.valid){range.value=input.value;update()}};
+  input.onchange=()=>{input.value=range.value;update()};
+}
+el("reset").onclick=()=>preset();
+el("less").onclick=()=>preset(-1);
+el("whole").onclick=()=>setLimits(current.byte_limit,current.exact.steps);
+el("none").onclick=()=>setLimits(0,Number(el("steps").value));
+for(let i=0;i<17;i++){
+  const y=8+Math.floor((255-16*Math.min(15,i))*7/8), cell=document.createElement("span");
+  cell.style.background="rgb("+[y,y,y].join(",")+")";cell.title="Index "+i+" · value "+y;
+  el("strip").append(cell);
+}
+choose("tones");
+</script>
+</html>
