@@ -74,6 +74,8 @@ def digits():
     model2 = b"".join(map(bytes, rows("mnist_filtered_centroids.csv", 784, 10)))
     stdout = model + bytes(r[2] for r in paired)
     stdout2 = model2 + bytes(r[3] for r in paired)
+    check(stdout == (EVIDENCE / "ubuntu-local/raw.u8").read_bytes(), "raw Linux stdout")
+    check(stdout2 == (EVIDENCE / "ubuntu-local/offset.u8").read_bytes(), "filtered Linux pipeline")
     check(len(stdout) == raw["stdout_bytes"] and digest(stdout) == raw["stdout_sha256"], "raw output")
     check(set(combined["plans"]) == {"direct", "offset", "lut"}, "plan coverage")
     for name, arm in combined["plans"].items():

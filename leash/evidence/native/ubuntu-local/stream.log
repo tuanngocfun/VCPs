@@ -1,0 +1,18 @@
+Thu Dec 31 17:53:37 UTC 2026
+Slurm 5258, 1 CPU. Native programs from job 5248.
+work/centroid < work/input.u8 > raw.u8
+work/direct < work/input.u8 | work/centroid > direct.u8
+work/offset < work/input.u8 | work/centroid > offset.u8
+work/lut < work/input.u8 | work/centroid > lut.u8
+17840 direct.u8
+17840 lut.u8
+17840 offset.u8
+17840 raw.u8
+71360 total
+1de878a0c687e740704939aea11c27da68105ad2b0c2ea425d6050025de06a90  direct.u8
+1de878a0c687e740704939aea11c27da68105ad2b0c2ea425d6050025de06a90  lut.u8
+1de878a0c687e740704939aea11c27da68105ad2b0c2ea425d6050025de06a90  offset.u8
+bd12651339e6da74d13eeb04553d366ff30c1e243f94536ab08937dddcc1e97d  raw.u8
+raw matched 7840 learned bytes and 10000 predictions
+offset matched 7840 learned bytes and 10000 predictions
+Thu Dec 31 17:53:41 UTC 2026

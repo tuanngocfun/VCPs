@@ -11,6 +11,7 @@
 | Question | Open these files |
 | --- | --- |
 | What did the program predict? | [10,000 test labels and predictions](mnist/mnist_predictions.csv) · [Confusion matrix](mnist/mnist_confusion.csv) · [Learned templates](mnist/mnist_centroids.csv) |
+| What came directly out of the Linux processes? | [Pipeline transcript](ubuntu-local/stream.log) · [Unfiltered stdout](ubuntu-local/raw.u8) · [Filtered stdout](ubuntu-local/offset.u8) |
 | Which answers changed? | [All paired predictions](mnist/mnist_paired.csv) · [Filtered templates](mnist/mnist_filtered_centroids.csv) · [Comparison](mnist/mnist_combined.json) |
 | Did Linux actually start the classifier? | [Unedited console](guest/serial.log) · [Guest result](guest/guest.json) · [Boot command](../../native/boot/digits.md) |
 | Can another program boot? | [Sieve console](boot/serial.log) · [Sieve result](boot/boot.json) · [Leash source](../../native/boot/init.lsh) |

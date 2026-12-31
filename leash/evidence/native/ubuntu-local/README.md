@@ -6,6 +6,26 @@ The job built [revision b8f3bdec169a](https://github.com/tuanngocfun/VCPs/commit
 
 ## What to check
 
+Follow-up job 5258 ran the saved executables through ordinary Linux pipes in four seconds on one CPU. It checked producer and consumer status using Bash `pipefail`. Each file starts with ten learned 28 × 28 grayscale templates in digit order and ends with 10,000 test predictions. Each predicted digit is one byte in the range 0–9. The three filtered files were identical, so one copy is kept.
+
+**[Pipe commands and output hashes](stream.log)** · [Raw model and predictions](raw.u8) · [Filtered model and predictions](offset.u8)
+
+After `make native-mnist`, run these commands from `leash/` in Bash.
+
+```bash
+set -euo pipefail
+cd build/mnist/work
+./centroid < input.u8 > raw.u8
+cmp raw.u8 ../../../evidence/native/ubuntu-local/raw.u8
+for filter in direct offset lut; do
+    "./$filter" < input.u8 | ./centroid > "$filter.u8"
+    cmp "$filter.u8" ../../../evidence/native/ubuntu-local/offset.u8
+done
+od -An -tu1 -j7840 -N20 raw.u8
+```
+
+## Measurements
+
 - [Word counts](wc.txt) on [the classifier source](../../../native/mnist/centroid.lsh) agreed with system `wc` at 98 lines, 402 words and 2,497 bytes. Binary compression and decompression recovered the entire source. [The route](route.txt) solves [this maze](../examples/maze-input.txt) in 14 moves.
 - All 86 application and diagnostic checks passed. The seven filter programs matched source evaluation on 1,792 bytes per backend. The [filter integration record](../mnist/mnist_bridge.json) and [budget-boundary results](../bounds/mnist_cost.json) matched byte for byte.
 - The classifier scored 8,205/10,000 raw and 8,207/10,000 after filtering. Its native raw median was 399.053 ms. Local file-to-file medians were 516.549 ms for direct arithmetic, 467.990 ms for the offset table and 467.381 ms for full lookup. Three timed trials on a shared CPU leave substantial uncertainty.

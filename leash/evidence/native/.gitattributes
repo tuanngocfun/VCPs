@@ -1,4 +1,5 @@
 # Keep the archived bytes identical on Windows, including the serial CRLF pairs.
 * -text
+*.u8 binary
 serial.log -text whitespace=-trailing-space
 wc-input.txt -text whitespace=-trailing-space
