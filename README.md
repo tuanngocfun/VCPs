@@ -8,6 +8,7 @@ A collection of independent software experiments and portfolio projects. Each pr
 | [Comma Lab](comma-lab/) | Semantic dashcam compression and experiments for the comma.ai video compression challenge | [Lab overview](comma-lab/README.md) · [Technical write-up](comma-lab/writeup/README.md) |
 | [Lab Relay](lab-relay/) | Play a scripted research race and inspect a frozen Qwen model’s editor handoffs | [Run the demo](lab-relay/README.md) · [Qwen pilot](lab-relay/editors/README.md) |
 | [After Hours Arcade](arcade-trio/) | A walkable neon arcade with seven live cabinets and a timed floor challenge | [Play online](https://arcade-trio.tuanngoccs50.workers.dev/) · [Documentation](arcade-trio/README.md) |
+| [PhysCal-Flow](physcal-flow/) | 3D dice and pen simulations, with a handwriting measurement study awaiting hardware checks | [Run the lab](physcal-flow/lab/) · [Benchmark](physcal-flow/lab/BENCHMARK.md) · [Evidence review](physcal-flow/docs/DEC31_AUDIT.md) |
 
 ## Play After Hours Arcade
 

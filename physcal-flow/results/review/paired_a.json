@@ -1,0 +1,191 @@
+{
+  "n_per_snr": 300,
+  "seq_len": 64,
+  "fps": 60.0,
+  "occluder_height_mm": 85.0,
+  "pen_length_range_mm": [
+    130.0,
+    160.0
+  ],
+  "seed": 51209,
+  "snrs_db": [
+    20.0,
+    10.0,
+    0.0
+  ],
+  "total_rows": 900,
+  "matched_fields_checked": [
+    "obs_vision",
+    "z_true",
+    "contact_mask",
+    "glyph_id",
+    "pen_length_mm"
+  ],
+  "pairing": "Each pair_id shares trajectory, vision and noise realization across SNRs",
+  "sha256": "119c70b645e5eaf447295fe3e8fdf39ad281b426be2ad2e6cf008ec03d531a03",
+  "geometry": {
+    "occluder_height_mm": 85.0,
+    "overall": {
+      "pairs": 300,
+      "frames": 19200,
+      "cap_below_occluder": {
+        "frames": 52,
+        "frame_fraction": 0.0027083333333333334,
+        "pairs_any_frame": 6,
+        "pair_fraction": 0.02
+      },
+      "rim_clamped": {
+        "frames": 96,
+        "frame_fraction": 0.005,
+        "pairs_any_frame": 10,
+        "pair_fraction": 0.03333333333333333
+      }
+    },
+    "by_glyph": {
+      "L": {
+        "pairs": 28,
+        "frames": 1792,
+        "cap_below_occluder": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        },
+        "rim_clamped": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        }
+      },
+      "T": {
+        "pairs": 36,
+        "frames": 2304,
+        "cap_below_occluder": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        },
+        "rim_clamped": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        }
+      },
+      "V": {
+        "pairs": 39,
+        "frames": 2496,
+        "cap_below_occluder": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        },
+        "rim_clamped": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        }
+      },
+      "Z": {
+        "pairs": 35,
+        "frames": 2240,
+        "cap_below_occluder": {
+          "frames": 17,
+          "frame_fraction": 0.007589285714285714,
+          "pairs_any_frame": 1,
+          "pair_fraction": 0.02857142857142857
+        },
+        "rim_clamped": {
+          "frames": 21,
+          "frame_fraction": 0.009375,
+          "pairs_any_frame": 1,
+          "pair_fraction": 0.02857142857142857
+        }
+      },
+      "E": {
+        "pairs": 30,
+        "frames": 1920,
+        "cap_below_occluder": {
+          "frames": 2,
+          "frame_fraction": 0.0010416666666666667,
+          "pairs_any_frame": 2,
+          "pair_fraction": 0.06666666666666667
+        },
+        "rim_clamped": {
+          "frames": 17,
+          "frame_fraction": 0.008854166666666666,
+          "pairs_any_frame": 4,
+          "pair_fraction": 0.13333333333333333
+        }
+      },
+      "M": {
+        "pairs": 27,
+        "frames": 1728,
+        "cap_below_occluder": {
+          "frames": 13,
+          "frame_fraction": 0.007523148148148148,
+          "pairs_any_frame": 1,
+          "pair_fraction": 0.037037037037037035
+        },
+        "rim_clamped": {
+          "frames": 23,
+          "frame_fraction": 0.013310185185185185,
+          "pairs_any_frame": 2,
+          "pair_fraction": 0.07407407407407407
+        }
+      },
+      "W": {
+        "pairs": 36,
+        "frames": 2304,
+        "cap_below_occluder": {
+          "frames": 17,
+          "frame_fraction": 0.007378472222222222,
+          "pairs_any_frame": 1,
+          "pair_fraction": 0.027777777777777776
+        },
+        "rim_clamped": {
+          "frames": 22,
+          "frame_fraction": 0.009548611111111112,
+          "pairs_any_frame": 1,
+          "pair_fraction": 0.027777777777777776
+        }
+      },
+      "4": {
+        "pairs": 42,
+        "frames": 2688,
+        "cap_below_occluder": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        },
+        "rim_clamped": {
+          "frames": 0,
+          "frame_fraction": 0.0,
+          "pairs_any_frame": 0,
+          "pair_fraction": 0.0
+        }
+      },
+      "7": {
+        "pairs": 27,
+        "frames": 1728,
+        "cap_below_occluder": {
+          "frames": 3,
+          "frame_fraction": 0.001736111111111111,
+          "pairs_any_frame": 1,
+          "pair_fraction": 0.037037037037037035
+        },
+        "rim_clamped": {
+          "frames": 13,
+          "frame_fraction": 0.007523148148148148,
+          "pairs_any_frame": 2,
+          "pair_fraction": 0.07407407407407407
+        }
+      }
+    }
+  }
+}

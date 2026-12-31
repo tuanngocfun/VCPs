@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1017">
+<title>Dice shake simulator · PhysCal</title>
+<link rel="icon" href="/mark.svg">
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><img src="/mark.svg" alt="" width="32" height="32"> PhysCal <span> / </span><small>Simulation lab</small></div>
+  <nav aria-label="Simulations">
+    <button class="flat" id="diceTab" aria-pressed="true" aria-controls="diceLab">Dice</button>
+    <button class="flat" id="penTab" aria-pressed="false" aria-controls="penLab">Pen rig</button>
+  </nav>
+  <div id="actions"><button id="about" class="flat"><i data-lucide="circle-help"></i> <span>How it works</span></button>
+  <button id="export" disabled><i data-lucide="download"></i> <span>Export run</span></button></div>
+</div></header>
+<main class="wrap" id="diceLab">
+  <section class="intro">
+    <div><h1>Dice shake simulator</h1><p>Follow a single roll and compare its outcome with repeated trials.</p></div>
+    <div class="settings">
+      <label>Motion<select id="preset"><option value="swirl">Circular</option><option value="linear">Side to side</option><option value="gentle">Gentle</option></select></label>
+      <label>Seed<input id="seed" type="number" min="1" max="999999" value="2304" required></label>
+      <button id="run" class="accent"><i data-lucide="shuffle"></i> New shake</button>
+    </div>
+  </section>
+  <div id="alert" role="alert" hidden></div>
+  <div class="grid">
+    <section class="views">
+      <div class="panel">
+        <div class="bar"><h2><span class="dot"></span><span id="leftTitle">Cup view</span></h2>
+          <button id="fileBtn" class="flat" title="Compare with a private local video"><i data-lucide="video"></i><span>Add video</span></button>
+          <input id="file" type="file" accept="video/*" hidden>
+        </div>
+        <div class="viewport">
+          <canvas id="solid" aria-label="3D view of the opaque cup and die"></canvas>
+          <video id="movie" playsinline muted hidden></video>
+          <span class="tag" id="leftTag">SIMULATED</span>
+          <button class="reset" aria-label="Reset cup camera" title="Reset cup camera"><i data-lucide="focus"></i></button>
+          <div id="clipTools" hidden><label>Video start (s)<input type="number" id="offset" value="0" step=".1" min="0"></label><button id="remove">Remove</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="bar"><h2><span class="dot teal"></span>X-ray view</h2><button class="flat" id="trail" aria-pressed="true"><i data-lucide="route"></i> Trail</button></div>
+        <div class="viewport">
+          <canvas id="xray" aria-label="3D view of the die inside the cup with its recent path"></canvas>
+          <span class="tag">SIMULATED</span>
+          <button class="reset" aria-label="Reset X-ray camera" title="Reset X-ray camera"><i data-lucide="focus"></i></button>
+          <span class="speed chip"><i data-lucide="gauge"></i><span id="speed">0.00 m/s</span></span>
+        </div>
+      </div>
+    </section>
+    <aside class="panel">
+      <div class="bar"><h2>Top face distribution</h2><button class="flat icon" id="explain" aria-label="Explain results"><i data-lucide="info"></i></button></div>
+      <div class="stats">
+        <div class="count"><span id="progress" role="status">Starting trials…</span><span id="batchStatus"></span></div>
+        <div id="bars" aria-label="Simulated top face counts"></div>
+        <div id="unfinished"></div>
+        <div class="result"><div>Shown roll<strong id="outcome">Under cup</strong></div><div id="face" aria-hidden="true"></div></div>
+      </div>
+    </aside>
+    <section class="panel playback">
+      <div class="bar">
+        <div class="controls">
+          <button class="accent icon" id="play" aria-label="Play" disabled><i data-lucide="play"></i></button>
+          <button class="flat icon" id="replay" title="Replay from start" aria-label="Replay from start"><i data-lucide="rotate-ccw"></i></button>
+          <select id="rate" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+          <div class="clock"><b id="time">0.00</b> / <span id="end">6.00</span> s</div>
+        </div>
+        <button id="reveal" class="flat">Reveal roll <i data-lucide="skip-forward"></i></button>
+      </div>
+      <div class="trace">
+        <div class="legend"><span id="waveLabel">Die speed</span><span id="peaks" hidden>Onsets <b id="onsets"></b></span><span>Impacts <b id="hitcount">0</b></span></div>
+        <div class="chart"><canvas id="signal"></canvas><div id="cursor"></div>
+        <input type="range" min="0" max="6" step="0.01" value="0" id="position" title="Scrub timeline" aria-label="Playback time"></div>
+      </div>
+    </section>
+  </div>
+  <footer><span><i data-lucide="box"></i> Rigid body · 240 Hz</span><span id="hint">Drag to orbit · Scroll to zoom</span><span>Simulated frequencies only</span></footer>
+</main>
+<main class="wrap" id="penLab" hidden></main>
+<dialog id="method">
+  <div class="bar"><h2>How it works</h2><button id="close" aria-label="Close" class="flat icon"><i data-lucide="x"></i></button></div>
+  <article>
+    <h3>One roll, two cameras</h3>
+    <p>The opaque and X-ray views replay the same 3D motion. Drag a scene to rotate it. The path shows recent die positions. The cup lifts after five seconds to reveal the computed top face.</p>
+    <h3>What do the bars mean?</h3>
+    <p>Each trial uses the same cup motion with small changes to the die’s starting state. Percentages count outcomes across completed trials, including unsettled runs in the denominator. The displayed roll is separate. No advantage over equal odds has been established. These frequencies cannot predict a real hidden roll.</p>
+    <h3>Compare your own recording</h3>
+    <p>Add a local video to replace the left view. Adjust its start time to line up the shake manually. If the browser can decode the audio, its waveform replaces the speed graph. Purple ticks indicate sudden rises in clip volume. Any sound can trigger them. Orange ticks show simulated impacts. The video stays on your device and never drives the simulation.</p>
+    <h3>Repeat a run</h3>
+    <p>Enter a seed to repeat the motion in the same browser build. Other runtimes can produce different outcomes, even with the same seed. New shake picks another seed. Export saves the simulated frames, impact times and trial results as JSON.</p>
+  <p><a href="/licenses.txt" target="_blank" rel="noopener">Library and font licenses</a></p>
+  </article>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body></html>

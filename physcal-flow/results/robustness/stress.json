@@ -1,0 +1,50 @@
+{
+  "seed": 381507,
+  "n_per_snr": 300,
+  "snrs_db": [
+    20.0,
+    10.0,
+    0.0
+  ],
+  "barrier_mm": 85.0,
+  "fps": 60.0,
+  "edge_lengths": [
+    2,
+    3,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "multi_stroke_gap_lengths": [
+    5,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "burst_probability": 0.45,
+  "contact_fraction": 0.6431076388888889,
+  "keypoint_order": [
+    "cap",
+    "rim"
+  ],
+  "visible_fraction": [
+    0.9966319444444445,
+    0.9966319444444445
+  ],
+  "tracked_fraction": [
+    0.9468229166666666,
+    0.9515798611111111
+  ],
+  "clips_with_extra_loss": 429,
+  "sha256": "09fdc858b93e232c03556cd3969c2c84c64fec35ec9bd64b10c188a3010b8d2e"
+}

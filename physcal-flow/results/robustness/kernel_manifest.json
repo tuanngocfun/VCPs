@@ -1,0 +1,97 @@
+{
+  "train": {
+    "views": 2466,
+    "recordings": 822,
+    "views_per_recording": {
+      "3": 822
+    },
+    "sha256": "9786fe84683f2cc6c153eabd8690a7e14821ee7ca7d6ae6db3fc9cf866742aa7"
+  },
+  "val": {
+    "views": 992,
+    "recordings": 332,
+    "views_per_recording": {
+      "2": 4,
+      "3": 328
+    },
+    "sha256": "b13b3aab95e9728e68d8ec2c330bde2772b53bf78e73fd4afb9b43b1ed54e231"
+  },
+  "shared_exact": {
+    "camera_id": 0,
+    "imu_id": 0,
+    "target_id": 0
+  },
+  "study": "Post-hoc OnHW control on the existing validation partition, one writer",
+  "reference_loop": "loop-008_real-retry",
+  "threads": 3,
+  "selected": {
+    "gamma": 0.5,
+    "camera_weight": 0.5,
+    "alpha": 0.1,
+    "clean_mse": 0.014564241999264895,
+    "burst_mse": 0.01508016322884093,
+    "objective": 0.014822202614052912,
+    "selected": true
+  },
+  "internal_groups": {
+    "fit": {
+      "views": 1974,
+      "recordings": 658
+    },
+    "tune": {
+      "views": 492,
+      "recordings": 164
+    }
+  },
+  "split_seed": 513401,
+  "tune_gap_seed": 513402,
+  "gap_seed": 481961,
+  "gap_length": 25,
+  "shuffle_seed": 513403,
+  "steps": [
+    0,
+    5,
+    10,
+    16,
+    21,
+    26,
+    31,
+    36,
+    42,
+    47,
+    52,
+    57,
+    63,
+    68,
+    73,
+    78,
+    83,
+    89,
+    94,
+    99
+  ],
+  "grid_size": 45,
+  "criterion": "Equal mean of clean and burst per-recording coordinate MSE",
+  "grid_order": "gamma, camera_weight, alpha ascending, first minimum breaks ties",
+  "design": "80/20 recording split of train. Refit all learned quantities on full train after selection.",
+  "standardization": "Fit-only channel means and population SD at all 100 times. Equal recording weights.",
+  "target": "Subtract fit-only mean trajectory, then predict all 100 normalized XY pairs.",
+  "kernel": "exp(-gamma * (camera_weight * camera_MSD + (1 - camera_weight) * pen_MSD))",
+  "predictors": "4 camera channels (centroid and population spread) and 13 pen channels at 20 steps",
+  "weighting": "Mean squared distance per modality. Each recording receives equal total training weight.",
+  "corruption": "Fit on clean data. Interpolate 25 missing camera steps before extracting features.",
+  "shuffle": "One fixed cyclic derangement of pen recordings shared across views and conditions.",
+  "units": "Normalized target coordinates. RMSE is sqrt(mean squared radial distance).",
+  "intervals": "Paired recording percentiles, crossed with robust fit seeds. Conditional on kernel fit, gap and shuffle. No selection, multiple-comparison or writer uncertainty.",
+  "bootstrap_repetitions": 4000,
+  "bootstrap_seed": 481962,
+  "robust_seeds": [
+    811,
+    812,
+    813,
+    814,
+    815
+  ],
+  "model_sha256": "057976e8326013f9162e70012086225354f875ce65e5d60e999bc8fc97cbee0e",
+  "elapsed_seconds": 16.272
+}

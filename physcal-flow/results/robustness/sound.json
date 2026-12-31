@@ -1,0 +1,41 @@
+{
+  "sha256": "d20d061a240b791a8520a1dc0eee5fb4dc5d09e61a52a845f6dd97d2ddcb458b",
+  "train_sha256": "13bef89ab9b441fa29a750f1ba99b43e8d3ce28fc8e47d73ce6068dd163e0549",
+  "stress_sha256": "09fdc858b93e232c03556cd3969c2c84c64fec35ec9bd64b10c188a3010b8d2e",
+  "train_audio_shape": [
+    2,
+    8000,
+    64,
+    4
+  ],
+  "stress_audio_shape": [
+    3,
+    900,
+    64,
+    4
+  ],
+  "dtype": "float32",
+  "fps": 60.0,
+  "sample_rate_hz": 16000,
+  "workers": 3,
+  "retime_seeds": [
+    101201,
+    101202
+  ],
+  "snrs_db": [
+    20.0,
+    10.0,
+    0.0
+  ],
+  "train_seed": 106501,
+  "white_seed": 106502,
+  "stress_seed": 106503,
+  "streams": "NumPy default_rng([train_seed, view, row]) or [white_seed or stress_seed, row], zero-based",
+  "features": "physics.sim_train_a.extract_ir_invariant_audio_features",
+  "train_source": "PhysInk v0 train in original order, models.robustness_train.retime per view",
+  "train_synthesis": "One _synth_train_audio draw per clip and view with native 12\u201325 dB noise",
+  "augmentation": "View 1 only adds white noise at U(0,20) dB relative to returned waveform power",
+  "stress_source": "loop-003_stress/stress.npz z_true in original order, all 900 cases per level",
+  "stress_synthesis": "Reset _synth_oom_audio RNG for each SNR on the same row. Only noise amplitude varies before the simulator's final peak normalization.",
+  "independent_stress_cases": 900
+}

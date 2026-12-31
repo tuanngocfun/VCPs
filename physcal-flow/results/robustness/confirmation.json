@@ -1,0 +1,58 @@
+{
+  "sha256": "e7a7d70e699ef307daaa247c3733955fb048f3abaafad3b78bcc83841c82967f",
+  "checkpoint_sha256": {
+    "sound_video_811.pt": "2536ba744f3ce62594f3a565aafe2e1aeb380b6d4a63f6212b34a5831eaa8b45",
+    "sound_av_811.pt": "81e631ceb4f1ed8b0dcac3eb658820326eeeda76ae49e6b9603fd564796d6b9b",
+    "sound_energy_811.pt": "7d9698e2df498eed4c30d2ae99237903e0878b7f75297cf0856794a2e690d23e",
+    "sound_video_812.pt": "2f2d22f4aa7de324209f074daa5ca4e71db2b46608dfff009bf1045e91b490b0",
+    "sound_av_812.pt": "ec63c809331ed16b03dfff05f99e6635148b7ed3b92c1b8a6b734c17ae2fd958",
+    "sound_energy_812.pt": "de9a6fdc72dd3bff2d55367ac4bd03de8140cfbf551fc64db9db9fc60ad0de6c",
+    "sound_video_813.pt": "9be532c022e88749e39765705235e9f889be19946ee8541ff9073c8a97e75a25",
+    "sound_av_813.pt": "776558d273a6a74ad66e8c0e0d329ec33b2bde2d1db3d2a1daa74752a2aeac87",
+    "sound_energy_813.pt": "49ee1a848aed39c7299ebfcdfedeff9c44d6d0552b3bab2d3b923eafe855dddc",
+    "sound_video_814.pt": "67c5d8f56143399147fef26ebf84c64f21e260817f3274cb861e1e9f95e06415",
+    "sound_av_814.pt": "a07a942808f10c3070dcab09cf9b792fe7647bb0c10f3f56ca14192950947480",
+    "sound_energy_814.pt": "9f91cb018fe5c1053a30c00ff36fe424437337e5f1ad6d9ecd26f3f51b7f7c0a",
+    "sound_video_815.pt": "05f0d163f0e44298552752e5e1595e34fddf6a171b50c35d5e4c1d4eb70ed7a7",
+    "sound_av_815.pt": "67589f89ef7518a7e38b335edf3fde393b8d82a580495e07d753f73dea5040ce",
+    "sound_energy_815.pt": "bc4ad127e5838ac2eb0ca110e4e82731bde4cf129c7be676db07469325874090"
+  },
+  "seed": 9127417,
+  "n_per_snr": 300,
+  "snrs_db": [
+    20.0,
+    10.0,
+    0.0
+  ],
+  "independent_clips": 900,
+  "masks": "tracked",
+  "clips_with_added_loss": 387,
+  "seeds": [
+    811,
+    812,
+    813,
+    814,
+    815
+  ],
+  "primary": "split minus video lift F1 on all independent synthetic clips",
+  "split": "Video XY and contact from the video plus log-RMS model under each matched seed",
+  "av": "Full four-descriptor audiovisual model used for both outputs",
+  "delay6": "Split with audio delayed by 6 frames (0.1 s), repeat first frame",
+  "threshold_control": {
+    "threshold": -0.5101457238197327,
+    "train_balanced_accuracy": 0.9685734972341955,
+    "training_frames": 1024000,
+    "retime_seeds": [
+      101201,
+      101202
+    ],
+    "sound_sha256": "d20d061a240b791a8520a1dc0eee5fb4dc5d09e61a52a845f6dd97d2ddcb458b",
+    "train_sha256": "13bef89ab9b441fa29a750f1ba99b43e8d3ce28fc8e47d73ce6068dd163e0549"
+  },
+  "threshold_rule": "Video XY and contact if standardized log RMS >= threshold",
+  "bootstrap": {
+    "repetitions": 4000,
+    "seed": 9127418,
+    "units": "Paired seeds and independent whole clips, overall or within each SNR"
+  }
+}

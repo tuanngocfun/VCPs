@@ -1,0 +1,10 @@
+{
+  "seed": 7259167,
+  "sessions": 100,
+  "calibrators": 9,
+  "scored": 9,
+  "archive_sha256": "54f65f3e84c92abb6a93df1ede7150f0908ec4e697b9feb1dfb78102a268a3da",
+  "conditions": "Shared uniform +/-12 frame lag, zero, or shared plus iid +/-2 frame test changes",
+  "bootstrap": "4000 paired session and fit draws. 100 sessions reused across conditions.",
+  "model": "Frozen previous video and video-energy models. Grouped correlation on calibration clips."
+}

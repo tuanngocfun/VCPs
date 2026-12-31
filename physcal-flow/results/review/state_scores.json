@@ -1,0 +1,284 @@
+{
+  "val": {
+    "B0-FMPE": {
+      "rotation_mae_deg": 1.8930254694498407,
+      "height_rmse_mm": 7.851251016282989,
+      "velocity_rmse_m_s": 0.20836595384958365,
+      "vz_rmse_m_s": 0.03753283500527339,
+      "spin_rmse_rad_s": 11.273745207744614,
+      "energy_score_z": 5.715223860134092,
+      "energy_score_z_std": 1.2323874179872885
+    },
+    "Copy-release": {
+      "rotation_mae_deg": 1.6244152716620153,
+      "height_rmse_mm": 3.935579072626776,
+      "velocity_rmse_m_s": 0.20822422009281946,
+      "vz_rmse_m_s": 0.05002073317608319,
+      "spin_rmse_rad_s": 11.064701234307403,
+      "energy_score_z": 8.256650956895998,
+      "energy_score_z_std": 1.8230723567273333
+    },
+    "Train-prior": {
+      "rotation_mae_deg": 126.07327437623933,
+      "height_rmse_mm": 96.88123509261686,
+      "velocity_rmse_m_s": 0.23757604095966176,
+      "vz_rmse_m_s": 0.12044408587637792,
+      "spin_rmse_rad_s": 11.26104101677386,
+      "energy_score_z": 6.756746418118703,
+      "energy_score_z_std": 2.4593218523613136
+    },
+    "kNN": {
+      "rotation_mae_deg": 17.42726794957887,
+      "height_rmse_mm": 23.952201138560767,
+      "velocity_rmse_m_s": 0.21265193645338404,
+      "vz_rmse_m_s": 0.06100093759865084,
+      "spin_rmse_rad_s": 11.276480236119369,
+      "energy_score_z": 5.7663526465733845,
+      "energy_score_z_std": 1.4509844588857348
+    },
+    "Copy-residual-kNN": {
+      "rotation_mae_deg": 1.6986197633115572,
+      "height_rmse_mm": 4.020411249553683,
+      "velocity_rmse_m_s": 0.2090126843459963,
+      "vz_rmse_m_s": 0.046760779805938846,
+      "spin_rmse_rad_s": 11.276480236119369,
+      "energy_score_z": 5.744122830051402,
+      "energy_score_z_std": 1.2745762156061808
+    }
+  },
+  "s2": {
+    "B0-FMPE": {
+      "rotation_mae_deg": 4.1555164222563015,
+      "height_rmse_mm": 14.332813528165367,
+      "velocity_rmse_m_s": 0.20568059132434996,
+      "vz_rmse_m_s": 0.042518384840138264,
+      "spin_rmse_rad_s": 11.144064716122278,
+      "energy_score_z": 5.654303924341195,
+      "energy_score_z_std": 1.235165053608687
+    },
+    "Copy-release": {
+      "rotation_mae_deg": 1.6199568509238156,
+      "height_rmse_mm": 3.833906185064493,
+      "velocity_rmse_m_s": 0.20385414934859017,
+      "vz_rmse_m_s": 0.04990877411293875,
+      "spin_rmse_rad_s": 11.028340799396743,
+      "energy_score_z": 8.192282080904143,
+      "energy_score_z_std": 1.8005630786642075
+    },
+    "Train-prior": {
+      "rotation_mae_deg": 126.10115257755437,
+      "height_rmse_mm": 99.17095625332915,
+      "velocity_rmse_m_s": 0.23635355728978588,
+      "vz_rmse_m_s": 0.12497723633755609,
+      "spin_rmse_rad_s": 11.209637298897256,
+      "energy_score_z": 6.707644385118159,
+      "energy_score_z_std": 2.454001121512001
+    },
+    "kNN": {
+      "rotation_mae_deg": 71.128963393643,
+      "height_rmse_mm": 60.128755927220645,
+      "velocity_rmse_m_s": 0.228726908482206,
+      "vz_rmse_m_s": 0.10448217806198704,
+      "spin_rmse_rad_s": 11.202241355125945,
+      "energy_score_z": 6.078971146793639,
+      "energy_score_z_std": 1.9672457053431713
+    },
+    "Copy-residual-kNN": {
+      "rotation_mae_deg": 1.6909337558250384,
+      "height_rmse_mm": 3.930089906887252,
+      "velocity_rmse_m_s": 0.2092541814521467,
+      "vz_rmse_m_s": 0.04886552285566231,
+      "spin_rmse_rad_s": 11.202241355125945,
+      "energy_score_z": 5.992763293952686,
+      "energy_score_z_std": 1.3156201704087729
+    }
+  },
+  "s3": {
+    "B0-FMPE": {
+      "rotation_mae_deg": 1.9422388636256132,
+      "height_rmse_mm": 8.635361875100253,
+      "velocity_rmse_m_s": 0.21553476524955376,
+      "vz_rmse_m_s": 0.036726776323965746,
+      "spin_rmse_rad_s": 11.127520431695823,
+      "energy_score_z": 5.623734807187709,
+      "energy_score_z_std": 1.234858705791443
+    },
+    "Copy-release": {
+      "rotation_mae_deg": 1.6174326330998265,
+      "height_rmse_mm": 3.954037633290399,
+      "velocity_rmse_m_s": 0.21527749589056888,
+      "vz_rmse_m_s": 0.050070806682925205,
+      "spin_rmse_rad_s": 10.89829241343403,
+      "energy_score_z": 8.124637416986994,
+      "energy_score_z_std": 1.821739258603261
+    },
+    "Train-prior": {
+      "rotation_mae_deg": 126.42510400887913,
+      "height_rmse_mm": 99.27984993438938,
+      "velocity_rmse_m_s": 0.244897314216776,
+      "vz_rmse_m_s": 0.12193990655930687,
+      "spin_rmse_rad_s": 11.059428798550018,
+      "energy_score_z": 6.635011154216294,
+      "energy_score_z_std": 2.4680866022498784
+    },
+    "kNN": {
+      "rotation_mae_deg": 28.461239374627137,
+      "height_rmse_mm": 32.42361492100388,
+      "velocity_rmse_m_s": 0.22679477932787306,
+      "vz_rmse_m_s": 0.07271821285207711,
+      "spin_rmse_rad_s": 11.087473095351461,
+      "energy_score_z": 5.727806229501744,
+      "energy_score_z_std": 1.5844495615017056
+    },
+    "Copy-residual-kNN": {
+      "rotation_mae_deg": 1.6809718037732417,
+      "height_rmse_mm": 4.005616541683845,
+      "velocity_rmse_m_s": 0.22001430548799233,
+      "vz_rmse_m_s": 0.04752221763959431,
+      "spin_rmse_rad_s": 11.087473095351461,
+      "energy_score_z": 5.685514752582161,
+      "energy_score_z_std": 1.2882261312084233
+    }
+  },
+  "fresh_legacy": {
+    "B0-FMPE": {
+      "rotation_mae_deg": 4.207728769039961,
+      "height_rmse_mm": 14.44167000936799,
+      "velocity_rmse_m_s": 0.2112769259007713,
+      "vz_rmse_m_s": 0.04384907146723542,
+      "spin_rmse_rad_s": 11.09542390523159,
+      "energy_score_z": 5.6329609159172405,
+      "energy_score_z_std": 1.2449770746521371
+    },
+    "Copy-release": {
+      "rotation_mae_deg": 1.5619296563548228,
+      "height_rmse_mm": 3.971766857850211,
+      "velocity_rmse_m_s": 0.20961232768877971,
+      "vz_rmse_m_s": 0.04930619197359711,
+      "spin_rmse_rad_s": 10.924231134656583,
+      "energy_score_z": 8.145002650192225,
+      "energy_score_z_std": 1.8059506435009014
+    },
+    "Train-prior": {
+      "rotation_mae_deg": 127.02068614340789,
+      "height_rmse_mm": 97.0399861955594,
+      "velocity_rmse_m_s": 0.24256489153989655,
+      "vz_rmse_m_s": 0.1270199892777865,
+      "spin_rmse_rad_s": 11.04299539618094,
+      "energy_score_z": 6.636316826766159,
+      "energy_score_z_std": 2.459807196279001
+    },
+    "kNN": {
+      "rotation_mae_deg": 71.26901767199773,
+      "height_rmse_mm": 58.073872256896685,
+      "velocity_rmse_m_s": 0.23318511459318172,
+      "vz_rmse_m_s": 0.10655581575018439,
+      "spin_rmse_rad_s": 11.160093806226577,
+      "energy_score_z": 6.043296530870453,
+      "energy_score_z_std": 1.9629556550774598
+    },
+    "Copy-residual-kNN": {
+      "rotation_mae_deg": 1.6471867785835035,
+      "height_rmse_mm": 4.069611908433999,
+      "velocity_rmse_m_s": 0.21314683383283006,
+      "vz_rmse_m_s": 0.0490959975488024,
+      "spin_rmse_rad_s": 11.160093806226577,
+      "energy_score_z": 5.95624179107483,
+      "energy_score_z_std": 1.3178193886337919
+    }
+  },
+  "fresh_s2": {
+    "B0-FMPE": {
+      "rotation_mae_deg": 4.212178654546722,
+      "height_rmse_mm": 14.290470455635633,
+      "velocity_rmse_m_s": 0.21082144346390427,
+      "vz_rmse_m_s": 0.04414874534789161,
+      "spin_rmse_rad_s": 11.06027363363551,
+      "energy_score_z": 5.619132767821954,
+      "energy_score_z_std": 1.2435312820021553
+    },
+    "Copy-release": {
+      "rotation_mae_deg": 1.5619296563548228,
+      "height_rmse_mm": 3.971766857850211,
+      "velocity_rmse_m_s": 0.20961232768877971,
+      "vz_rmse_m_s": 0.04930619197359711,
+      "spin_rmse_rad_s": 10.924231134656583,
+      "energy_score_z": 8.145002650192225,
+      "energy_score_z_std": 1.8059506435009014
+    },
+    "Train-prior": {
+      "rotation_mae_deg": 127.02068614340789,
+      "height_rmse_mm": 97.0399861955594,
+      "velocity_rmse_m_s": 0.24256489153989655,
+      "vz_rmse_m_s": 0.1270199892777865,
+      "spin_rmse_rad_s": 11.04299539618094,
+      "energy_score_z": 6.636316826766159,
+      "energy_score_z_std": 2.459807196279001
+    },
+    "kNN": {
+      "rotation_mae_deg": 72.13425804804213,
+      "height_rmse_mm": 59.34504634128945,
+      "velocity_rmse_m_s": 0.2352800143516412,
+      "vz_rmse_m_s": 0.10784751559404561,
+      "spin_rmse_rad_s": 11.226317606182683,
+      "energy_score_z": 6.09888691321681,
+      "energy_score_z_std": 1.9831198105050623
+    },
+    "Copy-residual-kNN": {
+      "rotation_mae_deg": 1.6317463310652887,
+      "height_rmse_mm": 4.077924647887656,
+      "velocity_rmse_m_s": 0.214737010329573,
+      "vz_rmse_m_s": 0.048850640443934536,
+      "spin_rmse_rad_s": 11.226317606182683,
+      "energy_score_z": 6.011543383163953,
+      "energy_score_z_std": 1.3288410356947427
+    }
+  },
+  "fresh_s3": {
+    "B0-FMPE": {
+      "rotation_mae_deg": 1.8776984424574479,
+      "height_rmse_mm": 8.105881819912005,
+      "velocity_rmse_m_s": 0.20945003163205675,
+      "vz_rmse_m_s": 0.037054961477427206,
+      "spin_rmse_rad_s": 11.06571487022492,
+      "energy_score_z": 5.608291054834925,
+      "energy_score_z_std": 1.2231835852248623
+    },
+    "Copy-release": {
+      "rotation_mae_deg": 1.5619296563548228,
+      "height_rmse_mm": 3.971766857850211,
+      "velocity_rmse_m_s": 0.20961232768877971,
+      "vz_rmse_m_s": 0.04930619197359711,
+      "spin_rmse_rad_s": 10.924231134656583,
+      "energy_score_z": 8.145002650192225,
+      "energy_score_z_std": 1.8059506435009014
+    },
+    "Train-prior": {
+      "rotation_mae_deg": 127.02068614340789,
+      "height_rmse_mm": 97.0399861955594,
+      "velocity_rmse_m_s": 0.24256489153989655,
+      "vz_rmse_m_s": 0.1270199892777865,
+      "spin_rmse_rad_s": 11.04299539618094,
+      "energy_score_z": 6.636316826766159,
+      "energy_score_z_std": 2.459807196279001
+    },
+    "kNN": {
+      "rotation_mae_deg": 27.535062709634836,
+      "height_rmse_mm": 34.6536463123954,
+      "velocity_rmse_m_s": 0.22111994183543637,
+      "vz_rmse_m_s": 0.07373029093466832,
+      "spin_rmse_rad_s": 11.170194260383706,
+      "energy_score_z": 5.784498447836747,
+      "energy_score_z_std": 1.5751387958209604
+    },
+    "Copy-residual-kNN": {
+      "rotation_mae_deg": 1.6366616438751,
+      "height_rmse_mm": 4.071832482643746,
+      "velocity_rmse_m_s": 0.21377843713077482,
+      "vz_rmse_m_s": 0.04736398743856667,
+      "spin_rmse_rad_s": 11.170194260383706,
+      "energy_score_z": 5.743169433077685,
+      "energy_score_z_std": 1.2811605159863435
+    }
+  }
+}

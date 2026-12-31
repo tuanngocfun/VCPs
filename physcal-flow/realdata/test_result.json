@@ -1,0 +1,495 @@
+[
+ {
+  "session": "clean, writer 41",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 52.391,
+   "video": -91.763
+  }
+ },
+ {
+  "session": "clean, writer 42",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 12.804,
+   "video": -145.495
+  }
+ },
+ {
+  "session": "clean, writer 43",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 31.393,
+   "video": -110.355
+  }
+ },
+ {
+  "session": "clean, writer 44",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 56.598,
+   "video": -105.612
+  }
+ },
+ {
+  "session": "clean, writer 45",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 45.262,
+   "video": -113.568
+  }
+ },
+ {
+  "session": "clean, writer 46",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 56.746,
+   "video": -87.508
+  }
+ },
+ {
+  "session": "clean, writer 47",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 59.79,
+   "video": -79.361
+  }
+ },
+ {
+  "session": "clean, writer 48",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 41.247,
+   "video": -120.167
+  }
+ },
+ {
+  "session": "clean, writer 49",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 35.004,
+   "video": -117.708
+  }
+ },
+ {
+  "session": "clean, writer 50",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 34.515,
+   "video": -123.455
+  }
+ },
+ {
+  "session": "clean, writer 51",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 48.818,
+   "video": -96.635
+  }
+ },
+ {
+  "session": "clean, writer 52",
+  "expected": "nothing failed, V42 open",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true,
+  "clock_ppm": {
+   "sound": 52.503,
+   "video": -105.041
+  }
+ },
+ {
+  "session": "writer_just_left_cells_empty",
+  "expected": "nothing failed, labels open",
+  "failed": [],
+  "open": [
+   "V02",
+   "V11",
+   "V21",
+   "V23",
+   "V30",
+   "V31",
+   "V40",
+   "V42",
+   "V43",
+   "V44",
+   "V45",
+   "V60"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "writer_just_left_visibility_0",
+  "expected": "nothing failed, labels open",
+  "failed": [],
+  "open": [
+   "V02",
+   "V11",
+   "V21",
+   "V23",
+   "V30",
+   "V31",
+   "V40",
+   "V42",
+   "V43",
+   "V45",
+   "V60"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "audio_clock_bends_12ms",
+  "expected": "V10 FAIL",
+  "failed": [
+   "V10"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "video_clock_bends_15ms",
+  "expected": "V11 FAIL",
+  "failed": [
+   "V11"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "frames_dropped",
+  "expected": "V13 FAIL",
+  "failed": [
+   "V13"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "tablet_gaps_40ms",
+  "expected": "V14 FAIL",
+  "failed": [
+   "V14"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "tablet_slipped_1.5mm",
+  "expected": "V20 FAIL",
+  "failed": [
+   "V20",
+   "V30",
+   "V31"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "camera_nudged_0.3deg",
+  "expected": "V21 FAIL",
+  "failed": [
+   "V21",
+   "V30",
+   "V31"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "mark_repeat_spread_0.4mm",
+  "expected": "V22 FAIL",
+  "failed": [
+   "V22"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "side_on_camera",
+  "expected": "V24 FAIL",
+  "failed": [
+   "V24"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "only_60_tip_labels",
+  "expected": "V30 OPEN",
+  "failed": [],
+  "open": [
+   "V30",
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "mark_typo_2mm",
+  "expected": "V31 FAIL",
+  "failed": [
+   "V31"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "mark_1_wanders_4px",
+  "expected": "V31 FAIL",
+  "failed": [
+   "V31"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "tip_label_in_hidden_take",
+  "expected": "V41 FAIL",
+  "failed": [
+   "V41"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "reviewers_saw_ink",
+  "expected": "V42 FAIL",
+  "failed": [
+   "V42"
+  ],
+  "open": [],
+  "as_expected": true
+ },
+ {
+  "session": "card_too_low",
+  "expected": "V43 FAIL",
+  "failed": [
+   "V43"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "lost_marks_keep_coordinates",
+  "expected": "V44 FAIL",
+  "failed": [
+   "V44"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "second_person_missing",
+  "expected": "V45 OPEN",
+  "failed": [],
+  "open": [
+   "V42",
+   "V45"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "second_person_disagrees_4px",
+  "expected": "V45 FAIL",
+  "failed": [
+   "V45"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "right_channel_clipped",
+  "expected": "V50 FAIL",
+  "failed": [
+   "V50"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "room_too_noisy",
+  "expected": "V51 FAIL",
+  "failed": [
+   "V51"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "shuffle_changes_a_letter",
+  "expected": "V60 FAIL",
+  "failed": [
+   "V60"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "shuffle_moves_two_letters",
+  "expected": "V60 FAIL",
+  "failed": [
+   "V60"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "written_text_missing",
+  "expected": "V60 FAIL",
+  "failed": [
+   "V60"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "wrong_view_noted",
+  "expected": "V04 FAIL",
+  "failed": [
+   "V04"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "pen_length_zero",
+  "expected": "V01 FAIL",
+  "failed": [
+   "V01"
+  ],
+  "open": [],
+  "as_expected": true
+ },
+ {
+  "session": "file_changed_after_checksum",
+  "expected": "V02 FAIL",
+  "failed": [
+   "V02"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "same_writer_in_pilot_and_main",
+  "expected": "V70 FAIL",
+  "failed": [
+   "V70"
+  ],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "simulated_session_called_a_pilot",
+  "expected": "V03, V04, V05 FAIL",
+  "failed": [
+   "V03",
+   "V04",
+   "V05"
+  ],
+  "open": [
+   "V03",
+   "V42"
+  ],
+  "as_expected": true
+ }
+]

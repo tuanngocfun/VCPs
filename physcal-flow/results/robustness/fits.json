@@ -1,0 +1,302 @@
+[
+  {
+    "arm": "clean",
+    "seed": 811,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 5.339,
+    "last_batch_loss": 0.020870376378297806
+  },
+  {
+    "arm": "random",
+    "seed": 811,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.986,
+    "last_batch_loss": 0.08789467811584473
+  },
+  {
+    "arm": "mix",
+    "seed": 811,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.125,
+    "last_batch_loss": 0.08182220906019211
+  },
+  {
+    "arm": "retime",
+    "seed": 811,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.992,
+    "last_batch_loss": 0.11980468034744263
+  },
+  {
+    "arm": "robust",
+    "seed": 811,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.147,
+    "last_batch_loss": 0.14810821413993835
+  },
+  {
+    "arm": "robust_only",
+    "seed": 811,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.999,
+    "last_batch_loss": 0.1728360652923584
+  },
+  {
+    "arm": "clean",
+    "seed": 812,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.962,
+    "last_batch_loss": 0.017693500965833664
+  },
+  {
+    "arm": "random",
+    "seed": 812,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.166,
+    "last_batch_loss": 0.0870739296078682
+  },
+  {
+    "arm": "mix",
+    "seed": 812,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.082,
+    "last_batch_loss": 0.08261741697788239
+  },
+  {
+    "arm": "retime",
+    "seed": 812,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.615,
+    "last_batch_loss": 0.12840403616428375
+  },
+  {
+    "arm": "robust",
+    "seed": 812,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.075,
+    "last_batch_loss": 0.17175516486167908
+  },
+  {
+    "arm": "robust_only",
+    "seed": 812,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.255,
+    "last_batch_loss": 0.17426268756389618
+  },
+  {
+    "arm": "clean",
+    "seed": 813,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.564,
+    "last_batch_loss": 0.021506598219275475
+  },
+  {
+    "arm": "random",
+    "seed": 813,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.029,
+    "last_batch_loss": 0.08397605270147324
+  },
+  {
+    "arm": "mix",
+    "seed": 813,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.124,
+    "last_batch_loss": 0.08465956151485443
+  },
+  {
+    "arm": "retime",
+    "seed": 813,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.057,
+    "last_batch_loss": 0.13001461327075958
+  },
+  {
+    "arm": "robust",
+    "seed": 813,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.706,
+    "last_batch_loss": 0.14497463405132294
+  },
+  {
+    "arm": "robust_only",
+    "seed": 813,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.842,
+    "last_batch_loss": 0.16520103812217712
+  },
+  {
+    "arm": "clean",
+    "seed": 814,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.087,
+    "last_batch_loss": 0.020894698798656464
+  },
+  {
+    "arm": "random",
+    "seed": 814,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.182,
+    "last_batch_loss": 0.07840234786272049
+  },
+  {
+    "arm": "mix",
+    "seed": 814,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.011,
+    "last_batch_loss": 0.07560604810714722
+  },
+  {
+    "arm": "retime",
+    "seed": 814,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.904,
+    "last_batch_loss": 0.11031658202409744
+  },
+  {
+    "arm": "robust",
+    "seed": 814,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.185,
+    "last_batch_loss": 0.12917348742485046
+  },
+  {
+    "arm": "robust_only",
+    "seed": 814,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.213,
+    "last_batch_loss": 0.1545553356409073
+  },
+  {
+    "arm": "clean",
+    "seed": 815,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.796,
+    "last_batch_loss": 0.01351244281977415
+  },
+  {
+    "arm": "random",
+    "seed": 815,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.256,
+    "last_batch_loss": 0.0884161964058876
+  },
+  {
+    "arm": "mix",
+    "seed": 815,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.094,
+    "last_batch_loss": 0.08597992360591888
+  },
+  {
+    "arm": "retime",
+    "seed": 815,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.198,
+    "last_batch_loss": 0.13114619255065918
+  },
+  {
+    "arm": "robust",
+    "seed": 815,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 3.033,
+    "last_batch_loss": 0.15428955852985382
+  },
+  {
+    "arm": "robust_only",
+    "seed": 815,
+    "n": 8000,
+    "epochs": 18,
+    "updates": 576,
+    "parameters": 16163,
+    "fit_seconds": 2.813,
+    "last_batch_loss": 0.17550130188465118
+  }
+]

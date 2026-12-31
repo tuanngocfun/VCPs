@@ -1,0 +1,30 @@
+{
+  "train": {
+    "views": 2466,
+    "recordings": 822,
+    "views_per_recording": {
+      "3": 822
+    },
+    "sha256": "9786fe84683f2cc6c153eabd8690a7e14821ee7ca7d6ae6db3fc9cf866742aa7"
+  },
+  "val": {
+    "views": 992,
+    "recordings": 332,
+    "views_per_recording": {
+      "2": 4,
+      "3": 328
+    },
+    "sha256": "b13b3aab95e9728e68d8ec2c330bde2772b53bf78e73fd4afb9b43b1ed54e231"
+  },
+  "shared_exact": {
+    "camera_id": 0,
+    "imu_id": 0,
+    "target_id": 0
+  },
+  "source": "057976e8326013f9162e70012086225354f875ce65e5d60e999bc8fc97cbee0e",
+  "seed": 7259116,
+  "max_lag": 16,
+  "units": "Steps on normalized 100-sample axis only. Late pen positive.",
+  "blind": "Camera kernel predicts 13 z-scored pen channels, compare received samples 16:84",
+  "bootstrap": "4000 paired draws by recording. Same perturbation shared by camera views."
+}

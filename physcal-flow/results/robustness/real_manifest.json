@@ -1,0 +1,57 @@
+{
+  "train": {
+    "views": 2466,
+    "recordings": 822,
+    "views_per_recording": {
+      "3": 822
+    },
+    "sha256": "9786fe84683f2cc6c153eabd8690a7e14821ee7ca7d6ae6db3fc9cf866742aa7"
+  },
+  "val": {
+    "views": 992,
+    "recordings": 332,
+    "views_per_recording": {
+      "2": 4,
+      "3": 328
+    },
+    "sha256": "b13b3aab95e9728e68d8ec2c330bde2772b53bf78e73fd4afb9b43b1ed54e231"
+  },
+  "shared_exact": {
+    "camera_id": 0,
+    "imu_id": 0,
+    "target_id": 0
+  },
+  "device": "NVIDIA A100-PCIE-40GB MIG 2g.10gb",
+  "torch": "2.16.0+cu132",
+  "seeds": [
+    811,
+    812,
+    813,
+    814,
+    815
+  ],
+  "epochs": 40,
+  "batch": 128,
+  "optimizer": "AdamW with epoch cosine decay",
+  "initial_lr": 0.001,
+  "weight_decay": 0.0001,
+  "grad_clip_norm": 1.0,
+  "architecture": "64 channels, symmetric 2x3 residual blocks at dilations 1,2,4,8,16, dropout 0.1",
+  "parameters": 126082,
+  "inputs": "camera centroid and population SD over 20 xy pairs, 13 IMU/force channels, train z-scores",
+  "response": "normalized target minus train mean trajectory, one shared residual RMS scale",
+  "train_augmentation": "robust only, 0.5 probability per recording per epoch, 25 contiguous samples",
+  "burst_length": 25,
+  "gap_seed": 481961,
+  "test_augmentation": "uniform start 0..75 per recording after temporal resampling to 100",
+  "interpolation": "linear in 40 camera channels, nearest valid at boundaries, before feature extraction",
+  "ridge": "framewise centroid alpha 1, sequence alpha 100 at 20 equally spaced rounded positions",
+  "grouping": "target digest bijective with IMU digest. Individual view losses averaged within recording",
+  "cases": "real_cases_* arrays clean/burst are per-recording MSE [x,y] in real_groups.recording_id order",
+  "units": "supplied normalized target coordinates. mse = (mse_x+mse_y)/2, rmse = sqrt(mse_x+mse_y)",
+  "aggregation": "arithmetic mean of individual fit metrics, no pooling over fits",
+  "intervals": "95% percentiles by recording alone and crossed with matched seeds, Student t by seed alone",
+  "bootstrap_repetitions": 4000,
+  "bootstrap_seed": 481962,
+  "peak_allocated_mib": 276.47412109375
+}

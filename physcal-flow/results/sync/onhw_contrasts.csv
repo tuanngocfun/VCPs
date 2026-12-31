@@ -1,0 +1,9 @@
+condition,first,second,delta,lo,hi
+aligned,blind,raw,0.00495481,0.0018249,0.00803308
+aligned,known,raw,0.0,0.0,0.0
+aligned,one_step_error,known,0.00226753,0.00024353,0.0043631
+aligned,blind,known,0.00495481,0.0018249,0.00803308
+random,blind,raw,-0.08179875,-0.09205851,-0.07199445
+random,known,raw,-0.08587473,-0.09630695,-0.07590439
+random,one_step_error,known,0.00255486,0.00058331,0.00452103
+random,blind,known,0.00407598,0.00115411,0.00692346

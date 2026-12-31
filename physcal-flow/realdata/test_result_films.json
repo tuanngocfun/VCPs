@@ -1,0 +1,77 @@
+[
+ {
+  "session": "complete session, five takes, films",
+  "expected": "nothing failed or open",
+  "failed": [],
+  "open": [],
+  "as_expected": true
+ },
+ {
+  "session": "same session when the writer leaves",
+  "expected": "nothing failed, labels open",
+  "failed": [],
+  "open": [
+   "V02",
+   "V03",
+   "V11",
+   "V21",
+   "V23",
+   "V30",
+   "V31",
+   "V40",
+   "V42",
+   "V43",
+   "V44",
+   "V45",
+   "V60"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "empty_film",
+  "expected": "V03 FAIL",
+  "failed": [
+   "V03",
+   "V42"
+  ],
+  "open": [],
+  "as_expected": true
+ },
+ {
+  "session": "rows_missing_for_five_frames",
+  "expected": "V03 FAIL",
+  "failed": [
+   "V03"
+  ],
+  "open": [],
+  "as_expected": true
+ },
+ {
+  "session": "time_from_frame_number",
+  "expected": "V03 FAIL",
+  "failed": [
+   "V03",
+   "V12"
+  ],
+  "open": [],
+  "as_expected": true
+ },
+ {
+  "session": "sheet_not_scanned",
+  "expected": "V03 OPEN",
+  "failed": [],
+  "open": [
+   "V03"
+  ],
+  "as_expected": true
+ },
+ {
+  "session": "the source session itself, afterwards",
+  "expected": "same as before the test",
+  "failed": [],
+  "open": [
+   "V42"
+  ],
+  "as_expected": true
+ }
+]

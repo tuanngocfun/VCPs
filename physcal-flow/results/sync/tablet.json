@@ -1,0 +1,119 @@
+{
+  "source": "Isenkul, M., Sakar, B., & PhD., P. (2013). UCI dataset 395.",
+  "doi": "https://doi.org/10.24432/C5Q01S",
+  "url": "https://archive.ics.uci.edu/static/public/395/parkinson+disease+spiral+drawings+using+digitized+graphics+tablet.zip",
+  "archive_sha256": "4181243d64c29382a0035a9bca3ebcf446079b65c70a0b343fe7975372dc92e6",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "sha256": "25e25e6ae2066ff136c80856361f9646a87ba248455b9b5c66be0d706a9482f1",
+  "shapes": {
+    "xy": [
+      3854,
+      128,
+      2
+    ],
+    "contact": [
+      3854,
+      128
+    ],
+    "time_ms": [
+      3854,
+      128
+    ],
+    "writer_id": [
+      3854
+    ],
+    "session_id": [
+      3854
+    ],
+    "task_id": [
+      3854
+    ],
+    "cluster_id": [
+      3854
+    ]
+  },
+  "counts": {
+    "source_files": 77,
+    "source_samples": 524743,
+    "source_segments": 437,
+    "repeated_segments_removed": 8,
+    "repeated_segment_samples_removed": 11862,
+    "short_segment_and_tail_samples": 19569,
+    "shared_segments": [
+      {
+        "task": 2,
+        "length": 1536,
+        "distinct_xy": 55,
+        "copies": 7
+      },
+      {
+        "task": 2,
+        "length": 1284,
+        "distinct_xy": 171,
+        "copies": 2
+      },
+      {
+        "task": 1,
+        "length": 1362,
+        "distinct_xy": 1195,
+        "copies": 2
+      }
+    ]
+  },
+  "overall": {
+    "windows": 3854,
+    "files": 77,
+    "clusters": 69,
+    "segments": 275,
+    "positive_pressure_frames": 463124,
+    "contact_fraction": 0.9388054618578101,
+    "mixed_windows": 55,
+    "within_window_transitions": 89,
+    "constant_xy_windows": 18
+  },
+  "by_task": {
+    "0": {
+      "windows": 1683,
+      "files": 76,
+      "clusters": 68,
+      "segments": 97,
+      "positive_pressure_frames": 215424,
+      "contact_fraction": 1.0,
+      "mixed_windows": 0,
+      "within_window_transitions": 0,
+      "constant_xy_windows": 1
+    },
+    "1": {
+      "windows": 1451,
+      "files": 71,
+      "clusters": 64,
+      "segments": 79,
+      "positive_pressure_frames": 185728,
+      "contact_fraction": 1.0,
+      "mixed_windows": 0,
+      "within_window_transitions": 0,
+      "constant_xy_windows": 1
+    },
+    "2": {
+      "windows": 720,
+      "files": 47,
+      "clusters": 46,
+      "segments": 99,
+      "positive_pressure_frames": 61972,
+      "contact_fraction": 0.6724392361111111,
+      "mixed_windows": 55,
+      "within_window_transitions": 89,
+      "constant_xy_windows": 16
+    }
+  },
+  "window_samples": 128,
+  "max_gap_ms": 40,
+  "method": "Split at task changes, clock reversals, ties or long gaps. Keep each complete segment of at least 128 rows once, then cut nonoverlapping windows and drop tails.",
+  "xy": "Native coordinate units with no verified physical conversion.",
+  "time_ms": "Recorded system time relative to each window start in milliseconds.",
+  "time_schema_reference": "https://archive.ics.uci.edu/dataset/358",
+  "contact": "Positive pressure proxy only. Tasks 0 and 1 have no negative frames.",
+  "writer_id": "Pseudonymous source file. UCI documents 77 people but no independent identity crosswalk.",
+  "cluster_id": "Use for splitting and resampling. Files linked by exact shared segments stay together.",
+  "session_id": "Contiguous retained segment. No separate visit metadata."
+}

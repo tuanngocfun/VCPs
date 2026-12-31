@@ -1,0 +1,202 @@
+[
+  {
+    "mode": "video",
+    "seed": 811,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 4.46
+  },
+  {
+    "mode": "audio",
+    "seed": 811,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.97
+  },
+  {
+    "mode": "av",
+    "seed": 811,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 3.0
+  },
+  {
+    "mode": "energy",
+    "seed": 811,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.6
+  },
+  {
+    "mode": "drop",
+    "seed": 811,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.77
+  },
+  {
+    "mode": "video",
+    "seed": 812,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 3.02
+  },
+  {
+    "mode": "audio",
+    "seed": 812,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.94
+  },
+  {
+    "mode": "av",
+    "seed": 812,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.92
+  },
+  {
+    "mode": "energy",
+    "seed": 812,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.83
+  },
+  {
+    "mode": "drop",
+    "seed": 812,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.76
+  },
+  {
+    "mode": "video",
+    "seed": 813,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.9
+  },
+  {
+    "mode": "audio",
+    "seed": 813,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.95
+  },
+  {
+    "mode": "av",
+    "seed": 813,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.88
+  },
+  {
+    "mode": "energy",
+    "seed": 813,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.88
+  },
+  {
+    "mode": "drop",
+    "seed": 813,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.99
+  },
+  {
+    "mode": "video",
+    "seed": 814,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.61
+  },
+  {
+    "mode": "audio",
+    "seed": 814,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.43
+  },
+  {
+    "mode": "av",
+    "seed": 814,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.38
+  },
+  {
+    "mode": "energy",
+    "seed": 814,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.4
+  },
+  {
+    "mode": "drop",
+    "seed": 814,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.4
+  },
+  {
+    "mode": "video",
+    "seed": 815,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.55
+  },
+  {
+    "mode": "audio",
+    "seed": 815,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.9
+  },
+  {
+    "mode": "av",
+    "seed": 815,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.95
+  },
+  {
+    "mode": "energy",
+    "seed": 815,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.46
+  },
+  {
+    "mode": "drop",
+    "seed": 815,
+    "epochs": 18,
+    "batch": 256,
+    "parameters": 16291,
+    "seconds": 2.49
+  }
+]
