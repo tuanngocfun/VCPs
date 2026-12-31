@@ -20,6 +20,10 @@ The first 16 entries of the shifted table already implement the unshifted filter
 
 The experiment measures **modeled work and lookup payload**. The fastest single-filter implementation in the separate CPU timing was the hand-written C++ loop. The results give no bound on total memory, latency or energy.
 
+### Why the first shifted filter changes the decision
+
+Keep the aligned filter and add `m` distinct shifted filters from the example, where `m` ranges from one to five. With 17 bytes and whole-table sharing, the two useful alternatives cost `4 + 7m` or `7 + 5m` steps per group of pixels. The first keeps the aligned table. The second keeps the offset table and shares it across the shifted inputs. At `m = 1` the aligned table wins 11 to 12. At `m = 2` the offset table wins 17 to 18. With a prefix view the cost becomes `4 + 5m`. The planner has to know which table is resident to exploit this crossover.
+
 ## Replay without a compiler
 
 From this directory, run the following with Python 3.10 or later. It uses only the standard library.

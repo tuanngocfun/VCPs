@@ -17,7 +17,8 @@
  pdfauthor={Ngoc Tuan Nguyen},pdfsubject={Verifying finite resource decisions}]{hyperref}
 \urlstyle{same}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
+\linespread{1.07}
+\setlength{\parskip}{6pt}
 \setlength{\tabcolsep}{5pt}
 \renewcommand{\arraystretch}{1.17}
 \setlength{\emergencystretch}{2em}
@@ -65,6 +66,9 @@ A C++20 compiler searches combinations of plans. A separate Python checker deriv
 
 \sub{What the result is worth}
 Prefix views reduced modeled work by 25.6\% against the best private arrangement at this cap. With six deliberately distinct tables they saved nothing. In a separate speed test, a hand-written loop beat the compact lookup kernel. The practical question is when the ability to explain a resource limit justifies the extra planning and checking.
+
+\sub{Try to disprove the result}
+Open the \href{https://github.com/tuanngocfun/VCPs/blob/research/leash-checked-plans/leash/frontier.html}{offline explorer}. Start with the 17-byte case, subtract one step, then raise the table limit to 33 bytes at the original work budget. Both policies now fit. This is why the unit of evidence is the curve of feasible budgets rather than a single successful run.
 
 \vfill
 \note{\href{\repo}{Source and reproduction guide} \quad / \quad
@@ -136,7 +140,8 @@ Unseen states start at infinity. Each retained state remembers its chosen plans.
 
 \boxtext{Only after the last filter does the solver group by total bytes. It drops any pair dominated in both costs, keeping ties only once. The remaining frontier answers every cap by selecting minimum feasible work, then minimum bytes.}
 
-\note{The search has at most six programs and six choices per program. The checker can visit at most $6^6=46{,}656$ combinations. Optimality is relative to these menus. A narrower table discarded locally might share better globally.}
+\sub{What the checker can rule out}
+The search has at most six programs and six choices per program. The checker can visit at most $6^6=46{,}656$ combinations. Optimality is relative to these menus. For instance, a smaller bucket width could produce a longer table that happens to be present for another filter. A local rule that keeps only the widest buckets can miss such an opportunity. The result does not establish a lower bound for all possible programs.
 
 \newpage
 \pdfbookmark[1]{Joint evaluation}{ablation}
@@ -147,7 +152,7 @@ Unseen states start at infinity. Each retained state remembers its chosen plans.
 The tone suite uses $a=0,\dots,5$. Each source permits 256 table bytes and 5,120 steps for 256 pixels. The pool cap is 17 bytes. The aligned filter uses four steps per pixel with 16 entries. Each shifted filter uses five with 17 entries. Interpreting the five source operations costs seven.
 
 \boxtext[pale]{\textbf{What the two tables actually contain}\par\smallskip
-{\ttfamily\footnotesize 231 217 203 189 175 161 147 133 119 105 91 77 63 49 35 21 \textcolor{teal}{\textbf{21}}}\par
+{\ttfamily\small 231 217 203 189 175 161 147 133 119 105 91 77 63 49 35 21 \textcolor{teal}{21}}\par
 \small The unshifted view ends at the first 21. Shifted views include both.}
 
 With private tables the best choice spends 16 bytes on the aligned filter and interprets five others. With exact sharing the optimizer gives up the aligned table and shares one offset array across five consumers. With prefix views, all six use that array. The three costs per set of six pixels are respectively $4+5(7)=39$, $7+5(5)=32$ and $4+5(5)=29$.
@@ -169,6 +174,8 @@ The matched case appends a clip at 231 to all six pipelines. Lowering the last f
 
 \sub{Is the 17-byte result representative?}
 Greedy selection shares equal arrays and commits to the best local plan that fits. On the tone suite it matches the exact-sharing optimum in 600 of 720 orders. All 120 orders starting with the aligned filter cost 9,984 steps. Scanning every integer cap from 0 to 1,536, prefix views beat equal-array sharing at just 128 of 1,537 caps. The first interval is 17 through 32. These constructed cases reveal a mechanism, with no estimate of prevalence in deployed software.
+
+\boxtext{A test caught a mistaken prediction. With one aligned and $m$ shifted filters, whole-table sharing costs $\min(4+7m,7+5m)$ steps per pixel group at 17 bytes. For $m=1$, keeping the 16-byte table wins by one step. For $m=2$, keeping the 17-byte table wins by one step. Both cases now have regression tests.}
 
 \newpage
 \pdfbookmark[1]{Independent checking and speed}{cost}
@@ -198,6 +205,8 @@ Pixels & Interpreter & Full table & 17-byte table & Hand-written\\
 The single-filter speed test fixes brightness at one and width at 16. GCC 13.3 compiled C++20 at \texttt{-O3}. Each method had a warm-up and 13 timed observations with rotating order. Small batches were grouped to cover 65,536 bytes per observation. Input restoration and comparison fell outside timing. The interpreter and full table had relaxed limits. At the largest size the compact kernel's interquartile interval was 590.778 to 610.317 microseconds.
 
 \boxtext{From parsed inputs, planning plus JSON took 4.22 microseconds and the Python single-plan check took 490.37 microseconds at the median. Checking once per small image would overwhelm the kernel. These figures do not time the joint solver or measure process memory.}
+
+\note{The generator used seeds 314159 for programs and 271828 for timing inputs. Sample quartiles are the fourth and tenth ordered observations. Each setup observation averaged 100 planning calls or 10 checker calls. One hosted CPU run cannot identify a hardware-independent winner.}
 
 \newpage
 \pdfbookmark[1]{Research position and reproduction}{context}
@@ -233,7 +242,7 @@ A larger instruction set may admit a cheaper implementation. The frontier cannot
 \deck{A failed search can close off a promising path. I want the claim that an idea cannot work to be as inspectable as a proposed solution.}
 
 \sub{The work I would show first}
-I call the approach \emph{Discovery without Trust}. What survives after an AI-assisted search is over? One example from my public work is \href{https://github.com/tuanngocfun/open_solving}{Erd\H{o}s problem 203}. The repository records partial results, including \href{https://github.com/tuanngocfun/open_solving/tree/erdos-203-binomial-hybrids/erdos-203/binomial-hybrids}{Lean certificates for specific finite checks}. The general question remains open. Separating the exact claim from the wider ambition is the part of the work I want a reader to be able to inspect.
+I call the approach \emph{Discovery without Trust}. If several AI agents explore a problem, what can a reader verify after the search is over? One example from my public work is \href{https://github.com/tuanngocfun/open_solving}{Erd\H{o}s problem 203}. The repository records partial results, including \href{https://github.com/tuanngocfun/open_solving/tree/erdos-203-binomial-hybrids/erdos-203/binomial-hybrids}{Lean certificates for specific finite checks}. The general question remains open. Separating the exact claim from the wider ambition is the part of the work I want a reader to be able to inspect.
 
 I carried that question into software with Leash. Here I can make a compiler say a job cannot fit, change one rule about storage, and produce an executable counterexample to the broader interpretation of its refusal. Anyone can inspect the 17 bytes responsible.
 
@@ -244,7 +253,9 @@ I would spend more of an AI research budget checking abandoned ideas. A search s
 I keep coming back to the \href{https://www.claymath.org/millennium/yang-mills-the-maths-gap/}{Yang--Mills mass gap}. What draws me in is the distance between a physical effect that simulations suggest and a mathematical account of why it must occur. I want to understand where that distance comes from. This report makes no claim about solving it.
 
 \sub{What comes next}
-My machine learning work includes \href{https://doi.org/10.1007/978-3-032-36039-7_28}{historical Vietnamese N\^{o}m document recognition}. I will start by cataloguing ten real preprocessing chains with permission, before tuning the compiler. I will publish the count that falls outside this language. For supported chains, I will compare identical outputs, time to first result, steady-state speed, peak memory and the cost of checking against native code and an image library.
+My machine learning work includes \href{https://doi.org/10.1007/978-3-032-36039-7_28}{historical Vietnamese N\^{o}m document recognition}. I propose to catalogue ten real preprocessing chains with permission, before tuning the compiler. The first result would be the count that falls outside this language. For supported chains, I would check output equality and compare time to first result, steady-state speed, peak memory and checking cost against native code and an image library.
+
+I learned the importance of a simple control from \href{https://github.com/tuanngocfun/VCPs/tree/projects/lab-relay/editors}{Lab Relay}. In that pilot one revised editor beat its competitor in all four second-handoff settings. The unchanged starter beat both in every setting. That is why the fastest baseline belongs on the same page as the result I hoped to see.
 
 \boxtext{My decision rule is to continue the storage work only if it changes a real deployment decision under a measured limit. If the native baseline is consistently better, the useful result is a reproducible checker and an account of where the optimization failed.}
 
