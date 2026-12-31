@@ -21,11 +21,16 @@ Templates & Correct & Array bytes & Median ms & Ticks in billions\\
 
 \boxtext{With one template per class, extra passes changed none of the 17,840 output bytes. With 16, the model fixed 1,204 errors and lost 249 correct answers. Median time grew by a factor of 17.1 over the original. The same test split and seed order were used throughout.}
 
+\noindent\hbox to \linewidth{\rule{0pt}{27bp}\directlua{dofile("report/prototypes.lua")}}\par
+\note{All 16 learned templates for digit 5, read from the native output. Correct predictions rose from 611 to 786 of 892. The model fixed 211 errors on this digit and introduced 36.}
+
 \sub{Count calls without expanding them}
 Each comparison scans $P=784$ pixels. Two updates on $N$ images and prediction on $M$ images cost $(2N+10M)KP$ pixel comparisons. At $K=16$ that is 3,520,000 calls and 2,759,680,000 pixel pairs. The static checker summarizes each reachable body once. Starting with one call to main, it adds each caller's visit count times its local call count to the callee. For an acyclic graph, propagation takes $O(V+E)$ arithmetic operations after local analysis, excluding integer bit costs. Reachable recursion gives an unknown result.
 
 In a separate test each function called its predecessor twice. With 17 functions, the meter and checker agreed on 131,071 ticks. At 40, the checker inferred $2^{40}-1$ calls in a median 0.325 ms on a typed tree. The program exceeded its trillion-tick cap and was never run.
 
+\sub{Replication on Ubuntu}
+Slurm job 5334 used one CPU and no GPU. The four medians in table order were 447.8, 1,306.4, 2,516.2 and 7,770.4 ms. All predictions, model digests and tick counts matched the hosted runs.
 \vfill
 \note{\href{https://github.com/tuanngocfun/VCPs/actions/runs/53055652606}{First run} \quad / \quad \href{\repo/evidence/scale}{Trial logs and paired predictions} \quad / \quad \href{\repo/native/scale}{Training source and reference}}
 
@@ -45,6 +50,7 @@ After each row, stop comparing a candidate if the partial squared distance reach
 Hosted 2, ms & 2,820.5 & 2,248.2 & 2,031.9 & 28.0\%\\
 Hosted 3, ms & 4,637.4 & 3,706.2 & 3,299.8 & 28.8\%\\
 Hosted 4, ms & 4,088.0 & 3,911.3 & 3,246.2 & 20.6\%\\
+Slurm 5334, ms & 7,610.2 & 5,546.1 & 4,962.8 & 34.8\%\\
 \bottomrule
 \end{tabular*}
 \note{$^*$Middle first against complete within each run. One warmup per program, then medians of three rotated launches. All 135,440 bytes agreed. Only the original classifier ran as Linux PID 1.}
@@ -68,4 +74,4 @@ Middle, four at once & 9.395 & 5.036 & 1.643 & 9.229\\
 The grouped loop replaces $28\times4$ ticks per row with $7\times11$ plus unchanged fixed costs. A lower statement count alone gives no timing guarantee. The grouped test measured completion once per input.
 
 \vfill
-\note{\href{https://github.com/tuanngocfun/VCPs/actions/runs/53056803909}{Run 53056803909} \quad / \quad \href{\repo/evidence/scale/hosted-4/budget.log}{Twelve outcomes} \quad / \quad \href{\repo/native/limits}{Input construction} \quad / \quad \texttt{python3 -B tools/replay\_scale.py}}
+\note{\href{https://github.com/tuanngocfun/VCPs/actions/runs/53056803909}{Hosted run} \quad / \quad \href{\repo/evidence/scale/hosted-4/budget.log}{Twelve outcomes} \quad / \quad \href{\repo/native/limits}{Test inputs} \quad / \quad \texttt{python3 -B tools/replay\_scale.py}}

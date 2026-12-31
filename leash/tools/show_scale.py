@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Write one offline HTML file from the archived native scaling results."""
 import argparse
+import base64
 import json
 import math
 from pathlib import Path
 from statistics import median
 
-from replay_scale import ARMS, check_fields, predictions, require, score
+from replay_scale import ARMS, check_fields, model_outputs, predictions, require, score
 
 
 def timing(record, rounds):
@@ -47,8 +48,11 @@ def collect(folder):
             check_fields(variants[name], name, stdout_sha256=hashes[-1])
             group.append(timing(variants[name], 3))
         scans.append(group)
-    # Only numeric values, fixed keys and arrays are embedded in the page.
-    return dict(pairs=pairs, scores=[s["correct"] for s in scores], scaling=scaling, scans=scans)
+    # Restrict embedded model data to the base64 alphabet.
+    models = [base64.b64encode(data).decode("ascii")
+              for data in model_outputs(folder, pairs, report)]
+    return dict(pairs=pairs, scores=[s["correct"] for s in scores], scaling=scaling,
+                scans=scans, models=models)
 
 
 PAGE = r"""<!doctype html>
@@ -114,6 +118,8 @@ th:first-child{text-align:left}
  #models h3{font-size:14px}button,select{padding:6px}
 }
 @media(max-width:370px){#models{grid-template-columns:1fr}}
+#tiles{display:flex;gap:7px;flex-wrap:wrap}
+#tiles canvas{width:56px;height:56px;border-radius:4px;image-rendering:pixelated}
 </style>
 <main>
 <header><span>Leash &nbsp; / &nbsp; MNIST</span><span>Native scaling study</span></header>
@@ -145,6 +151,7 @@ th:first-child{text-align:left}
     <div><button id="prev">Previous</button> <button id="next">Next</button></div></div>
   </article>
  </div>
+ <div id="templates"><p id="caption"></p><div id="tiles"></div></div>
 </section>
 <section>
  <div class="line"><h2>03 &nbsp; Stop a losing search early</h2>
@@ -156,11 +163,11 @@ th:first-child{text-align:left}
 <footer>Each trial retrains on the same 60,000 images. Times in milliseconds include startup, training,
  prediction, I/O and metering. Medians exclude the warmup. Ticks count Leash statements and loop tests.
  The compiler bounds work before execution. Results describe one split and seed order.
- Test indices start at zero. This page contains prediction records and summaries only.</footer>
+ Test indices start at zero. The images are learned class averages.</footer>
 </main>
 <script>
 "use strict";
-const {pairs, scores, scaling, scans} = __DATA__;
+const {pairs, scores, scaling, scans, models} = __DATA__;
 const el = id => document.getElementById(id);
 const fmt = n => n.toLocaleString("en-US");
 const ms = n => n.toFixed(3);
@@ -217,8 +224,29 @@ selector("scanHost",scans,1,group => {
 let column=4, digit=-1, filter=1, offset=0, rows=[];
 const pageSize=9;
 const outcomes = ["All","Fixed","Lost","Changed"];
+function drawTemplates() {
+  el("tiles").replaceChildren();
+  el("templates").hidden = column===2;
+  if (column===2) return;
+  const d=digit<0 ? 5 : digit;
+  const pixels=atob(models[column-3]), k=column===4 ? 16 : 4;
+  el("caption").textContent="Learned templates for digit "+d+" · Select a digit above to see its writing styles.";
+  for (let slot=0; slot<k; slot++) {
+    const canvas=add(el("tiles"),"canvas");
+    canvas.width=canvas.height=28;
+    canvas.setAttribute("role","img");
+    canvas.setAttribute("aria-label","Digit "+d+" template "+(slot+1));
+    const ctx=canvas.getContext("2d"), img=ctx.createImageData(28,28);
+    for (let i=0; i<784; i++) {
+      const intensity=pixels.charCodeAt((d*k+slot)*784+i);
+      img.data.set([intensity,intensity,intensity,255],4*i);
+    }
+    ctx.putImageData(img,0,0);
+  }
+}
 function selectDigit(d) {
   digit=d;
+  drawTemplates();
   Array.from(el("digits").querySelectorAll("button")).forEach((b,i) =>
     b.setAttribute("aria-pressed",String(i-1===d)));
   el("scope").textContent = d<0 ? "All true digits" : "True digit "+d;

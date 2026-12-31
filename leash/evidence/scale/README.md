@@ -43,6 +43,7 @@ All remaining squared differences are nonnegative. Since ties go to the first te
 | [53056000771](https://github.com/tuanngocfun/VCPs/actions/runs/53056000771) | 2,820.531 ms | 2,248.224 ms | 2,031.910 ms | 28.0% | [12 trials](hosted-2/pruning.log) · [bounds](hosted-2/pruning.json) · [model runs](hosted-2/trials.log) |
 | [53056412969](https://github.com/tuanngocfun/VCPs/actions/runs/53056412969) | 4,637.412 ms | 3,706.159 ms | 3,299.810 ms | 28.8% | [12 trials](hosted-3/pruning.log) · [bounds](hosted-3/pruning.json) · [model runs](hosted-3/trials.log) |
 | [53056803909](https://github.com/tuanngocfun/VCPs/actions/runs/53056803909) | 4,087.968 ms | 3,911.301 ms | 3,246.158 ms | 20.6% | [12 trials](hosted-4/pruning.log) · [bounds](hosted-4/pruning.json) · [model runs](hosted-4/trials.log) |
+| Shared Ubuntu, Slurm 5334 | 7,610.243 ms | 5,546.118 ms | 4,962.783 ms | 34.8% | [12 trials](local/pruning.log) · [bounds](local/pruning.json) · [model runs](local/trials.log) |
 
 Compare medians within each row. Each comparison rebuilt its own complete scan, warmed each program once and measured three rotated rounds. All three also repeated the original four-model experiment. All four hosted prediction CSVs matched byte for byte. Run 53056000771 passed the scaling experiment and failed a separate guest serial check when Linux interrupted a PID marker. [The console fix](../../native/boot/test_serial.py) and both guest boots passed in run 53056412969.
 
@@ -68,6 +69,20 @@ The [last experiment](../../native/limits/) used the same 12.5-billion-tick cap 
 Every complete output had 135,440 expected bytes. After a strict refusal the experiment built the same code with runtime enforcement alone. Both refusals had a concrete example of exhaustion. The output stopped 328 predictions short. Grouping four consecutive columns in the inner loop lowered the conservative bound to 9,394,614,391 ticks and completed all three inputs. The grouped version has only one trial per case here. Its timing is a diagnostic.
 
 [All 12 outcomes](hosted-4/budget.log) · [Output sizes, digests, durations and diagnostics](hosted-4/budget.json) · [Four-column loop](../../native/limits/four.lsh.in)
+
+## Local replication and complete native output
+
+Slurm job 5334 ran on a single shared-host CPU with no GPU. Its [source hashes](local/inputs.sha256) cover the compiler, runtime and experiments. The four [local medians](local/summary.json) in the order of the first table were 447.757, 1,306.381, 2,516.226 and 7,770.373 ms. All 10,000 rows matched [the hosted CSV](predictions.csv), including the label and every prediction. The complete scan ranged from 7,091.693 to 10,430.765 ms in the timing comparison. Three trials on a busy host give a limited estimate of speed.
+
+The following files are the exact native stdout streams. Each begins with unsigned byte pixels ordered by digit, slot, row and column. The last 10,000 bytes are the test predictions. Both larger outputs were saved locally and matched the hosted digests. Each final template averages at least 37 examples.
+
+| Model | Bytes | Reference cluster sizes |
+| --- | ---: | --- |
+| [10 templates, original and K=1](../native/ubuntu-local/raw.u8) | 17,840 | One mean per digit |
+| [40 templates](models/k4.u8) | 41,360 | [K=4 assignments](models/k4_reference.json) |
+| [160 templates](models/k16.u8) | 135,440 | [K=16 assignments](models/k16_reference.json) |
+
+The [square program](../../native/apps/square.lsh) printed [10000](local/square.txt). Its [meter](local/square-meter.txt) matched the [4,100-tick bound](local/square.json) including 1,024 calls to `square`. The [local budget test](local/budget.log) and [application tests](local/portable.log) preserve the other outcomes.
 
 ## Inspect without retraining
 

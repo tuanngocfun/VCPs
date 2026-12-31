@@ -1,0 +1,236 @@
+{
+  "full": {
+    "source_sha256": "acae25ed7063f7eb2a98bbf498ab901732574f84b4876f1eae9ed5f64af9b34f",
+    "bound": {
+      "proven": true,
+      "budget": 1000000000000,
+      "statements": 12252854391,
+      "work_bound": 12252854391,
+      "read_bound": 149140001,
+      "write_bound": 135440,
+      "filters": {},
+      "call_depth_bound": 3,
+      "functions": {
+        "main": {
+          "invocations": 1,
+          "calls_per_invocation": {
+            "seed": 1,
+            "update": 2,
+            "readImage": 10000,
+            "predict": 10000
+          },
+          "local_statements": 426338
+        },
+        "update": {
+          "invocations": 2,
+          "calls_per_invocation": {
+            "readImage": 60000,
+            "squaredDistance": 960000
+          },
+          "local_statements": 149684009
+        },
+        "predict": {
+          "invocations": 10000,
+          "calls_per_invocation": {
+            "squaredDistance": 160
+          },
+          "local_statements": 965
+        },
+        "seed": {
+          "invocations": 1,
+          "calls_per_invocation": {
+            "readImage": 60000
+          },
+          "local_statements": 141720035
+        },
+        "squaredDistance": {
+          "invocations": 3520000,
+          "calls_per_invocation": {},
+          "local_statements": 3141
+        },
+        "readImage": {
+          "invocations": 190000,
+          "calls_per_invocation": {},
+          "local_statements": 3923
+        }
+      }
+    },
+    "measurements": [
+      {
+        "round": 0,
+        "ms": 7262.696955
+      },
+      {
+        "round": 1,
+        "ms": 7091.692989
+      },
+      {
+        "round": 2,
+        "ms": 7610.243341
+      },
+      {
+        "round": 3,
+        "ms": 10430.7655
+      }
+    ],
+    "measured_work": 12105765909,
+    "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+    "median_ms": 7610.243341
+  },
+  "rows": {
+    "source_sha256": "0491de9b5e57ffc8e234658f2b235158d0635f7a057c1dcf9b1e95d61078c8b2",
+    "bound": {
+      "proven": true,
+      "budget": 1000000000000,
+      "statements": 12844214391,
+      "work_bound": 12844214391,
+      "read_bound": 149140001,
+      "write_bound": 135440,
+      "filters": {},
+      "call_depth_bound": 3,
+      "functions": {
+        "main": {
+          "invocations": 1,
+          "calls_per_invocation": {
+            "seed": 1,
+            "update": 2,
+            "readImage": 10000,
+            "predict": 10000
+          },
+          "local_statements": 426338
+        },
+        "update": {
+          "invocations": 2,
+          "calls_per_invocation": {
+            "readImage": 60000,
+            "candidateDistance": 960000
+          },
+          "local_statements": 149684009
+        },
+        "predict": {
+          "invocations": 10000,
+          "calls_per_invocation": {
+            "candidateDistance": 160
+          },
+          "local_statements": 965
+        },
+        "seed": {
+          "invocations": 1,
+          "calls_per_invocation": {
+            "readImage": 60000
+          },
+          "local_statements": 141720035
+        },
+        "candidateDistance": {
+          "invocations": 3520000,
+          "calls_per_invocation": {},
+          "local_statements": 3309
+        },
+        "readImage": {
+          "invocations": 190000,
+          "calls_per_invocation": {},
+          "local_statements": 3923
+        }
+      }
+    },
+    "measurements": [
+      {
+        "round": 0,
+        "ms": 5605.14019
+      },
+      {
+        "round": 1,
+        "ms": 5546.118448
+      },
+      {
+        "round": 2,
+        "ms": 5509.786045
+      },
+      {
+        "round": 3,
+        "ms": 6012.549263
+      }
+    ],
+    "measured_work": 8386194499,
+    "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+    "median_ms": 5546.118448
+  },
+  "middle": {
+    "source_sha256": "f4b5ef2d024944b0fc17262ea7c158fd2de681585bad6d53387367831580080f",
+    "bound": {
+      "proven": true,
+      "budget": 1000000000000,
+      "statements": 12844214391,
+      "work_bound": 12844214391,
+      "read_bound": 149140001,
+      "write_bound": 135440,
+      "filters": {},
+      "call_depth_bound": 3,
+      "functions": {
+        "main": {
+          "invocations": 1,
+          "calls_per_invocation": {
+            "seed": 1,
+            "update": 2,
+            "readImage": 10000,
+            "predict": 10000
+          },
+          "local_statements": 426338
+        },
+        "update": {
+          "invocations": 2,
+          "calls_per_invocation": {
+            "readImage": 60000,
+            "candidateDistance": 960000
+          },
+          "local_statements": 149684009
+        },
+        "predict": {
+          "invocations": 10000,
+          "calls_per_invocation": {
+            "candidateDistance": 160
+          },
+          "local_statements": 965
+        },
+        "seed": {
+          "invocations": 1,
+          "calls_per_invocation": {
+            "readImage": 60000
+          },
+          "local_statements": 141720035
+        },
+        "candidateDistance": {
+          "invocations": 3520000,
+          "calls_per_invocation": {},
+          "local_statements": 3309
+        },
+        "readImage": {
+          "invocations": 190000,
+          "calls_per_invocation": {},
+          "local_statements": 3923
+        }
+      }
+    },
+    "measurements": [
+      {
+        "round": 0,
+        "ms": 5104.016864
+      },
+      {
+        "round": 1,
+        "ms": 4904.905607
+      },
+      {
+        "round": 2,
+        "ms": 4962.782689
+      },
+      {
+        "round": 3,
+        "ms": 6187.916558
+      }
+    ],
+    "measured_work": 6711699333,
+    "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+    "median_ms": 4962.782689
+  }
+}

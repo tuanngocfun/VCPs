@@ -304,6 +304,25 @@ def verify(folder, scores, prior, prior_sha):
     return report
 
 
+def model_outputs(folder, data, report):
+    """Validate the archived native streams, including all prototype pixels."""
+    models = []
+    for i, k in enumerate((4, 16), 3):
+        buf = (folder / "models" / f"k{k}.u8").read_bytes()
+        digest = report["programs"][f"k{k}"]["stdout_sha256"]
+        require(len(buf) == k * 10 * PIXELS + TEST and hashlib.sha256(buf).hexdigest() == digest,
+                f"K={k} output mismatch")
+        require(buf[-TEST:] == bytes(row[i] for row in data), f"K={k} CSV predictions differ")
+        history = json.loads((folder / "models" / f"k{k}_reference.json").read_bytes())
+        require(len(history) == 2, "wrong number of updates")
+        for step in history:
+            counts = step["sizes"]
+            require(len(counts) == 10 * k and min(counts) > 1 and sum(counts) == TRAIN
+                    and step["empty_counts"] == [0] * 10, f"K={k} cluster counts")
+        models.append(buf[:-TEST])
+    return models
+
+
 def replay():
     data = predictions(EVIDENCE / "predictions.csv")
     prior = json.loads((PRIOR / "mnist.json").read_bytes())
@@ -321,12 +340,26 @@ def replay():
 
     scores = {name: score(data, index) for index, name in enumerate(ARMS, 1)}
     report = verify(EVIDENCE, scores, prior, digest)
+    model_outputs(EVIDENCE, data, report)
     ticks = None
     budget_log = None
     for run in ("hosted-2", "hosted-3", "hosted-4", "local"):
         folder = EVIDENCE / run
         if run == "local" and not folder.exists():
             continue
+        if run == "local":
+            square = json.loads((folder / "square.json").read_bytes())
+            check_fields(square, "square", proven=True, work_bound=4100, call_depth_bound=2)
+            require(square["functions"]["square"]["invocations"] == 1024 and
+                    (folder / "square.txt").read_text() == "10000\n" and
+                    (folder / "square-meter.txt").read_text() == "LEASH_WORK=4100\n",
+                    "square program results disagree")
+            for line in (folder / "inputs.sha256").read_text().splitlines():
+                sha, source = line.split()
+                path = Path(source)
+                require(path.parts[0] == "native" and ".." not in path.parts and
+                        hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == sha,
+                        f"local source differs at {source}")
         other = verify(folder, scores, prior, digest)
         if run in ("hosted-4", "local"):
             log = check_budget(folder, other)
@@ -349,7 +382,7 @@ def replay():
               f"changed={p['changed']} work={p['measured_work']}/{p['bound']['work_bound']} "
               f"median={p['median_ms']:.3f} ms")
     print("Checked 8 call graphs and 20 model launches per run plus the prior Ubuntu output.")
-    print("The archive omits K=4 and K=16 model bytes. Rebuild to verify those output hashes.")
+    print("Verified K=4 and K=16 model bytes and predictions against the native output hashes.")
 
 
 if __name__ == "__main__":

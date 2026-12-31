@@ -1,0 +1,15 @@
+full     round=0 7262.697 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+rows     round=0 5605.140 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+middle   round=0 5104.017 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+full     round=1 7091.693 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+rows     round=1 5546.118 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+middle   round=1 4904.906 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+rows     round=2 5509.786 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+middle   round=2 4962.783 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+full     round=2 7610.243 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+middle   round=3 6187.917 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+full     round=3 10430.765 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+rows     round=3 6012.549 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+full median 7610.243 ms, work 12105765909
+rows median 5546.118 ms, work 8386194499
+middle median 4962.783 ms, work 6711699333

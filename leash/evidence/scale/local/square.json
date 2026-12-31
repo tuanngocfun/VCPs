@@ -1,0 +1,24 @@
+{
+  "proven": true,
+  "budget": 100000,
+  "statements": 4100,
+  "work_bound": 4100,
+  "read_bound": 0,
+  "write_bound": 0,
+  "filters": {},
+  "call_depth_bound": 2,
+  "functions": {
+    "main": {
+      "invocations": 1,
+      "calls_per_invocation": {
+        "square": 1024
+      },
+      "local_statements": 3076
+    },
+    "square": {
+      "invocations": 1024,
+      "calls_per_invocation": {},
+      "local_statements": 1
+    }
+  }
+}

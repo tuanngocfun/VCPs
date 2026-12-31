@@ -1,0 +1,143 @@
+{
+  "cap": 12500000000,
+  "inputs": {
+    "mnist": {
+      "sha256": "053787ba123f59904e93e76842a393b8147c16e0c5b21736e784717d3e61177a",
+      "expected_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102"
+    },
+    "first": {
+      "sha256": "f1bc88e84c4f36b1776bdde14d43b9421f68023420e65efadbdb46d5fbc58f20",
+      "expected_sha256": "38d0f74b686dc21123f0752a57045e075e2217f20d246687ed1802cba5f61056"
+    },
+    "last": {
+      "sha256": "1185562d5d2047199d6253aef87b17abf36695d3cbb3ff7370b2057ba6341a17",
+      "expected_sha256": "31b43aaf7a00b89fac3c66d375c622949da1f7ebca212c79326172c319380a58"
+    }
+  },
+  "programs": {
+    "full": {
+      "source_sha256": "2c6a1a49a0fbacdfc6eebf09659dc000e65cebb3f1cc28fdc93d8ee1bd47e2be",
+      "bound": 12252854391,
+      "strict_exit": 0,
+      "runs": {
+        "mnist": {
+          "exit": 0,
+          "ms": 8237.983126,
+          "bytes": 135440,
+          "sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+          "stderr": "LEASH_WORK=12105765909",
+          "ticks": 12105765909
+        },
+        "first": {
+          "exit": 0,
+          "ms": 7126.649101,
+          "bytes": 135440,
+          "sha256": "38d0f74b686dc21123f0752a57045e075e2217f20d246687ed1802cba5f61056",
+          "stderr": "LEASH_WORK=12104864311",
+          "ticks": 12104864311
+        },
+        "last": {
+          "exit": 0,
+          "ms": 7481.867314,
+          "bytes": 135440,
+          "sha256": "31b43aaf7a00b89fac3c66d375c622949da1f7ebca212c79326172c319380a58",
+          "stderr": "LEASH_WORK=12104864311",
+          "ticks": 12104864311
+        }
+      }
+    },
+    "rows": {
+      "source_sha256": "7cc31f39f7781e6b0ab7963aa22c3492db58cc492879e8efe316c68fecaf2c67",
+      "bound": 12844214391,
+      "strict_exit": 3,
+      "runs": {
+        "mnist": {
+          "exit": 0,
+          "ms": 6224.995964,
+          "bytes": 135440,
+          "sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+          "stderr": "LEASH_WORK=8386194499",
+          "ticks": 8386194499
+        },
+        "first": {
+          "exit": 0,
+          "ms": 5045.042029,
+          "bytes": 135440,
+          "sha256": "38d0f74b686dc21123f0752a57045e075e2217f20d246687ed1802cba5f61056",
+          "stderr": "LEASH_WORK=7082311191",
+          "ticks": 7082311191
+        },
+        "last": {
+          "exit": 70,
+          "ms": 8547.387816,
+          "bytes": 135112,
+          "sha256": "c900d6986b093c67132d14b27e8dd41543be0ed07d6f59d30a59bc3e3357b9cd",
+          "stderr": "Leash line 67: work budget exhausted",
+          "ticks": null
+        }
+      }
+    },
+    "middle": {
+      "source_sha256": "e41ee92727b67bab07042b5750a502afb2e7358c728495b20c5a4adf4e732926",
+      "bound": 12844214391,
+      "strict_exit": 3,
+      "runs": {
+        "mnist": {
+          "exit": 0,
+          "ms": 5612.89909,
+          "bytes": 135440,
+          "sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+          "stderr": "LEASH_WORK=6711699333",
+          "ticks": 6711699333
+        },
+        "first": {
+          "exit": 0,
+          "ms": 1729.514965,
+          "bytes": 135440,
+          "sha256": "38d0f74b686dc21123f0752a57045e075e2217f20d246687ed1802cba5f61056",
+          "stderr": "LEASH_WORK=1889414391",
+          "ticks": 1889414391
+        },
+        "last": {
+          "exit": 70,
+          "ms": 9921.663961,
+          "bytes": 135112,
+          "sha256": "c900d6986b093c67132d14b27e8dd41543be0ed07d6f59d30a59bc3e3357b9cd",
+          "stderr": "Leash line 67: work budget exhausted",
+          "ticks": null
+        }
+      }
+    },
+    "four": {
+      "source_sha256": "7ba018caf712096fc5cb95b3a1a8d3080c6490565751eb9e3d3c0f76ecf46b4b",
+      "bound": 9394614391,
+      "strict_exit": 0,
+      "runs": {
+        "mnist": {
+          "exit": 0,
+          "ms": 3618.221471,
+          "bytes": 135440,
+          "sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+          "stderr": "LEASH_WORK=5035626788",
+          "ticks": 5035626788
+        },
+        "first": {
+          "exit": 0,
+          "ms": 1414.703554,
+          "bytes": 135440,
+          "sha256": "38d0f74b686dc21123f0752a57045e075e2217f20d246687ed1802cba5f61056",
+          "stderr": "LEASH_WORK=1643213191",
+          "ticks": 1643213191
+        },
+        "last": {
+          "exit": 0,
+          "ms": 6257.370024,
+          "bytes": 135440,
+          "sha256": "31b43aaf7a00b89fac3c66d375c622949da1f7ebca212c79326172c319380a58",
+          "stderr": "LEASH_WORK=9229446391",
+          "ticks": 9229446391
+        }
+      }
+    }
+  }
+}

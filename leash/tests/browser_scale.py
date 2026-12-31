@@ -19,6 +19,7 @@ def exercise(page, folder):
     assert page.locator("#scan .trials b").count() == 9
     assert page.locator("#scan .median span").last.inner_text() == "2031.910 ms"
     assert page.locator("#range").inner_text() == "1–9 of 1,204"
+    assert page.locator("#tiles canvas").count() == 16
     assert page.locator("#cases tr").first.locator("th,td").all_text_contents() == ["8", "5", "2", "5"]
     page.screenshot(path=folder / "scale-desktop.png", full_page=True)
 
@@ -31,6 +32,7 @@ def exercise(page, folder):
     assert page.locator("#range").inner_text() == "No matching cases"
     assert page.locator("#next").is_disabled() and page.locator("#prev").is_disabled()
     page.locator("#model").select_option("3")
+    assert page.locator("#tiles canvas").count() == 4
     assert page.locator("#cases th").first.inner_text() == "15"
     page.locator("#model").select_option("4")
     page.get_by_role("button", name="Changed 1,647").click()
@@ -42,6 +44,8 @@ def exercise(page, folder):
     assert page.locator("#models .median span").last.inner_text() == "4640.636 ms"
     assert page.locator("#scan .median span").last.inner_text() == "3299.810 ms"
     assert "-28.8%" in page.locator("#saving").inner_text()
+    page.locator("#scanHost").select_option("2")
+    assert "-20.6%" in page.locator("#saving").inner_text()
     page.set_viewport_size({"width": 390, "height": 840})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=folder / "scale-mobile.png", full_page=True)

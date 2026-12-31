@@ -1,0 +1,132 @@
+Thu Dec 31 23:44:07 UTC 2026
+Linux 6.8.0-149-generic x86_64
+e463a3d3aabba359c6ecbc42327570e1021fc45d
+{
+  "proven": true,
+  "budget": 100000,
+  "statements": 4100,
+  "work_bound": 4100,
+  "read_bound": 0,
+  "write_bound": 0,
+  "filters": {},
+  "call_depth_bound": 2,
+  "functions": {
+    "main": {
+      "invocations": 1,
+      "calls_per_invocation": {
+        "square": 1024
+      },
+      "local_statements": 3076
+    },
+    "square": {
+      "invocations": 1024,
+      "calls_per_invocation": {},
+      "local_statements": 1
+    }
+  }
+}
+10000
+LEASH_WORK=4100
+WARN `--no-project` was provided, but no project was found
+5 functions -> 31 calls, metered=31, fits=True
+9 functions -> 511 calls, metered=511, fits=True
+13 functions -> 8191 calls, metered=8191, fits=True
+17 functions -> 131071 calls, metered=131071, fits=True
+25 functions -> 33554431 calls, metered=None, fits=True
+33 functions -> 8589934591 calls, metered=None, fits=True
+39 functions -> 549755813887 calls, metered=None, fits=True
+40 functions -> 1099511627775 calls, metered=None, fits=False
+train-images-idx3-ubyte.gz verified local cache
+train-labels-idx1-ubyte.gz verified local cache
+t10k-images-idx3-ubyte.gz verified local cache
+t10k-labels-idx1-ubyte.gz verified local cache
+original round=0 908.203 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=0 1266.501 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=0 2455.845 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=0 7628.747 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=1 409.746 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=1 1303.848 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=1 2449.710 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=1 8499.919 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+k1       round=2 1308.915 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=2 2822.749 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=2 7491.751 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=2 479.116 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k4       round=3 2582.742 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=3 7519.218 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=3 474.611 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=3 1312.364 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k16      round=4 8021.527 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=4 420.903 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=4 1224.579 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=4 2349.993 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+original 8205/10000 fixed=0 lost=0 median=447.757 ms
+k1 8205/10000 fixed=0 lost=0 median=1306.381 ms
+k4 8745/10000 fixed=945 lost=405 median=2516.226 ms
+k16 9160/10000 fixed=1204 lost=249 median=7770.373 ms
+test_depth_counts_main (__main__.CallBounds.test_depth_counts_main) ... ok
+test_filter_limit_across_loop_invocations (__main__.CallBounds.test_filter_limit_across_loop_invocations) ... ok
+test_mnist_centroid (__main__.CallBounds.test_mnist_centroid) ... ok
+test_reachable_cycles_are_unknown (__main__.CallBounds.test_reachable_cycles_are_unknown) ... ok
+test_repeated_arguments_and_shared_callee (__main__.CallBounds.test_repeated_arguments_and_shared_callee) ... ok
+test_short_circuit_and_early_return (__main__.CallBounds.test_short_circuit_and_early_return) ... ok
+test_unused_recursion_is_irrelevant (__main__.CallBounds.test_unused_recursion_is_irrelevant) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.054s
+
+OK
+PASS 86 application and language checks
+WARN `--no-project` was provided, but no project was found
+full     round=0 7262.697 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+rows     round=0 5605.140 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+middle   round=0 5104.017 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+full     round=1 7091.693 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+rows     round=1 5546.118 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+middle   round=1 4904.906 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+rows     round=2 5509.786 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+middle   round=2 4962.783 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+full     round=2 7610.243 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+middle   round=3 6187.917 ms, ticks=6711699333, bound=12844214391, 135440 bytes match
+full     round=3 10430.765 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+rows     round=3 6012.549 ms, ticks=8386194499, bound=12844214391, 135440 bytes match
+full median 7610.243 ms, work 12105765909
+rows median 5546.118 ms, work 8386194499
+middle median 4962.783 ms, work 6711699333
+MATCH predictions.csv
+mnist full   bound=12252854391 strict=0 exit=0 bytes=135440 LEASH_WORK=12105765909
+mnist rows   bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=8386194499
+mnist middle bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=6711699333
+mnist four   bound=9394614391 strict=0 exit=0 bytes=135440 LEASH_WORK=5035626788
+first full   bound=12252854391 strict=0 exit=0 bytes=135440 LEASH_WORK=12104864311
+first rows   bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=7082311191
+first middle bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=1889414391
+first four   bound=9394614391 strict=0 exit=0 bytes=135440 LEASH_WORK=1643213191
+last  full   bound=12252854391 strict=0 exit=0 bytes=135440 LEASH_WORK=12104864311
+last  rows   bound=12844214391 strict=3 exit=70 bytes=135112 Leash line 67: work budget exhausted
+last  middle bound=12844214391 strict=3 exit=70 bytes=135112 Leash line 67: work budget exhausted
+last  four   bound=9394614391 strict=0 exit=0 bytes=135440 LEASH_WORK=9229446391
+test_clock_calibration (__main__.SerialTests.test_clock_calibration) ... ok
+test_invalid_frames (__main__.SerialTests.test_invalid_frames) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.085s
+
+OK
+native/frontend.py: OK
+native/backend.py: OK
+native/runtime.h: OK
+native/leashc.py: OK
+native/bounds.py: OK
+native/apps/square.lsh: OK
+native/mnist/centroid.lsh: OK
+native/mnist/run.py: OK
+native/scale/experiment.py: OK
+native/scale/graphs.py: OK
+native/scale/prune.py: OK
+native/scale/reference.py: OK
+native/scale/partial.lsh.in: OK
+native/scale/prototypes.lsh.in: OK
+native/limits/test_budget.py: OK
+native/limits/four.lsh.in: OK
+Thu Dec 31 23:47:53 UTC 2026
