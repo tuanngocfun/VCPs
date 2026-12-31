@@ -44,4 +44,13 @@ std::string certificate(const Program&, const Plan&);
 
 // Supply a plan from candidates(program). Does not allocate pixel buffers.
 void execute(const Program&, const Plan&, std::span<Byte>);
+
+// Non-owning kernel. Callers retain the checked key/value storage for the
+// duration of execution, either in a Plan or a single shared byte array.
+struct Kernel {
+    Kind kind;
+    unsigned shift, bias, threshold;
+    std::span<const Byte> keys, values;
+};
+void apply_kernel(const Program&, const Kernel&, std::span<Byte>);
 }  // namespace leash

@@ -58,7 +58,7 @@ Op operation(const std::vector<std::string>& t, unsigned line) {
     reject(line, "unknown operation (only pointwise byte transforms are permitted)");
 }
 
-Byte search_runs(const Plan& plan, Byte x) {
+Byte search_runs(const Kernel& plan, Byte x) {
     // Each key is the first x in a new run. Each iteration reads one key
     // and makes one data comparison. R runs take at most ceil(log2 R) tests.
     std::size_t lo = 0, hi = plan.keys.size();
@@ -249,6 +249,10 @@ std::string certificate(const Program& p, const Plan& q) {
 
 void execute(const Program& p, const Plan& q, std::span<Byte> data) {
     if (!q.fits(p) || data.size() > p.pixels) throw std::runtime_error("execution exceeds contract");
+    apply_kernel(p, {q.kind, q.shift, q.bias, q.threshold, q.keys, q.values}, data);
+}
+
+void apply_kernel(const Program& p, const Kernel& q, std::span<Byte> data) {
     switch (q.kind) {
     case Kind::Direct:
         for (auto& x : data) x = interpret(p, x);
