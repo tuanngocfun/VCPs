@@ -1,5 +1,7 @@
 # PhysCal simulation lab
 
+**[Open the live simulation lab](https://illustrious-respect-production-8d004de3.up.railway.app/)**
+
 Use **Dice** to watch a rigid body move under a cup. Switch to **Pen rig** to see how a card changes a camera’s view of a stylus. Both scenes run locally in a WebGL 2 browser. No phone app, GPU server, account or dataset is required.
 
 **The dice forecast has no demonstrated advantage over equal odds.** See the [benchmark and raw counts](BENCHMARK.md) and [handwriting audit](../docs/DEC31_AUDIT.md) before drawing conclusions about physical recordings.
@@ -44,8 +46,8 @@ The suite starts a temporary production server, tests desktop and narrow layouts
 ## Deploy on Railway
 
 1. At [Railway New](https://railway.com/new), choose the GitHub repository `tuanngocfun/VCPs` and branch `projects`.
-2. Set the service **Root Directory** to `/physcal-flow/lab`. Set **Railway Config File** to `/physcal-flow/lab/railway.json` from the repository root. See [Railway’s monorepo guide](https://docs.railway.com/deployments/monorepo).
+2. Set the service **Root Directory** to `/physcal-flow/lab`. Leave the deprecated **Railway Config File** field unset. In the service settings, set the HTTP health check to `/healthz` with a 60-second timeout and the restart policy to **On Failure** with three retries. See [Railway’s monorepo guide](https://docs.railway.com/deployments/monorepo).
 3. Use the included [Dockerfile](Dockerfile) with no start override. The build stage installs the locked packages. The runtime stage uses a non-root user with only the built site, package metadata and Node server. It listens on `0.0.0.0:$PORT` and returns HTTP 200 at `/healthz`. No secrets, volumes or database are needed.
 4. Generate a domain under Networking. Check `/healthz` for `ok`, then open the root, wait for 128 trials and switch to the pen view.
 
-To exercise the image locally with Docker, run `docker build -t physcal-lab .` then `docker run --rm -e PORT=8080 -p 8080:8080 physcal-lab`. The image build and a live Railway deployment require separate verification.
+To exercise the image locally with Docker, run `docker build -t physcal-lab .` then `docker run --rm -e PORT=8080 -p 8080:8080 physcal-lab`.

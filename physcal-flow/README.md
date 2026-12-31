@@ -1,6 +1,6 @@
 # PhysCal-Flow
 
-**[Explore the 3D dice and pen lab](lab/README.md)** · [128-trial benchmark](lab/BENCHMARK.md) · [Independent review and repairs](docs/DEC31_AUDIT.md)
+**[Open the live 3D dice and pen lab](https://illustrious-respect-production-8d004de3.up.railway.app/)** · [Setup guide](lab/README.md) · [128-trial benchmark](lab/BENCHMARK.md) · [Independent review and repairs](docs/DEC31_AUDIT.md)
 
 **Equipment checks only.** Gate 1 failed in simulation. Gate 2 remains open. Start with the [phone check and software repairs](docs/STEP2_READINESS.md). Both recording days are on hold. [Scientific plan](docs/STUDY_PLAN.md) · [Linux kit](realdata/LINUX.md) · [Software checks](results/STEP2_TOOLS.md)
 
