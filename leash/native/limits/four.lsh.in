@@ -1,0 +1,14 @@
+// Each group covers four consecutive columns. Seven groups cover one row.
+        let group: int = 0;
+        while (group < 7) {
+            let i: int = first + group * 4;
+            let a: int = image[i] - centers[base + i];
+            distance = distance + a * a;
+            let b: int = image[i + 1] - centers[base + i + 1];
+            distance = distance + b * b;
+            let c: int = image[i + 2] - centers[base + i + 2];
+            distance = distance + c * c;
+            let d: int = image[i + 3] - centers[base + i + 3];
+            distance = distance + d * d;
+            group = group + 1;
+        }

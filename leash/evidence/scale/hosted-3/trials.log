@@ -1,0 +1,37 @@
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -u native/scale/experiment.py
+5 functions -> 31 calls, metered=31, fits=True
+9 functions -> 511 calls, metered=511, fits=True
+13 functions -> 8191 calls, metered=8191, fits=True
+17 functions -> 131071 calls, metered=131071, fits=True
+25 functions -> 33554431 calls, metered=None, fits=True
+33 functions -> 8589934591 calls, metered=None, fits=True
+39 functions -> 549755813887 calls, metered=None, fits=True
+40 functions -> 1099511627775 calls, metered=None, fits=False
+train-images-idx3-ubyte.gz https://storage.googleapis.com/cvdf-datasets/mnist/train-images-idx3-ubyte.gz
+train-labels-idx1-ubyte.gz https://storage.googleapis.com/cvdf-datasets/mnist/train-labels-idx1-ubyte.gz
+t10k-images-idx3-ubyte.gz https://storage.googleapis.com/cvdf-datasets/mnist/t10k-images-idx3-ubyte.gz
+t10k-labels-idx1-ubyte.gz https://storage.googleapis.com/cvdf-datasets/mnist/t10k-labels-idx1-ubyte.gz
+original round=0 300.325 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=0 853.198 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=0 1567.530 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=0 4654.654 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=1 300.903 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=1 853.146 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=1 1566.030 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=1 4638.925 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+k1       round=2 857.854 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=2 1570.350 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=2 4644.936 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=2 300.816 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k4       round=3 1566.604 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+k16      round=3 4635.329 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=3 301.437 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=3 873.503 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k16      round=4 4642.346 ms, ticks=12105765909, bound=12252854391, 135440 bytes match
+original round=4 300.529 ms, ticks=589418965, bound=589552733, 17840 bytes match
+k1       round=4 855.158 ms, ticks=1722248883, bound=1863719091, 17840 bytes match
+k4       round=4 1566.651 ms, ticks=3799106051, bound=3941546151, 41360 bytes match
+original 8205/10000 fixed=0 lost=0 median=300.859 ms
+k1 8205/10000 fixed=0 lost=0 median=856.506 ms
+k4 8745/10000 fixed=945 lost=405 median=1566.628 ms
+k16 9160/10000 fixed=1204 lost=249 median=4640.636 ms

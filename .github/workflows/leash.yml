@@ -31,6 +31,7 @@ jobs:
         run: |
           set -o pipefail
           python3 -B tools/replay_native.py | tee results/native-check.txt
+          python3 -B tools/replay_scale.py | tee results/scale-check.txt
           python3 -B tools/show_digits.py evidence/native/mnist results/digits.html
           cmp results/digits.html digits.html
       - name: Check offline interactions in Chrome

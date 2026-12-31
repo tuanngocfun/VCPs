@@ -2,7 +2,15 @@
 
 Leash 2 is a typed programming language with a native compiler. Its programs count words, compress binary data, solve mazes and train a handwritten digit classifier. The classifier also ran as **PID 1** in a diskless Linux guest. The original Leash 1 compiler supplies checked image filters to Leash 2 programs.
 
-**[Runs, inputs and outputs](evidence/native/)** · [Write a program](native/) · [Technical report](report/leash.pdf) · [Offline prediction explorer](digits.html) · [GitHub Actions run](https://github.com/tuanngocfun/VCPs/actions/runs/53007940674)
+**[Scaling experiments](evidence/scale/)** · [Original runs](evidence/native/) · [Write a program](native/) · [Technical report](report/leash.pdf) · [Offline prediction explorer](digits.html)
+
+### From 10 to 160 digit templates
+
+The larger model improved MNIST accuracy from **82.05% to 91.60%**. It fixed 1,204 mistakes and introduced 249. The cost of a complete search grows linearly with the number of templates. Starting near the center of each image and abandoning losing candidates saved **44.6% of measured ticks** with byte-identical results. The compiler has to budget for a case where every candidate needs every row.
+
+Inspect the [timing tables](evidence/scale/), [10,000 paired predictions](evidence/scale/predictions.csv), [native training program](native/scale/prototypes.lsh.in) and [work analysis](native/bounds.py). Run `python3 -B tools/replay_scale.py` from `leash/` to check the archive offline or `make native-scale` for fresh [experiments](native/scale/).
+
+### Earlier runs
 
 | Experiment | Observed outcome | Inspect the output |
 | --- | --- | --- |
