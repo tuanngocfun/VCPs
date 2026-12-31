@@ -7,9 +7,9 @@ A collection of independent software experiments and portfolio projects. Each pr
 | [Harness Atlas](harness-atlas/) | Interactive 3D engineering catalog for wire-harness protection systems | [Setup and usage](harness-atlas/README.md) |
 | [Comma Lab](comma-lab/) | Semantic dashcam compression and experiments for the comma.ai video compression challenge | [Lab overview](comma-lab/README.md) · [Technical write-up](comma-lab/writeup/README.md) |
 | [Lab Relay](lab-relay/) | Play a scripted research race and inspect a frozen Qwen model’s editor handoffs | [Run the demo](lab-relay/README.md) · [Qwen pilot](lab-relay/editors/README.md) |
-| [Arcade Trio](arcade-trio/) | Three classic browser games — Tetris, Alien Shooter, and Chess — served from a unified Cloudflare Workers hub | [Play online](https://arcade-trio.tuanngoccs50.workers.dev/) · [Documentation](arcade-trio/README.md) |
+| [After Hours Arcade](arcade-trio/) | A walkable neon arcade with seven live cabinets and a timed floor challenge | [Play online](https://arcade-trio.tuanngoccs50.workers.dev/) · [Documentation](arcade-trio/README.md) |
 
-## Play Arcade Trio
+## Play After Hours Arcade
 
 **[Play online for free](https://arcade-trio.tuanngoccs50.workers.dev/)** — no installation or account required.
 
@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:8787 to play Tetris, Alien Shooter, and Chess locally with synthesized sound effects and persistent high scores. See [the Arcade Trio guide](arcade-trio/README.md) for controls, tests, and free Cloudflare Workers deployment.
+Open http://127.0.0.1:8787 and walk to a machine with WASD, the arrow keys or a tap. Press E or select Play to start a game. See the [arcade guide](arcade-trio/README.md) for Spark Rush, Glide Hockey Overdrive, controls, tests and deployment.
 
 ## Play Lab Relay
 

@@ -1,0 +1,288 @@
+/* The room has its own palette. Cabinet games keep their original controls. */
+.arcade-room {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #100c26;
+  color: #f8f6ff;
+  isolation: isolate;
+  user-select: none;
+  touch-action: manipulation;
+  --inset: clamp(12px, 2vw, 32px);
+}
+
+.arcade-room [hidden] { display: none; }
+.arcade-room::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 48%, transparent 60%, #07041a66),
+    linear-gradient(#07042175, transparent 8%, transparent 82%, #050416c9);
+}
+
+.room-scenery {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.room-machine {
+  position: absolute;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 9px;
+}
+
+.room-machine canvas {
+  position: absolute;
+  width: 320px;
+  height: 240px;
+  transform-origin: 0 0;
+  pointer-events: none;
+  border-radius: 13px;
+  filter: saturate(1.25) brightness(1.2);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--light) 53%, transparent);
+}
+
+.room-machine::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: var(--stick-x);
+  top: var(--stick-y);
+  width: var(--stick-size);
+  height: var(--stick-size);
+  background: radial-gradient(circle at 35% 25%, #ffeddd 9%, #ff6385 20%, #d31143 57%, #610e3e);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #260820;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.room-machine:is(:hover, :focus-visible, .in-range) canvas { filter: brightness(1.5); }
+.room-machine:is(:focus-visible, .in-range)::after {
+  position: absolute;
+  content: "";
+  left: calc(50% - 10px);
+  bottom: calc(100% + 7px);
+  border: 10px solid transparent;
+  border-bottom: 0;
+  border-top: 12px solid var(--light);
+  filter: drop-shadow(0 0 8px var(--light));
+}
+
+.room-player {
+  position: absolute;
+  transform: translate(-50%, -85%);
+  pointer-events: none;
+  z-index: 1;
+}
+.room-player canvas { display: block; width: 100%; }
+.room-player b {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  color: #ffef86;
+  font: clamp(10px, 1.1vw, 17px)/1 var(--font-sign);
+  text-shadow: 0 2px 2px #300b4b, 0 0 13px #ff9639;
+  letter-spacing: 0.08em;
+}
+.room-player b::after {
+  content: "";
+  display: block;
+  width: 0;
+  border: 0.38em solid transparent;
+  border-top-color: currentColor;
+  border-bottom: none;
+  margin: 4px auto 0;
+}
+
+.room-marker {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid #8bf6ff;
+  box-shadow: 0 0 9px #42f2ff, inset 0 0 8px #42f2ff;
+  width: clamp(26px, 4vw, 70px);
+  aspect-ratio: 2.7;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.room-tools, .room-footer {
+  position: absolute;
+  z-index: 2;
+  left: var(--inset);
+  right: var(--inset);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.room-tools { top: var(--inset); justify-content: space-between; }
+.room-tools > div { display: flex; gap: 10px; }
+.room-tools button, .room-footer button { pointer-events: auto; }
+
+.arcade-room .bar-btn,
+.room-near, .room-rush-info, .room-touch-hint {
+  background: #100d2cea;
+  color: #fbf7ff;
+  border: 1px solid #645587;
+  border-radius: 10px;
+  box-shadow: inset 0 1px #c3cfff18, 0 3px 0 #08061c, 0 5px 15px #01001845;
+}
+.arcade-room .bar-btn {
+  padding: 0 15px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.arcade-room .bar-btn:is(:focus-visible, :hover) { background: #302456; border-color: #ad9cfc; }
+.arcade-room .bar-btn:active { transform: translateY(2px); }
+.arcade-room [data-action="games"] svg { color: #90ebff; }
+.arcade-room [data-action="tokens"] { color: #ffdf7b; }
+.room-token {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font: normal 13px/1 sans-serif;
+  color: #ab5815;
+  background: #ffcd43;
+  border: 2px solid #ffea8d;
+  box-shadow: 0 2px #dc8035, 0 0 12px #ffc43152;
+  border-radius: 50%;
+}
+
+.room-footer { bottom: max(3.8vh, 14px); justify-content: center; min-height: 48px; }
+.room-hints, .room-hints > span, .room-near, .room-rush-info {
+  display: flex;
+  align-items: center;
+}
+.room-hints {
+  gap: clamp(16px, 2.6vw, 46px);
+  font-size: clamp(16px, 1.34vw, 21px);
+  color: #e8e5ff;
+}
+.room-hints svg { width: 19px; height: 23px; margin-right: 7px; }
+.room-footer kbd {
+  display: inline-block;
+  color: #fcf9ff;
+  font: 700 0.85em/1 var(--font-sans);
+  padding: 5px 7px;
+  min-width: 1.7em;
+  text-align: center;
+  margin-right: 4px;
+  border-radius: 5px;
+  background: #262446;
+  border: 1px solid #847ea6;
+  box-shadow: 0 2px #605e82;
+}
+.room-hints kbd:last-of-type { margin-right: 9px; }
+.room-touch-hint { display: none; }
+.arcade-room:not([data-near=""]) :is(.room-hints, .room-touch-hint),
+.arcade-room.is-rushing :is(.room-hints, .room-touch-hint) { display: none; }
+.room-near, .room-rush-info { gap: 24px; padding: 9px 10px 9px 20px; }
+.room-near strong { display: block; color: #fff; font: 18px/1.3 var(--font-sign); }
+.room-near [data-near-stats] { color: #c7bcf6; font-size: 15px; }
+.room-near [data-near-stats] strong { display: inline; font: 700 15px var(--font-sans); }
+.room-near button {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 7px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 7px;
+  color: #141031;
+  background: #6dfbe6;
+  font: 18px var(--font-sign);
+  box-shadow: 0 3px #208fa1;
+}
+.room-near button:hover { background: #bcfff4; }
+.room-near kbd { margin-right: 0; font-size: 14px; box-shadow: none; }
+.room-footer .rush-button {
+  position: absolute;
+  right: 0;
+  color: #ffe089;
+  border-color: #b67454;
+  background: #321932;
+}
+.rush-button svg, .room-rush-info svg { width: 16px; color: #ffbc35; }
+.room-rush-info { padding: 12px 18px; }
+.room-rush-info strong { color: #ffe48b; font: 18px var(--font-sign); display: flex; gap: 4px; }
+.room-spark {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: #fff48f;
+  background: radial-gradient(#ff970e7a, transparent 70%);
+  border: 0;
+  width: clamp(50px, 6vw, 100px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -76%);
+}
+.room-spark svg { width: 60%; filter: drop-shadow(0 0 8px #ff9d00); animation: spark-float 0.6s ease-in-out infinite alternate; }
+@keyframes spark-float { to { transform: translateY(-10%) rotate(7deg); } }
+.room-result:not(:empty) {
+  position: absolute;
+  z-index: 2;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  width: max-content;
+  max-width: 90%;
+  background: #0e0b2cf5;
+  color: #ffda6b;
+  border: 2px solid;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font: clamp(14px, 2vw, 24px) var(--font-sign);
+}
+
+@media (max-width: 780px), (pointer: coarse) {
+  .room-hints { display: none; }
+  .room-touch-hint { display: block; padding: 8px 14px; }
+  .room-tools > div { gap: 6px; }
+  .arcade-room .bar-btn { padding: 0 10px; font-size: 16px; }
+  .room-tools .mute-btn[data-sound="locked"] .mute-label { display: inline; }
+  .room-footer kbd { display: none; }
+}
+
+@media (max-width: 700px) {
+  .hub-header { flex-wrap: wrap; }
+  .hub-header-actions { flex-wrap: wrap; }
+  .room-tools .bar-btn { padding: 0 8px; gap: 5px; }
+  .room-tools [data-action="games"] span { display: none; }
+  .room-footer { gap: 8px; justify-content: space-between; }
+  .room-footer .rush-button { position: static; }
+  .room-touch-hint { padding: 0; background: none; border: none; box-shadow: none; font-size: 16px; line-height: 1.2; }
+  .room-near, .room-rush-info { flex: 1; gap: 10px; padding: 6px 9px; justify-content: space-between; }
+  .room-near strong { font-size: 14px; }
+  .room-near [data-near-stats] { display: block; font-size: 13px; line-height: 1.2; }
+  .room-near button { padding: 4px 10px; font-size: 15px; }
+  .room-rush-info strong { font-size: 15px; }
+  .room-rush-info > span { line-height: 1.1; font-size: 14px; }
+  .arcade-room:not([data-near=""]) .rush-button span { display: none; }
+}
+
+@media (max-width: 360px) {
+  .room-tools [data-action="tokens"] { display: none; }
+  .rush-button span { display: none; }
+}
+@media (max-height: 520px) {
+  .room-tools { top: 6px; }
+  .room-footer { bottom: 7px; }
+  .room-touch-hint { padding: 3px 8px; font-size: 15px; }
+  .room-near { padding: 4px 8px; gap: 10px; }
+  .room-near strong { font-size: 14px; }
+  .room-near [data-near-stats] { display: none; }
+  .room-near button { min-height: 40px; }
+  .room-tools .mute-btn[data-sound="locked"] .mute-label { display: none; }
+}

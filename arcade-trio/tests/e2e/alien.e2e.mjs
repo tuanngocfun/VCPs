@@ -47,6 +47,7 @@ export async function runAlienE2E({ browser, baseUrl, runWithErrorGuards }) {
     async (page) => {
       await page.goto(baseUrl, { waitUntil: "networkidle" });
       await page.waitForSelector('[data-screen="hub"]');
+      await page.click('[data-action="games"]');
 
       await page.click('[data-launch="alien-shooter"]');
       await page.waitForURL(`${baseUrl}/play/alien-shooter`);

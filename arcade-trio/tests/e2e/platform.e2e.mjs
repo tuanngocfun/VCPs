@@ -158,6 +158,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
     async (page) => {
       await page.goto(baseUrl, { waitUntil: "networkidle" });
       await page.waitForSelector('[data-screen="hub"]');
+      await page.click('[data-action="games"]');
       for (const gameId of EXPECTED_GAME_IDS) {
         assert.equal(await page.locator(`[data-game="${gameId}"]`).isVisible(), true);
       }
@@ -202,6 +203,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
       async (page) => {
         await page.goto(baseUrl, { waitUntil: "networkidle" });
         await page.waitForSelector('[data-screen="hub"]');
+        await page.locator('[data-action="games"]').tap();
         for (const gameId of EXPECTED_GAME_IDS) {
           assert.equal(await page.locator(`[data-game="${gameId}"]`).isVisible(), true);
         }
@@ -253,6 +255,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
       }
 
       // History Back/Forward across Hub -> Tetris -> Chess -> Alien Shooter
+      await page.click('[data-action="games"]');
       await page.click('[data-launch="tetris"]');
       await page.waitForURL(`${baseUrl}/play/tetris`);
       await page.waitForSelector('[data-testid="tetris-canvas"]', { state: "visible" });
@@ -350,6 +353,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
 
       await page.goto(baseUrl, { waitUntil: "networkidle" });
       await page.waitForSelector('[data-screen="hub"]');
+      await page.click('[data-action="games"]');
       // The live cabinet screens share exactly one animation loop.
       await page.waitForFunction(() => window.__e2eGetLiveHandles().rafCount === 1);
 
@@ -403,6 +407,14 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
       assert.equal(state.hasGameArtifact, false, "No game canvas/board should remain mounted");
       assert.equal(state.handles.rafCount, 0, `Expected 0 live RAF callbacks, got ${state.handles.rafCount}`);
       assert.equal(state.handles.intervalCount, 0, `Expected 0 live setInterval timers, got ${state.handles.intervalCount}`);
+
+      // The room can still move on demand, then go idle again under Less motion.
+      await page.locator('[data-action="room"]').click();
+      await page.locator('[data-room][data-ready]').waitFor();
+      await page.locator('[data-cabinet="tetris"]').click();
+      await page.locator('[data-room][data-near="tetris"]').waitFor();
+      await page.waitForTimeout(500);
+      assert.deepEqual(await page.evaluate(() => window.__e2eGetLiveHandles()), { rafCount: 0, intervalCount: 0 });
     }
   );
 
@@ -439,6 +451,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
 
       await page.goto(baseUrl, { waitUntil: "networkidle" });
       await page.waitForSelector('[data-screen="hub"]');
+      await page.click('[data-action="games"]');
       assert.equal(await readTetrisBadgeScore(page), 10, "Pre-seeded stale Tetris score should start at 10");
 
       // Play Tetris while writes throw QuotaExceededError
@@ -489,6 +502,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
       await page.waitForSelector('[data-testid="tetris-canvas"]', { state: "visible" });
       await page.click('[data-action="back-hub"]');
       await page.waitForSelector('[data-screen="hub"]');
+      await page.click('[data-action="games"]');
       assert.equal(await readTetrisBadgeScore(page), score2, "Recovered score must persist across reload");
 
       const persistedRaw = await page.evaluate((k) => window.localStorage.getItem(k), STATS_STORAGE_KEY);
@@ -545,6 +559,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
       await page.waitForSelector('[data-screen="hub"]');
 
       // Launch Tetris -> error panel with literal XSS text, no execution, no injected <img>
+      await page.click('[data-action="games"]');
       await page.click('[data-launch="tetris"]');
       const alertPanel = page.locator('[role="alert"]');
       await alertPanel.waitFor({ state: "visible" });
@@ -589,6 +604,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
       });
 
       await page.goto(baseUrl, { waitUntil: "networkidle" });
+      await page.click('[data-action="games"]');
       await page.click('[data-launch="tetris"]');
       const alertPanel = page.locator('[role="alert"]');
       await alertPanel.waitFor({ state: "visible" });
@@ -676,6 +692,7 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
         await route.continue();
       });
       await page.goto(`${baseUrl}/`, { waitUntil: "load" });
+      await page.click('[data-action="games"]');
       await page.waitForFunction((gameId) => Boolean(document.querySelector(`[data-launch="${gameId}"]`)), id);
       await page.locator(`[data-launch="${id}"]`).click();
       await page.locator('[data-action="open-settings"]').click();

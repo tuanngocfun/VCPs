@@ -513,6 +513,10 @@ input:focus-visible {
   margin-top: 30px;
 }
 
+.token-tray [data-action="leave-tokens"] {
+  margin-top: 16px;
+}
+
 .token-tray header {
   display: flex;
   align-items: baseline;

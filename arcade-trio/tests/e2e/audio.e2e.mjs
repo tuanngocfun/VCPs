@@ -106,6 +106,7 @@ export async function runAudioE2E({ baseUrl, runWithErrorGuards }) {
     await page.mouse.click(4, 4);
     const levels = { menu: await audible(page, "menu") };
     assert.match(await button(page).textContent(), /Sound On/);
+    await page.locator('[data-action="games"]').click();
     for (const game of GAMES) {
       await page.locator(`[data-launch="${game}"]`).click();
       await page.locator(`[data-active-game="${game}"]`).waitFor();
@@ -211,6 +212,7 @@ export async function runAudioE2E({ baseUrl, runWithErrorGuards }) {
     await audible(page, "menu, synthesised");
     assert.deepEqual(await songs(page), []);
     assert.ok(await page.evaluate(() => window.__oscillators) > 0);
+    await page.locator('[data-action="games"]').click();
     await page.locator('[data-launch="tetris"]').click();
     await page.waitForTimeout(1500);
     await audible(page, "tetris, synthesised");

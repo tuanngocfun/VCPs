@@ -127,6 +127,7 @@ export async function runChessE2E({ browser, baseUrl, runWithErrorGuards }) {
     async (page) => {
       await page.goto(baseUrl, { waitUntil: "networkidle" });
       await page.waitForSelector('[data-screen="hub"]');
+      await page.click('[data-action="games"]');
 
       await page.click('[data-launch="chess"]');
       await page.waitForURL(`${baseUrl}/play/chess`);

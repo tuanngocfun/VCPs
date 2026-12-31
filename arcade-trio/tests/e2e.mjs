@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { runPlatformE2E } from "./e2e/platform.e2e.mjs";
+import { runRoomE2E } from "./e2e/room.e2e.mjs";
 import { runTetrisE2E } from "./e2e/tetris.e2e.mjs";
 import { runAlienE2E } from "./e2e/alien.e2e.mjs";
 import { runChessE2E } from "./e2e/chess.e2e.mjs";
@@ -176,6 +177,7 @@ async function run() {
     // Optional filter for local iteration: `node tests/e2e.mjs tetris chess`.
     const suites = {
       platform: runPlatformE2E,
+      room: runRoomE2E,
       tetris: runTetrisE2E,
       alien: runAlienE2E,
       chess: runChessE2E,

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HOT_RALLY, HockeyEngine, TABLE, WIN_SCORE } from "../../public/games/glide-hockey/hockeyEngine.js";
+import { GATE_WIDTH, HOT_RALLY, HockeyEngine, TABLE, WIN_SCORE } from "../../public/games/glide-hockey/hockeyEngine.js";
 
 function seeded(seed) {
   let state = seed;
@@ -16,10 +16,10 @@ const quiet = (puck) => {
   return engine;
 };
 
-test("the puck stays on the table and never overlaps a mallet under wild play", () => {
+for (const overdrive of [false, true]) test(`wild play keeps the puck on the table and clear of both mallets (${overdrive ? "Overdrive" : "Classic"})`, () => {
   for (let seed = 1; seed <= 12; seed += 1) {
     const rng = seeded(seed);
-    const engine = new HockeyEngine({ rng, mode: "duo" });
+    const engine = new HockeyEngine({ rng, mode: "duo", overdrive });
     for (let i = 0; i < 60 * 60; i += 1) {
       if (engine.winner !== null) engine.restart();
       if (i % 4 === 0) for (const side of [0, 1]) engine.aim(side, rng() * TABLE.w, rng() * TABLE.h);
@@ -35,6 +35,101 @@ test("the puck stays on the table and never overlaps a mallet under wild play", 
         assert.ok(Math.hypot(puck.x - mallet.x, puck.y - mallet.y) > TABLE.puck + TABLE.mallet - 0.01, `overlap, seed ${seed}, step ${i}`);
       }
     }
+  }
+});
+
+test("Overdrive gives either side one boost per return and leaves scoring alone", () => {
+  for (const side of [0, 1]) {
+    const engine = new HockeyEngine({ mode: "duo", overdrive: true });
+    const sign = side === 0 ? -1 : 1;
+    const shoot = () => {
+      Object.assign(engine.puck, { x: engine.gateX(), y: TABLE.h / 2 - sign, vx: 0, vy: sign * 300 });
+      engine.update(1 / 60);
+    };
+    shoot();
+    assert.equal(engine.boosts, 0, "a loose puck has no attacker");
+    engine.shotSide = 1 - side;
+    shoot();
+    assert.equal(engine.boosts, 0, "a shot rolling back at its attacker is ineligible");
+    engine.shotSide = side;
+    shoot();
+    assert.ok(engine.puck.vy * sign > 730);
+    assert.equal(engine.boosted, true);
+    shoot();
+    assert.deepEqual(engine.drainEvents().map(({ type }) => type), ["boost"]);
+    assert.equal(engine.rally, 0, "the gate is not a mallet hit");
+    Object.assign(engine.puck, { x: TABLE.w / 2, y: side === 0 ? 0 : TABLE.h, vy: sign * 600 });
+    engine.update(0.1);
+    assert.equal(engine.score[side], 1);
+    assert.equal(engine.boosted, false);
+    assert.equal(engine.boosts, 1);
+    engine.restart({ mode: "solo" });
+    assert.equal(engine.overdrive, true);
+    assert.equal(engine.boosts, 0);
+  }
+});
+
+test("Overdrive measures a diagonal shot at the moving edge and respects the speed limit", () => {
+  const cross = (offset, overdrive) => {
+    const engine = new HockeyEngine({ mode: "duo", overdrive });
+    engine.shotSide = 0;
+    // At 1 ms the puck is right by the gate edge. At the end of the
+    // physics step it has gone past that edge in both cases.
+    const edge = engine.gateX(0.001) + GATE_WIDTH / 2;
+    Object.assign(engine.puck, { x: edge + offset - 0.6, y: TABLE.h / 2 + 0.8, vx: 600, vy: -800 });
+    engine.update(1 / 240);
+    return engine;
+  };
+  const hit = cross(-0.1, true);
+  assert.equal(hit.boosts, 1);
+  const speed = Math.hypot(hit.puck.vx, hit.puck.vy);
+  assert.ok(speed > 1140 && speed <= 1150);
+  assert.ok(Math.abs(hit.puck.vx / hit.puck.vy + 0.75) < 1e-8, "the shot keeps its angle");
+  assert.equal(cross(0.1, true).boosts, 0);
+  assert.equal(cross(-0.1).boosts, 0, "the default table is Classic");
+});
+
+test("a legal return arms Overdrive for the defender", () => {
+  const engine = new HockeyEngine({ mode: "duo", overdrive: true });
+  engine.lastHit = 0;
+  engine.shotSide = 0;
+  engine.boosted = true;
+  // Aim the top striker at a line that will meet the sweeping gate.
+  const x = engine.gateX(0.26);
+  engine.mallets[1].x = engine.mallets[1].tx = x;
+  Object.assign(engine.puck, { x, y: 137, vx: 0, vy: -860 });
+  engine.update(1 / 60);
+  assert.equal(engine.lastHit, 1);
+  assert.equal(engine.boosted, false);
+  engine.update(0.25);
+  assert.equal(engine.boosted, true);
+  assert.equal(engine.boosts, 1);
+  assert.ok(engine.puck.vy > 900);
+});
+
+test("a fast Overdrive return can earn a boost before the rally debounce expires", () => {
+  const engine = new HockeyEngine({ mode: "duo", overdrive: true });
+  Object.assign(engine.puck, { x: 180, y: 350 });
+  Object.assign(engine.mallets[0], { x: 180, y: 397, tx: 180, ty: 390 });
+  Object.assign(engine.mallets[1], { x: 180, y: 246, tx: 180, ty: 246 });
+  engine.update(20 / 240);
+  assert.ok(engine.puck.y > TABLE.h / 2 && engine.puck.vy > 0);
+  assert.equal(engine.rally, 1, "rapid contact cannot inflate the hot-puck rally");
+  assert.equal(engine.boosts, 2);
+  assert.deepEqual(engine.drainEvents().map(e => e.type), ["hit", "boost", "hit", "boost"]);
+});
+
+test("a striker pushing the puck through the gate triggers just one boost", () => {
+  for (const side of [0, 1]) {
+    const engine = new HockeyEngine({ mode: "duo", overdrive: true });
+    const sign = side === 0 ? 1 : -1;
+    Object.assign(engine.puck, { x: 180, y: 320 + sign * 30 });
+    Object.assign(engine.mallets[side], { x: 180, y: 320 + sign * 77, tx: 180, ty: 320 + sign * 29 });
+    engine.update(5 / 240);
+    assert.ok((engine.puck.y - 320) * sign < 0);
+    assert.equal(engine.boosts, 1);
+    engine.update(0.02);
+    assert.equal(engine.boosts, 1);
   }
 });
 
@@ -142,14 +237,16 @@ test("a puck squeezed on a straight wall slips free", () => {
   assert.ok(Math.abs(engine.puck.y - 450) > 30, `puck stayed at ${engine.puck.y}`);
 });
 
-test("pinching the puck between both mallets is not a rally", () => {
+for (const overdrive of [false, true]) test(`pinching the puck cannot farm rally or boosts (${overdrive ? "Overdrive" : "Classic"})`, () => {
   const engine = quiet({ x: 180, y: 320, vx: 0, vy: 0 });
+  engine.overdrive = overdrive;
   Object.assign(engine.mallets[0], { x: 180, y: 368 });
   Object.assign(engine.mallets[1], { x: 180, y: 272 });
   engine.aim(0, 180, 349);
   engine.aim(1, 180, 291);
   for (let i = 0; i < 6; i += 1) engine.update(1 / 60);
   assert.ok(engine.rally <= 1, `rally ${engine.rally}`);
+  assert.ok(engine.boosts <= 1, "only the escaping shot can earn a boost");
 });
 
 test("the puck never stands still for long, wherever the mallets rest", () => {

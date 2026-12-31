@@ -265,10 +265,12 @@ export async function runRegressionE2E({ baseUrl, runWithErrorGuards }) {
       localStorage.setItem("arcade-trio:tokens:v1", JSON.stringify({ schemaVersion: 1, earned: { "chess-win": 1 } }));
     });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await page.locator('[data-action="games"]').click();
     assert.equal(await page.locator(".token.is-earned").count(), 1);
     assert.equal(await page.locator(".token").count(), 24);
     const snapshot = () => page.evaluate(() => [...document.querySelectorAll("[data-attract]")].map((canvas) => canvas.toDataURL()));
     const before = await snapshot();
+    assert.equal(before.length, 7, "the menu renders one live demo per cabinet");
     await page.waitForTimeout(1600);
     const after = await snapshot();
     after.forEach((image, i) => assert.notEqual(image, before[i], `cabinet screen ${i + 1} must be animating`));

@@ -7,7 +7,7 @@ import { pieceSVG } from "../games/chess/chessPieces.js";
 import { TidewallEngine, runWall } from "../games/tidewall/tidewallEngine.js";
 import { createCamera, createCourse, drawSea, drawSky, drawTide, drawWall } from "../games/tidewall/tidewallArt.js";
 import { HockeyEngine, TABLE } from "../games/glide-hockey/hockeyEngine.js";
-import { RAIL, drawMallet, drawPuck, drawTable } from "../games/glide-hockey/hockeyArt.js";
+import { RAIL, drawGate, drawMallet, drawPuck, drawTable } from "../games/glide-hockey/hockeyArt.js";
 import { SignwrightEngine, VERBS } from "../games/signwright/signwrightEngine.js";
 import { LEVELS as SIGN_LEVELS } from "../games/signwright/signwrightLevels.js";
 import { CELL, drawFloor, drawPiece, layer } from "../games/signwright/signwrightArt.js";
@@ -260,7 +260,7 @@ function tidewallDemo() {
 }
 
 function hockeyDemo() {
-  const engine = new HockeyEngine({ level: "hard" });
+  const engine = new HockeyEngine({ level: "hard", overdrive: true });
   const tableW = TABLE.w + RAIL * 2;
   const tableH = TABLE.h + RAIL * 2;
   const zoom = W / tableH;
@@ -291,8 +291,9 @@ function hockeyDemo() {
     g.transform(0, 1, -1, 0, tableH, 0);
     g.translate(RAIL, RAIL);
     drawTable(g, { score: engine.score, hot: engine.hot, clock, flash: 0 });
+    drawGate(g, engine.gateX());
     engine.mallets.forEach((mallet, side) => drawMallet(g, mallet, side));
-    drawPuck(g, engine.puck, trail, engine.rally);
+    drawPuck(g, engine.puck, trail, engine.rally, engine.boosted);
     g.restore();
   }
 
@@ -414,7 +415,9 @@ const DEMOS = {
  */
 export function runAttract(root, { still = false } = {}) {
   const screens = [...root.querySelectorAll("[data-attract]")].map((canvas) => {
-    const scale = Math.min(3, Math.max(1, (canvas.clientWidth / W) * (globalThis.devicePixelRatio || 1)));
+    // In the room the fixed-size canvas is projected onto a much smaller CRT.
+    const displayWidth = canvas.getBoundingClientRect().width;
+    const scale = Math.min(3, Math.max(1, (displayWidth / W) * (globalThis.devicePixelRatio || 1)));
     canvas.width = Math.round(W * scale);
     canvas.height = Math.round(H * scale);
     const g = canvas.getContext("2d");
