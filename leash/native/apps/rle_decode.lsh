@@ -1,0 +1,21 @@
+// Return 2 on a zero count or an incomplete packet. As a streaming filter
+// this can have emitted earlier, valid packets before it detects an error.
+budget 1000000000;
+use input;
+use output;
+
+fn main() -> int {
+    let count: int = read();
+    while (count != -1) {
+        let value: int = read();
+        if (count == 0 || value == -1) {
+            return 2;
+        }
+        while (count > 0) {
+            write(value);
+            count = count - 1;
+        }
+        count = read();
+    }
+    return 0;
+}

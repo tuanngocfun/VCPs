@@ -1,0 +1,98 @@
+// MNIST. The test labels are kept by the evaluator and never enter this program.
+// Input: 60,000 x (label + 784 pixels), then 10,000 x (784 pixels).
+// Output: ten row-major 28 x 28 centroid images, then 10,000 predicted bytes.
+budget 3000000000;
+use input;
+use output;
+
+array counts[10];
+array centers[7840];
+array image[784];
+
+fn train() -> int {
+    let row: int = 0;
+    while (row < 60000) {
+        let digit: int = read();
+        if (digit < 0 || digit > 9) {
+            return 10;
+        }
+        counts[digit] = counts[digit] + 1;
+        let base: int = digit * 784;
+        let pixel: int = 0;
+        while (pixel < 784) {
+            let value: int = read();
+            if (value < 0) {
+                return 11;
+            }
+            centers[base + pixel] = centers[base + pixel] + value;
+            pixel = pixel + 1;
+        }
+        row = row + 1;
+    }
+
+    // Round each class mean to the nearest integer, with ties upward.
+    let i: int = 0;
+    while (i < 7840) {
+        let n: int = counts[i / 784];
+        if (n == 0) {
+            return 12;
+        }
+        centers[i] = (centers[i] + n / 2) / n;
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn classify() -> int {
+    let bestDigit: int = 0;
+    let bestDistance: int = 784 * 255 * 255 + 1;
+    let digit: int = 0;
+    while (digit < 10) {
+        let distance: int = 0;
+        let base: int = digit * 784;
+        let pixel: int = 0;
+        while (pixel < 784) {
+            let delta: int = image[pixel] - centers[base + pixel];
+            distance = distance + delta * delta;
+            pixel = pixel + 1;
+        }
+        // Strict improvement keeps the lower digit on a tie.
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            bestDigit = digit;
+        }
+        digit = digit + 1;
+    }
+    return bestDigit;
+}
+
+fn main() -> int {
+    let status: int = train();
+    if (status != 0) {
+        return status;
+    }
+    let i: int = 0;
+    while (i < 7840) {
+        write(centers[i]);
+        i = i + 1;
+    }
+    let row: int = 0;
+    while (row < 10000) {
+        let pixel: int = 0;
+        while (pixel < 784) {
+            let value: int = read();
+            if (value < 0) {
+                return 13;
+            }
+            image[pixel] = value;
+            pixel = pixel + 1;
+        }
+        let predicted: int = classify();
+        write(predicted);
+        row = row + 1;
+    }
+    if (read() != -1) {
+        return 14;
+    }
+    return 0;
+}

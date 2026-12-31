@@ -1,0 +1,12 @@
+budget 100;
+use input;
+use output;
+
+fn main() -> int {
+    let n: int = read();
+    while (n > 0) {
+        n = n - 1;
+    }
+    print(n);
+    return 0;
+}

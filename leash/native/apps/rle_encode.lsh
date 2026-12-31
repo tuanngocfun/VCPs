@@ -1,0 +1,21 @@
+// Canonical packets are (count, value). Both fields occupy one byte.
+// A run longer than 255 is split into full packets followed by any remainder.
+budget 1000000000;
+use input;
+use output;
+
+fn main() -> int {
+    let value: int = read();
+    while (value != -1) {
+        let count: int = 1;
+        let lookahead: int = read();
+        while (lookahead == value && count < 255) {
+            count = count + 1;
+            lookahead = read();
+        }
+        write(count);
+        write(value);
+        value = lookahead;
+    }
+    return 0;
+}

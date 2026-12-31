@@ -1,0 +1,74 @@
+// Select a trap with a raw byte. Every path except zero and 12 should fail.
+budget 10000;
+use input;
+use output;
+
+array pair[2];
+
+fn recurse(x: int) -> int {
+    if (x == 0) {
+        return 0;
+    }
+    return 1 + recurse(x - 1);
+}
+
+fn main() -> int {
+    let op: int = read();
+    let hi: int = 9223372036854775807;
+    let lo: int = -9223372036854775808;
+    if (op == 0) {
+        print(hi);
+        print(lo);
+        print(-7 / 3);
+        print(-7 % 3);
+        print(7 / -3);
+        print(7 % -3);
+        print(lo * 1);
+        print(recurse(10));
+        return 0;
+    }
+    if (op == 1) {
+        print(hi + op);
+    }
+    if (op == 2) {
+        print(lo - (op - 1));
+    }
+    if (op == 3) {
+        print(hi * op);
+    }
+    if (op == 4) {
+        print(lo / (op - 5));
+    }
+    if (op == 5) {
+        print(lo % (op - 6));
+    }
+    if (op == 6) {
+        print(-lo);
+    }
+    if (op == 7) {
+        print(op / (op - 7));
+    }
+    if (op == 8) {
+        print(op % (op - 8));
+    }
+    if (op == 9) {
+        print(pair[op - 10]);
+    }
+    if (op == 10) {
+        pair[op - 8] = 3;
+        print(pair[0]);
+    }
+    if (op == 11) {
+        print(recurse(op * 30));
+    }
+    if (op == 12) {
+        if (op == 12 || pair[op] == 0) {
+            say("short circuit");
+        }
+        if (op != 12 && pair[op] == 0) {
+            return 4;
+        }
+        return 0;
+    }
+    return 1;
+}

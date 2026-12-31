@@ -1,0 +1,124 @@
+// Shortest path through a rectangular ASCII maze, at most 128 x 128.
+// S start, G goal, . floor, # wall. Exit 2 malformed, 3 unreachable.
+// Output distance then a path using R/D/L/U. Tie order is right, down,
+// left, up. Store predecessor + 1 so that zero always means undiscovered.
+budget 10000000;
+use input;
+use output;
+
+array walls[16384];
+array parent[16384];
+array move_code[16384];
+array queue[16384];
+array backwards[16384];
+
+fn enqueue(src: int, dst: int, direction: int, tail: int) -> int {
+    if (walls[dst] != 0 || parent[dst] != 0) {
+        return tail;
+    }
+    parent[dst] = src + 1;
+    move_code[dst] = direction;
+    queue[tail] = dst;
+    return tail + 1;
+}
+
+fn main() -> int {
+    let width: int = 0;
+    let column: int = 0;
+    let cells: int = 0;
+    let start: int = -1;
+    let goal: int = -1;
+    let c: int = read();
+    while (c != -1) {
+        if (c == 13) {
+            c = read();
+            if (c != 10) {
+                return 2;
+            }
+        }
+        if (c == 10) {
+            if (width == 0) {
+                width = column;
+            }
+            if (column == 0 || column != width) {
+                return 2;
+            }
+            column = 0;
+        } else {
+            if (column >= 128 || cells >= 16384) {
+                return 2;
+            }
+            if (c == 83) {
+                if (start != -1) {
+                    return 2;
+                }
+                start = cells;
+            }
+            if (c == 71) {
+                if (goal != -1) {
+                    return 2;
+                }
+                goal = cells;
+            }
+            if (c == 35) {
+                walls[cells] = 1;
+            }
+            if (c != 83 && c != 71 && c != 35 && c != 46) {
+                return 2;
+            }
+            cells = cells + 1;
+            column = column + 1;
+        }
+        c = read();
+    }
+    if (width == 0) {
+        width = column;
+    }
+    if (column != 0 && column != width) {
+        return 2;
+    }
+    if (start == -1 || goal == -1 || width == 0) {
+        return 2;
+    }
+    if (cells / width > 128) {
+        return 2;
+    }
+
+    let head: int = 0;
+    let tail: int = 1;
+    queue[0] = start;
+    parent[start] = start + 1;
+    while (head < tail && parent[goal] == 0) {
+        let u: int = queue[head];
+        head = head + 1;
+        if (u % width + 1 < width) {
+            tail = enqueue(u, u + 1, 82, tail);
+        }
+        if (u + width < cells) {
+            tail = enqueue(u, u + width, 68, tail);
+        }
+        if (u % width != 0) {
+            tail = enqueue(u, u - 1, 76, tail);
+        }
+        if (u >= width) {
+            tail = enqueue(u, u - width, 85, tail);
+        }
+    }
+    if (parent[goal] == 0) {
+        return 3;
+    }
+    let cursor: int = goal;
+    let length: int = 0;
+    while (cursor != start) {
+        backwards[length] = move_code[cursor];
+        length = length + 1;
+        cursor = parent[cursor] - 1;
+    }
+    print(length);
+    while (length > 0) {
+        length = length - 1;
+        write(backwards[length]);
+    }
+    write(10);
+    return 0;
+}

@@ -1,0 +1,52 @@
+// This program is /init. Linux starts it directly from the initramfs.
+budget 10000000;
+use system;
+use output;
+
+array composite[10001];
+
+fn mark_multiples(limit: int) -> int {
+    let divisor: int = 2;
+    while (divisor * divisor <= limit) {
+        if (composite[divisor] == 0) {
+            let multiple: int = divisor * divisor;
+            while (multiple <= limit) {
+                composite[multiple] = 1;
+                multiple = multiple + divisor;
+            }
+        }
+        divisor = divisor + 1;
+    }
+    return 0;
+}
+
+fn main() -> int {
+    say("LEASH_PID");
+    print(pid());
+    if (pid() != 1) {
+        say("Expected a Linux guest init process.");
+        return 1;
+    }
+    let limit: int = 10000;
+    mark_multiples(limit);
+    let count: int = 0;
+    let total: int = 0;
+    let n: int = 2;
+    while (n <= limit) {
+        if (composite[n] == 0) {
+            count = count + 1;
+            total = total + n;
+        }
+        n = n + 1;
+    }
+    say("LEASH_LIMIT");
+    print(limit);
+    say("LEASH_COUNT");
+    print(count);
+    say("LEASH_SUM");
+    print(total);
+    say("LEASH_DONE");
+    // PID 1 must remain alive until the harness stops the virtual machine.
+    wait();
+    return 0;
+}

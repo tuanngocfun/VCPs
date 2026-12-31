@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Command line compiler for the Leash 2 native language."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from backend import Emitter
+from frontend import Checker, Error, Parser
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import check_plan
+
+
+def load_filters(program, specs):
+    tables = {}
+    for name, source, path in specs:
+        if name in tables or name not in program.filters:
+            raise Error("duplicate or undeclared filter " + name)
+        parsed = check_plan.parse_source(Path(source))
+        with Path(path).open("rb") as stream:
+            raw = stream.read(16385)
+        if len(raw) > 16384:
+            raise Error("plan exceeds 16384 bytes")
+        plan = json.loads(raw.decode("utf-8"), object_pairs_hook=check_plan.unique_fields)
+        check_plan.verify(parsed, plan)
+        tables[name] = plan
+    missing = sorted(program.filters - tables.keys())
+    if missing:
+        raise Error("supply --filter NAME SOURCE PLAN for " + ", ".join(missing))
+    return tables
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["check", "emit", "build"])
+    parser.add_argument("source", type=Path)
+    parser.add_argument("-o", "--out", type=Path)
+    parser.add_argument("--cc", default=os.environ.get("CC", "clang" if os.name == "nt" else "cc"))
+    parser.add_argument("--filter", action="append", nargs=3, default=[],
+                        metavar=("NAME", "SOURCE", "PLAN"))
+    parser.add_argument("--static", action="store_true", help="request a static executable on Linux")
+    args = parser.parse_args()
+    if args.action == "build" and not args.out:
+        parser.error("build requires -o PATH")
+    if args.out and args.out.resolve() == args.source.resolve():
+        parser.error("choose a different output path")
+    try:
+        text = args.source.read_text(encoding="utf-8")
+        program = Parser(text).program()
+        Checker(program).check()
+        tables = load_filters(program, args.filter)
+        if args.action == "check":
+            print(f"OK {len(program.functions)} functions, {8 * sum(program.arrays.values())} array bytes,"
+                  f" {program.budget} work units, {len(tables)} checked filters")
+            return 0
+        c = Emitter(program, tables).source()
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+        if args.action == "emit":
+            if args.out:
+                args.out.write_text(c, encoding="ascii")
+            else:
+                print(c, end="")
+            return 0
+        cc = shutil.which(args.cc)
+        if not cc:
+            raise Error(f"compiler {args.cc!r} unavailable, set CC to GCC or Clang")
+        with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
+            src = Path(tmp).resolve() / "generated.c"
+            src.write_text(c, encoding="ascii")
+            binary = src.with_name("app.exe" if os.name == "nt" else "app")
+            cmd = [cc, "-std=c11", "-O2", "-Werror=return-type"]
+            if args.static:
+                cmd.append("-static")
+            result = subprocess.run([*cmd, str(src), "-o", str(binary)], cwd=src.parent)
+            if result.returncode:
+                raise Error("native compilation failed")
+            os.replace(binary, args.out)
+    except (ValueError, OSError, RecursionError) as exc:
+        print(f"{args.source}:{exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

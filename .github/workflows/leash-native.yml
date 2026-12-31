@@ -1,0 +1,79 @@
+name: Leash native
+on:
+  push:
+    branches: [research/leash-checked-plans, projects]
+    paths:
+      - "leash/native/**"
+      - "leash/tools/check_plan.py"
+      - ".github/workflows/leash-native.yml"
+  pull_request:
+    paths:
+      - "leash/native/**"
+      - "leash/tools/check_plan.py"
+      - ".github/workflows/leash-native.yml"
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: leash
+jobs:
+  portability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Test compiled programs and diagnostics
+        run: python native/tests/run.py --out build/portable
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: portable-${{ matrix.os }}
+          path: leash/build/portable/
+          retention-days: 14
+  digits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install numpy==2.2.6
+      - name: Train on 60000 published images and evaluate all 10000 held-out digits
+        run: python native/mnist/run.py --out build/mnist
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mnist
+          path: leash/build/mnist/mnist*
+          retention-days: 14
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install the emulator in the ephemeral runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+      - name: Boot Linux with a static Leash program as init
+        run: python3 native/boot/run.py --out build/boot
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: boot
+          path: leash/build/boot/
+          retention-days: 14
