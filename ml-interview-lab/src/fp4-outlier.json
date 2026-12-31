@@ -1,0 +1,86 @@
+{
+  "id": "fp4-outlier",
+  "title": "Why one outlier breaks a 4-bit block",
+  "category": "Systems",
+  "difficulty": "Medium",
+  "minutes": 16,
+  "scenario": "You move a model from BF16 to a 4-bit block format to cut memory by almost four times. Most layers keep their quality. One layer collapses. Its values look ordinary, except for a few that are about ten times larger than the rest.",
+  "prompt": "Work out how a shared scale turns one large value into errors for its neighbours. Then choose a fix and state what it costs.",
+  "stages": [
+    {
+      "name": "Quantize one block",
+      "ask": "Which values can a 4-bit float hold, and how is the shared scale chosen?",
+      "context": "E2M1 has 1 sign bit, 2 exponent bits and 1 fraction bit. Its magnitudes are \\(0,0.5,1,1.5,2,3,4,6\\). A block shares one power-of-two scale. Use the smallest scale that never clips. The block is \\([1.2,-0.7,0.4,2.1,-1.5,0.9,-0.3,24]\\).",
+      "task": "Compute the scale. Quantize all eight values and read them back. Count the ordinary values that become zero.",
+      "hints": [
+        "The largest code is 6. The scale must carry 6 up to at least 24.",
+        "Divide each value by the scale and pick the nearest magnitude. Anything closer to 0 than to \\(0.5\\) is lost.",
+        "The scale is \\(2^{\\lceil\\log_2(24/6)\\rceil}=4\\). The smallest nonzero result is \\(2\\), so values below \\(1\\) vanish."
+      ]
+    },
+    {
+      "name": "Limit the damage",
+      "ask": "What changes if fewer values share a scale?",
+      "context": "Split the same eight values into two blocks of four. Each block stores its own 8-bit scale. Real formats use larger blocks: MXFP4 shares one scale among 32 values, and NVFP4 shares one among 16.",
+      "task": "Repeat the calculation for both halves. Count the lost values again. Then compute bits per value for blocks of 4, 8, 16 and 32.",
+      "hints": [
+        "The outlier now affects only the block it lives in.",
+        "The first block has a maximum of \\(2.1\\). Its scale is \\(2^{\\lceil\\log_2(0.35)\\rceil}\\).",
+        "The first block uses \\(0.5\\) and loses nothing. The second still uses \\(4\\) and loses two values. The cost is \\(4+8/n\\) bits per value."
+      ]
+    },
+    {
+      "name": "Find the cause",
+      "ask": "Are the large values in the weights or in the activations?",
+      "context": "In many transformers the first token collects a large share of attention, and its activations grow very large. In a Qwen study, a sigmoid gate on the attention output cut the first token's average share from \\(46.7\\%\\) to \\(4.8\\%\\). The largest activation fell from \\(1053\\) to \\(94\\).",
+      "task": "Suggest one fix inside the number format and one inside the model. For each, name its cost and a measurement that shows it worked.",
+      "hints": [
+        "You can isolate an outlier, spread it out, or stop the model from creating it.",
+        "Average error can hide the problem. Measure the error on ordinary values, block by block.",
+        "Compare smaller blocks, clipping, a rotation that spreads large values, higher precision for the bad layer, and a gate on attention."
+      ]
+    }
+  ],
+  "solution": "The block has one scale, and its largest value sets it. To hold \\(24\\) without clipping, the scale must be \\(24/6=4\\). The available magnitudes become \\(0,2,4,6,8,12,16,24\\). The outlier is stored exactly. The values \\(0.7\\), \\(0.4\\), \\(0.9\\) and \\(0.3\\) are closer to \\(0\\) than to \\(2\\), so four of the seven ordinary values disappear.\n\nWith two blocks of four, the first block has a maximum of \\(2.1\\) and a scale of \\(0.5\\). All four of its values survive with small errors. The second block still contains the outlier and loses \\(0.9\\) and \\(0.3\\). The damage falls from four values to two, and it stays local.\n\nSmaller blocks cost storage. An 8-bit scale shared by \\(n\\) values adds \\(8/n\\) bits to each one. That gives \\(4.25\\) bits for 32 values, \\(4.5\\) for 16, \\(5\\) for 8 and \\(6\\) for 4. This is why real formats stop at 16 or 32.\n\nA finer scale helps for a different reason. NVFP4 stores its scale as an 8-bit float, which can sit closer to the maximum than a power of two. This reduces rounding error in ordinary blocks. It cannot rescue the neighbours of a true outlier, because the maximum still sets the range.\n\nClipping is another choice. A scale of \\(0.5\\) would protect the seven ordinary values and store \\(24\\) as \\(3\\). That is sensible for noise, and harmful if the network depends on the large value. Test it on the task.\n\nThen ask where the outlier comes from. Softmax must hand out all of its attention, so heads with nothing to say often send it to the first token. That token's activations grow. A gate lets the head output almost nothing instead, and in the Qwen study the largest activation dropped more than tenfold. An existing model cannot gain a gate for free, so isolating or spreading the outlier is the practical fix there. For a new model, the gate removes one cause before quantization begins.",
+  "math": "\\begin{aligned}\nC&=\\{0,\\tfrac12,1,\\tfrac32,2,3,4,6\\}\\\\\ns&=2^{\\left\\lceil\\log_2(\\max_i|x_i|/6)\\right\\rceil}\\\\\n\\hat x_i&=\\operatorname{sign}(x_i)\\,s\\,\\underset{c\\in C}{\\arg\\min}\\left|\\frac{|x_i|}{s}-c\\right|\\\\\n|x_i|<\\frac{s}{4}&\\Rightarrow\\hat x_i=0\\\\\n\\text{bits per value}&=4+\\frac{8}{n}\n\\end{aligned}",
+  "pseudocode": "split the tensor into blocks of n values\nfor each block:\n    scale = smallest power of two that keeps max / scale <= 6\n    for each value:\n        code = nearest E2M1 magnitude to abs(value) / scale\n        store sign, code\n    store the scale once\n\nto find the bad layer:\n    leave the largest value out of each block\n    measure the error on the values that remain\n    compare that error with a block that has no outlier",
+  "code": "from math import ceil, log2, isclose\n\nCODES = (0, 0.5, 1, 1.5, 2, 3, 4, 6)          # E2M1 magnitudes\n\ndef quantize(xs, block):\n    out, scales = [], []\n    for i in range(0, len(xs), block):\n        part = xs[i:i + block]\n        top = max(map(abs, part))\n        scale = 2.0 ** ceil(log2(top / 6)) if top else 1.0\n        scales.append(scale)\n        for x in part:\n            code = min(CODES, key=lambda c: abs(abs(x) / scale - c))\n            out.append((1 if x >= 0 else -1) * code * scale)\n    return out, scales\n\ndef lost(xs, back, outlier):\n    return [x for i, (x, y) in enumerate(zip(xs, back)) if i != outlier and y == 0]\n\nxs = [1.2, -0.7, 0.4, 2.1, -1.5, 0.9, -0.3, 24]\none, s1 = quantize(xs, 8)\ntwo, s2 = quantize(xs, 4)\nassert s1 == [4] and s2 == [0.5, 4]\nassert one[7] == two[7] == 24                  # the outlier survives\nassert lost(xs, one, 7) == [-0.7, 0.4, 0.9, -0.3]\nassert lost(xs, two, 7) == [0.9, -0.3]\nassert two[:4] == [1.0, -0.75, 0.5, 2.0]\n\n# Without the outlier, one big block is fine.\ncalm, s3 = quantize(xs[:7], 8)\nassert s3 == [0.5] and lost(xs[:7], calm, None) == []\n\nbits = {n: 4 + 8 / n for n in (32, 16, 8, 4)}\nassert list(bits.values()) == [4.25, 4.5, 5, 6]\nassert isclose(16 / bits[32], 3.76, abs_tol=0.01)   # saving against BF16",
+  "progression": [
+    {
+      "stage": "One scale per tensor",
+      "summary": "Simple and small. A single large value anywhere ruins the whole tensor."
+    },
+    {
+      "stage": "One scale per block",
+      "summary": "The damage is limited to 32 or 16 neighbours. Each value pays a fraction of a bit for the scale."
+    },
+    {
+      "stage": "Treat the outlier",
+      "summary": "Clip it, spread it with a rotation, or keep the sensitive layer in 8 bits. Check the task after each change."
+    },
+    {
+      "stage": "Remove the cause",
+      "summary": "Gate the attention output so that heads need no dumping ground, then quantize a calmer model."
+    }
+  ],
+  "follow": "A colleague reports that switching from 32 to 16 values per scale fixed the average error, yet long answers still degrade. What would you look at?",
+  "reply": "Average error over all values is dominated by the many healthy blocks, so it can improve while a few blocks stay broken. Rank blocks by the error on their ordinary values and see which layers and token positions they come from. If they cluster on the first token, the cause is probably an attention sink, and activations matter more than weights. If they sit in the KV cache, one early mistake is read again at every later step, which fits a failure that appears only in long answers. Keep those tensors in 8 bits first to confirm the diagnosis. Then try the cheaper fixes.",
+  "rubric": [
+    "Derived the scale \\(4\\) from the outlier and showed that values below \\(1\\) become zero",
+    "Quantized both halves, compared four lost values with two, and priced the scales at \\(4+8/n\\) bits per value",
+    "Separated format fixes from model fixes, and measured the error on ordinary values instead of the average"
+  ],
+  "ref": "Rouhani et al. · Microscaling Data Formats for Deep Learning (2023)",
+  "url": "https://arxiv.org/abs/2310.10537",
+  "quiz": {
+    "q": "A block of 32 E2M1 values has ordinary values near \\(1\\). Its largest value changes from \\(3\\) to \\(48\\). The scale is the smallest power of two that never clips. What happens to an ordinary value of \\(1.2\\)?",
+    "options": [
+      "It stays about the same, because each value keeps its own exponent.",
+      "It becomes \\(0\\), because the scale is now \\(8\\) and anything below \\(2\\) rounds to zero.",
+      "It is clipped to \\(6\\), the largest code.",
+      "It loses one bit of precision, because the scale doubled once."
+    ],
+    "correct": 1,
+    "why": "The scale must satisfy \\(6s\\ge48\\), so \\(s=8\\). Then \\(1.2/8=0.15\\), which is closer to \\(0\\) than to \\(0.5\\)."
+  }
+}

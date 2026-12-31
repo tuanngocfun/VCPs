@@ -1,0 +1,86 @@
+{
+  "id": "long-context",
+  "title": "Long context: store less or read less?",
+  "category": "Systems",
+  "difficulty": "Hard",
+  "minutes": 22,
+  "scenario": "Your team serves an 8B-parameter chat model in BF16 on one 80 GB H100. The weights take \\(16\\text{ GB}\\), and \\(64\\text{ GB}\\) is left for KV caches. The model has 32 layers and 8 KV heads of 128 numbers each. A new product needs \\(128\\text{K}\\) tokens of context per chat, and only three chats fit at once.\n\nOne engineer proposes sparse attention because it reads 20 times less memory. Another proposes a hybrid with linear attention layers. Both call their idea “long-context attention”.",
+  "prompt": "Decide which design lets more chats fit, which one only makes each step faster, and which facts from the start of a chat each design can still recall exactly.",
+  "stages": [
+    {
+      "name": "Separate storage from reads",
+      "ask": "Is the product blocked by memory capacity, by step time, or by both?",
+      "context": "One cached token stores a key and a value in every layer: \\(2\\times32\\times8\\times128\\times2=131{,}072\\) bytes. HBM delivers \\(3.35\\text{ TB/s}\\). Take \\(128\\text{K}=131{,}072\\) tokens.",
+      "task": "Compute the cache of one chat and how many chats fit. Then compute the memory floor of one decode step for a single chat. Say which limit blocks the product first.",
+      "hints": [
+        "Capacity depends on bytes kept. Step time depends on bytes read. Write one line for each.",
+        "Multiply \\(131{,}072\\) bytes by \\(131{,}072\\) tokens. Compare the result with \\(64\\text{ GB}\\).",
+        "The cache is \\(17.2\\text{ GB}\\), so three chats fit. The step reads \\(16.1+17.2\\text{ GB}\\) at \\(3.35\\text{ TB/s}\\)."
+      ]
+    },
+    {
+      "name": "Compare five designs",
+      "ask": "Which old tokens does each design keep, and which can it still read?",
+      "context": "All designs change the same model. Sliding window: 24 layers keep 4,096 tokens and 8 layers keep everything. Sparse: every token stays, plus a 132-byte search key per layer, and each step reads 2,048 selected tokens. Latent (MLA): 576 numbers per token and layer instead of 2,048. Fixed state: 24 layers keep 32 matrices of \\(128\\times128\\) numbers, and 8 layers keep everything.",
+      "task": "For each design at \\(128\\text{K}\\), compute stored bytes, bytes read per step and chats that fit. Then say what happens to an exact order number written at the very start.",
+      "hints": [
+        "Sort the designs by one question first: does anything old ever get deleted or blended?",
+        "Sparse attention selects per query. The next query may need tokens this one skipped, so none can be freed.",
+        "Stored: full \\(17.2\\), window \\(4.70\\), sparse \\(17.7\\), latent \\(4.83\\) and fixed state \\(4.32\\text{ GB}\\). Sparse reads only \\(0.82\\text{ GB}\\)."
+      ]
+    },
+    {
+      "name": "Choose and test",
+      "ask": "What evidence would show that the smaller cache still answers correctly?",
+      "context": "In the GLM-5 report, half the layers of a 9B model received a cheaper attention and the model was trained further. On the RULER retrieval test at \\(128\\text{K}\\), alternating windows lost \\(30.35\\) points. Windows on searched layers lost \\(5.69\\). Gated DeltaNet lost \\(11.28\\).",
+      "task": "Recommend a design for this product. Name the test that could prove you wrong. Explain why two models with the same cache size can score so differently.",
+      "hints": [
+        "The blocker is capacity, so discard any plan that leaves stored bytes unchanged.",
+        "Which layers keep full history matters as much as how many do.",
+        "Test exact recall at several depths and lengths, on more than one benchmark. The searched layout was selected with RULER itself, so RULER alone flatters it."
+      ]
+    }
+  ],
+  "solution": "Start with two separate bills. Capacity is bytes kept. Step time is bytes read.\n\nOne chat at \\(128\\text{K}\\) keeps \\(131{,}072^2=17.2\\text{ GB}\\), so three chats fit in \\(64\\text{ GB}\\). One step for a single chat reads \\(16.1+17.2=33.2\\text{ GB}\\), which takes at least \\(9.9\\text{ ms}\\). About 100 tokens per second is usable. Three chats per GPU is not, so capacity is the blocker.\n\nSparse attention reads less but frees nothing. The selection depends on the query, so a token skipped now may be needed next. Its cache is \\(17.7\\text{ GB}\\), slightly larger than before because of the index. The step falls to \\(5.0\\text{ ms}\\), and still only three chats fit. The first engineer has fixed the wrong limit.\n\nThe other three designs do free memory, and each one pays differently. A sliding window deletes old tokens in 24 layers. Latent attention keeps every token as a smaller compressed copy. A fixed state blends all tokens into matrices whose size never grows. At \\(128\\text{K}\\) they need \\(4.70\\), \\(4.83\\) and \\(4.32\\text{ GB}\\), so 13, 13 and 14 chats fit.\n\nThe cost appears in exact recall. In the window and fixed-state designs, only 8 layers can still look up the original token. A fixed state does not hit a wall when it fills up. Each new write disturbs older ones, so recall fades gradually. The delta rule reduces the damage by erasing the old value along a key before it writes the new one.\n\nFor this product I would start with latent attention if we can train or choose the model, because every layer can still reach every token. For a model that must be adapted, I would test a hybrid whose full-attention layers were placed by search. The published gap is large: \\(30.35\\) points for alternating windows against \\(5.69\\) for searched ones, with half the layers changed in both. The search was scored on RULER, however. On RepoQA the order changes: searched windows lost \\(14.66\\) and Gated DeltaNet lost \\(9.66\\). So I would measure exact recall on our own chats at several depths before I choose.\n\nThese methods also combine. DeepSeek-V4 merges neighbouring tokens first and then selects among the merged entries. V4.1 shares one cache across layers and stores it in 4 bits, which brings it to 890 bytes per token.",
+  "math": "\\begin{aligned}\n\\text{stored}_{\\text{full}}&=2\\cdot32\\cdot8\\cdot128\\cdot2\\cdot S=131072\\,S\\\\\n\\text{stored}_{\\text{sparse}}&=32(4096+132)\\,S\\\\\n\\text{read}_{\\text{sparse}}&=32\\left(132\\,S+4096\\min(S,2048)\\right)\\\\\n\\text{stored}_{\\text{window}}&=4096\\left(8S+24\\min(S,4096)\\right)\\\\\n\\text{stored}_{\\text{state}}&=8\\cdot4096\\,S+24\\cdot32\\cdot128^2\\cdot2\\\\\nt_{\\text{step}}&\\ge\\frac{W+\\text{read}}{B_{\\text{HBM}}}\\\\[5pt]\n\\text{add}:\\quad M_t&=M_{t-1}+v_tk_t^\\top\\\\\n\\text{delta}:\\quad M_t&=M_{t-1}(I-k_tk_t^\\top)+v_tk_t^\\top\n\\end{aligned}",
+  "pseudocode": "for each design:\n    stored = bytes that must survive until the chat ends\n    read = bytes that one decode step touches\n    chats = free_memory // stored\n    floor = (weights + read) / bandwidth\n\nif chats is too small:\n    reject designs that only lower read\nif floor is too slow:\n    reject designs that only lower stored\nfor each design that remains:\n    plant exact facts at several depths\n    measure recall at every context length you will serve",
+  "code": "from random import Random\nfrom math import sqrt\n\nLAYERS, KV, FREE = 32, 4096, 64e9          # KV: bytes per token in one layer\nWEIGHTS, BANDWIDTH = 16.06e9, 3.35e12\nSTATE = 32 * 128 * 128 * 2                 # one fixed-state layer, BF16\n\ndef cost(design, S, window=4096, top=2048, index=132):\n    if design == \"full\":\n        stored = read = LAYERS * KV * S\n    elif design == \"window\":\n        stored = read = KV * (8 * S + 24 * min(S, window))\n    elif design == \"sparse\":\n        stored = LAYERS * (KV + index) * S\n        read = LAYERS * (index * S + KV * min(S, top))\n    elif design == \"latent\":\n        stored = read = LAYERS * 576 * 2 * S\n    elif design == \"state\":\n        stored = read = 8 * KV * S + 24 * STATE\n    return stored, read, int(FREE // stored), 1e3 * (WEIGHTS + read) / BANDWIDTH\n\nS = 128 * 1024\ntable = {d: cost(d, S) for d in (\"full\", \"window\", \"sparse\", \"latent\", \"state\")}\nassert [table[d][2] for d in table] == [3, 13, 3, 13, 14]\nassert table[\"sparse\"][1] < table[\"full\"][1] / 20     # reads 20x less\nassert table[\"sparse\"][0] > table[\"full\"][0]          # stores slightly more\nassert 9.9 < table[\"full\"][3] < 10 and 5 < table[\"sparse\"][3] < 5.1\n\ndef recall(n, delta, d=32, seed=1):\n    \"\"\"Write n random facts into a d x d state. Return the read error of each.\"\"\"\n    rng, M, facts = Random(seed), [[0.0] * d for _ in range(d)], []\n    read = lambda k: [sum(m * x for m, x in zip(row, k)) for row in M]\n    for _ in range(n):\n        k = [rng.gauss(0, 1) for _ in range(d)]\n        size = sqrt(sum(x * x for x in k))\n        k = [x / size for x in k]\n        v = [rng.gauss(0, 1) for _ in range(d)]\n        old = read(k) if delta else [0.0] * d\n        for row, new, was in zip(M, v, old):\n            for j in range(d):\n                row[j] += (new - was) * k[j]\n        facts.append((k, v))\n    return [sqrt(sum((a - b) ** 2 for a, b in zip(read(k), v)) / sum(b * b for b in v))\n            for k, v in facts]\n\nmean = lambda xs: sum(xs) / len(xs)\nadd, erase = recall(64, False), recall(64, True)\nassert erase[-1] < 1e-9                               # the last write is exact\nassert mean(erase[-8:]) < 0.5 < mean(erase[:8])       # older facts have faded\nassert mean(add) > 1                                  # worse than guessing zero",
+  "progression": [
+    {
+      "stage": "Keep everything",
+      "summary": "Every layer stores and reads every token. Recall is exact, and the cache grows until only three chats fit."
+    },
+    {
+      "stage": "Read less",
+      "summary": "A small index picks the tokens worth reading. Steps get faster, but memory use does not fall."
+    },
+    {
+      "stage": "Keep less",
+      "summary": "Windows delete, latent attention compresses, and fixed states blend. More chats fit, and exact recall becomes the risk."
+    },
+    {
+      "stage": "Combine and verify",
+      "summary": "Merge tokens, share caches across layers, then store them in fewer bits. Check recall at each length you plan to serve."
+    }
+  ],
+  "follow": "You deploy the fixed-state hybrid. Summaries stay good, but the assistant now misquotes order numbers from early in long chats. The team suggests doubling the state size. What do you check first?",
+  "reply": "First check whether the full-attention layers still find the number. Plant order numbers at several depths and compare with the original model. If recall drops smoothly with distance, the state is fading and 8 exact layers are not enough. Doubling the state costs little memory, about \\(25\\text{ MB}\\) more per chat, and delays the fading. It does not make recall exact. Moving or adding full-attention layers gives exact copies, at \\(0.54\\text{ GB}\\) per layer for a \\(128\\text{K}\\) chat. For identifiers, it may be cheaper to copy them into a short note near the end of the prompt.",
+  "rubric": [
+    "Separated bytes kept from bytes read, and identified capacity as the blocker: \\(17.2\\text{ GB}\\) per chat and three chats",
+    "Explained why sparse attention must keep skipped tokens, and compared the five designs with numbers from one shared baseline",
+    "Recommended a design with a recall test at several depths, and noticed that layer placement and benchmark choice change the ranking"
+  ],
+  "ref": "GLM-5 Team · GLM-5: from Vibe Coding to Agentic Engineering (2026), Table 5",
+  "url": "https://arxiv.org/abs/2602.15763",
+  "quiz": {
+    "q": "An 8B model runs out of HBM after three chats of \\(128\\text{K}\\) tokens. Sparse attention would read 2,048 selected tokens per step instead of all of them. How many chats fit after the change?",
+    "options": [
+      "About 60, because the cache read falls about 20 times.",
+      "Still 3, because later queries may need any token, so all of them stay in memory.",
+      "About 13, because skipped tokens can be deleted after each step.",
+      "None, because the index doubles the cache."
+    ],
+    "correct": 1,
+    "why": "The selection depends on the query. A token skipped now may be selected next, so nothing can be freed. The index adds about \\(3\\%\\), which takes one chat from \\(17.2\\) to \\(17.7\\text{ GB}\\)."
+  }
+}

@@ -281,6 +281,18 @@ export const ROUNDS_CATALOG = [
     "title": "GPU execution: threads, memory tiers & roofline",
     "category": "Systems",
     "difficulty": "Hard"
+  },
+  {
+    "id": "long-context",
+    "title": "Long context: store less or read less?",
+    "category": "Systems",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "fp4-outlier",
+    "title": "Why one outlier breaks a 4-bit block",
+    "category": "Systems",
+    "difficulty": "Medium"
   }
 ];
 

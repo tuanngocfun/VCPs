@@ -46,6 +46,7 @@ function mountTrace(q, host) {
     <div class="tx-bottom">
       ${['grpo-variants','agentic-rl'].includes(q.id)?'<button class="textbtn" onclick="go(\'round/cips\')">Compare prefix credit '+icon('arrow',16)+'</button>':''}
       ${['flash-attn','llm-serving'].includes(q.id)?'<button class="textbtn" onclick="go(\'round/gpu-exec\')">Open the GPU execution view '+icon('arrow',16)+'</button>':''}
+      ${['cache','llm-serving'].includes(q.id)?'<button class="textbtn" onclick="go(\'round/long-context\')">What if the context grows to 128K? '+icon('arrow',16)+'</button>':''}
       <span>${icon('target',16)} <span class="tx-hint"></span></span>
       ${q.id==='grpo'?'<button class="textbtn" data-q37>Follow q37 into the learner '+icon('network',16)+'</button>':''}
       <button class="textbtn" data-practise>Go to exercise ${icon('down',16)}</button>
