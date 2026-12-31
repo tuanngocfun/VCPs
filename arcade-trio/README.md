@@ -5,7 +5,7 @@ Seven browser games — **Tetris**, **Alien Shooter**, **Chess**, **Tidewall**, 
 The project began as *Arcade Trio*. The folder, Worker name, web address, health-check name and saved-data keys keep that name so existing links and records still work.
 
 - Zero frontend build step (native ES modules, HTML5 Canvas, and CSS)
-- Hub cabinets that play live demos on the real game engines
+- A walkable 3D arcade with seven live cabinet demos, a playable robot and the 20-second Spark Rush challenge
 - Eight original songs, one for the menu and one per game, six of them with a second layer that joins as the game gets tense; a designed set of sound effects per game; a persistent mute toggle (see [`audio/README.md`](audio/README.md))
 - Saved settings: music, effects and screen-shake levels, softer flashes, less motion, Tetris symbols, scanlines and control hints
 - 24 tokens to earn across the seven games
@@ -26,6 +26,21 @@ The project began as *Arcade Trio*. The folder, Worker name, web address, health
 - [Quarter Turn](https://arcade-trio.tuanngoccs50.workers.dev/play/quarter-turn)
 
 High scores and match records are stored in your browser, not a shared online leaderboard.
+
+## Explore the arcade
+
+Walk the robot up to a cabinet. An arrow marks the machine in reach, and the Play button shows up beside your record. Returning from a game puts you back where you left the robot.
+
+| Action | Keyboard | Mouse or touch |
+| --- | --- | --- |
+| Move | WASD or arrows, hold Shift to run | Click or tap the floor, or drag to steer |
+| Approach a machine | Focus its button with Tab and press Enter | Select the machine |
+| Play after arriving | E, or activate the focused cabinet again | Select Play or the same machine again |
+| Cancel the walk | Escape | Choose another destination |
+
+Choose **Games** for the original menu, or press **1–7** from the hub to launch a game directly. The star coin opens the token tray. **Less motion** in Settings freezes the demos and idle animations while keeping the robot controllable.
+
+**Spark Rush** turns the room into a 20-second chase. Run through each gold bolt or tap it to send the robot sprinting. The next bolt appears across the floor as soon as you collect one. Settings, a hidden tab or loss of window focus pause the timer. Finish the round to save your personal best in this browser. Escape or **End rush** cancels the round.
 
 ## Games
 
@@ -73,6 +88,8 @@ An endless runner. A lighthouse keeper runs along a sea wall with the tide close
 
 Air hockey, first to seven. Eight hits in a row make the puck hot, and a goal with a hot puck counts double. Holding the puck still for three seconds gives it to the other side.
 
+**Classic** is the default table. In **Overdrive**, aim through the moving cyan gate at the centre line. A clean crossing boosts your shot and leaves a cyan trail. Either side can earn one boost per return. Both tables use the same scoring and support single-player and local two-player matches. Changing tables starts a fresh match.
+
 - **Modes**: three AI levels, or two players on one screen. The table lies sideways on wide screens and upright on phones.
 - **Controls**: mouse, or drag on your half. Keyboard: `W` `A` `S` `D` for player one, arrow keys for player two (either set works alone) · `P` pause · `R` restart.
 
@@ -97,9 +114,9 @@ Tidewall, Glide Hockey, Signwright and Quarter Turn are original games in famili
 
 All seven games can be played from the keyboard. Chess, Signwright and Quarter Turn have no clock, and the buttons in the two puzzle games are at least 44 px on touch screens. The playfields of the four newer games are drawn on a canvas: Signwright announces its rules and Quarter Turn shows its lamp and turn counts as text, but where things stand on the board is not available to screen readers.
 
-### Hub Shortcuts
+Each machine in the room is a keyboard-accessible button. The room announces the game in reach. Spark Rush has a keyboard-accessible pickup button, but the positions of the robot and sparks are visual.
 
-From `/` (the hub), press `1` to `7` to open a game. Use the top bar inside any game to switch titles, toggle sound, open settings, or return to the hub. Opening settings pauses Tetris, Alien Shooter, Tidewall and Glide Hockey; Chess and the two puzzle games have no clock, so they carry on.
+Use the top bar inside any game to switch titles, toggle sound, open settings, or return to the hub. Opening settings pauses Tetris, Alien Shooter, Tidewall and Glide Hockey. Chess and the two puzzle games have no clock, so they carry on.
 
 ## Architecture
 
@@ -110,6 +127,9 @@ arcade-trio/
 │   ├── _headers                # Security headers for directly served assets
 │   ├── js/
 │   │   ├── app.js              # Router, game loader, shared top bar
+│   │   ├── room.js             # Room controls, proximity prompts and challenge lifecycle
+│   │   ├── roomMotion.js, sparkRush.js   # Movement, bounds, pickups and scoring
+│   │   ├── roomCamera.js, roomArt.js, roomPilot.js  # Perspective, scenery and robot
 │   │   ├── hub.js              # Cabinets, records and token tray
 │   │   ├── attract.js, bots.js, demoScripts.js  # Live cabinet demos and what drives them
 │   │   ├── stage.js            # Frame shared by the four newer games: sizing, loop, pause, keys, results
@@ -122,7 +142,7 @@ arcade-trio/
 │   │   └── storage.js, persist.js         # localStorage records and safe read/write
 │   ├── audio/                  # Songs, effects and their licence notices (built from ../audio)
 │   ├── fonts/                  # Bungee and Barlow Semi Condensed (SIL OFL, licences included)
-│   ├── styles/                 # hub.css (theme, hub, settings) and stage.css (newer games)
+│   ├── styles/                 # room.css, hub.css (theme, hub, settings) and stage.css (newer games)
 │   └── games/
 │       ├── tetris/             # tetrisEngine.js, tetrisView.js, tetrisArt.js, tetris.css
 │       ├── alien-shooter/      # alienEngine.js, alienView.js, alienArt.js, alien.css
@@ -136,16 +156,18 @@ arcade-trio/
 ├── src/
 │   └── worker.js               # Cloudflare Worker: /api/health, /api/games, 404 API, SPA fallback + headers
 ├── tests/
-│   ├── unit/                   # 128 Node tests: every engine, level and solver, settings, storage, audio, demos and catalogue
+│   ├── unit/                   # Room movement, projection, Spark Rush, engines, levels, settings, storage and audio
 │   ├── worker.test.js          # 11 Worker route & security-header tests
-│   ├── e2e.mjs                 # Modular Playwright Chromium E2E runner against live wrangler dev (61 scenarios)
-│   └── e2e/                    # platform.e2e.mjs, tetris.e2e.mjs, alien.e2e.mjs, chess.e2e.mjs,
+│   ├── e2e.mjs                 # Modular Playwright Chromium E2E runner against live wrangler dev
+│   └── e2e/                    # platform.e2e.mjs, room.e2e.mjs, tetris.e2e.mjs, alien.e2e.mjs, chess.e2e.mjs,
 │                               # action.e2e.mjs, puzzles.e2e.mjs, audio.e2e.mjs, regressions.e2e.mjs
 ├── wrangler.jsonc              # Cloudflare Workers config
 └── package.json
 ```
 
 Each game strictly separates pure, testable simulation logic (`*Engine.js`, `chessAI.js`) from DOM/Canvas rendering (`*View.js`).
+
+The room uses a fixed perspective camera. Canvas draws the scenery from 3D coordinates at startup and on resize. CSS projects each live game demo onto its cabinet glass. A separate canvas draws the robot as it moves. The same camera maps floor taps back into the walkable area. This works without WebGL or a frontend build step.
 
 ### Worker Routes
 
@@ -177,9 +199,10 @@ Open `http://127.0.0.1:8787`.
 
 ```bash
 cd arcade-trio
-npm run test:unit     # 128 unit/mock tests
+npm run test:unit     # 146 unit/mock tests
 npm run test:worker   # 11 Worker route & security-header tests
-npm run test:e2e      # 61 Playwright Chromium E2E scenarios against live wrangler dev
+npm run test:e2e      # 73 Playwright Chromium E2E scenarios against live wrangler dev
+node tests/e2e.mjs room action  # Focus on the arcade, Spark Rush, Tidewall and Glide Hockey
 npm test              # Runs unit, worker, and E2E suites sequentially
 ```
 
@@ -189,7 +212,7 @@ Verify Cloudflare Workers bundling without deploying:
 ./node_modules/.bin/wrangler deploy --dry-run
 ```
 
-If using a preinstalled Chromium binary for Playwright E2E, set `CHROMIUM_PATH` (and `LD_LIBRARY_PATH` if needed) before running `npm run test:e2e`. The modular E2E suite (`tests/e2e.mjs` + `tests/e2e/{platform,tetris,alien,chess,action,puzzles,audio,regressions}.e2e.mjs`) starts a live local Wrangler server on an OS-assigned port, waits for readiness from its spawned child process, and covers desktop (`1280×800`), emulated touch mobile portrait (`390×844`) and landscape (`844×390`), accessibility, storage recovery, module retry/XSS safety, animation-loop/interval leak checks, and live `wrangler dev` routes; mobile checks use Chromium touch emulation rather than physical-device certification.
+If using a preinstalled Chromium binary for Playwright E2E, set `CHROMIUM_PATH` (and `LD_LIBRARY_PATH` if needed) before running `npm run test:e2e`. The modular E2E suite starts a live local Wrangler server on an OS-assigned port and waits for readiness from its spawned child process. It covers desktop (`1280×800`), emulated touch mobile portrait (`390×844`) and landscape (`844×390`), accessibility, storage recovery, module retries, XSS safety, animation-loop and interval leaks, and live `wrangler dev` routes. Physical phones and Safari need separate checks.
 
 **Earlier verification (24 December 2026).** The counts in this section describe the suites before the UX update. The authoring-agent report for revision `e9eacd89d61a77d8f8587640d2c79212e5757b73` records successful clean verification on gpu-a240 (Chrome for Testing 159.0.8154.6, Wrangler 4.177.0): 41/41 unit tests, 11/11 Worker mocks, dry-run bundling, and 17/17 Chromium E2E scenarios. This is historical reported evidence for that revision, not an independent browser replay of the subsequent review fixes.
 
