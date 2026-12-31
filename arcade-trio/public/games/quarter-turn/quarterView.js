@@ -1,3 +1,4 @@
+import { puzzleLevel, puzzleProgress } from "../../js/voyage.js";
 import { createCoach } from "../../js/coach.js";
 import { createLevelPicker } from "../../js/levels.js";
 import { createStage } from "../../js/stage.js";
@@ -10,7 +11,7 @@ const DRAG_PX = 42;
 const PAD = [["left", "↖", "up and left"], ["up", "↗", "up and right"], ["down", "↙", "down and left"], ["right", "↘", "down and right"]];
 
 export function mount(container, ctx = {}) {
-  const { sound, storage, settings, tokens } = ctx;
+  const { sound, storage, settings, tokens, mission } = ctx;
   const engine = new QuarterEngine(LEVELS[0]);
   const scene = createScene(engine);
   let plan = [];
@@ -63,7 +64,7 @@ export function mount(container, ctx = {}) {
       { id: "quarter-walk", keys: "Click pale stone to walk there", touch: "Tap pale stone, or use the arrows, to walk" }
     ]
   }) : null;
-  const picker = createLevelPicker(stage.$('[data-role="levels"]'), {
+  const picker = !mission && createLevelPicker(stage.$('[data-role="levels"]'), {
     levels: LEVELS, solved: saved, slotKey: "arcade-trio:quarter-turn:v1", onPick: open
   });
 
@@ -85,6 +86,7 @@ export function mount(container, ctx = {}) {
   }
 
   function sync() {
+    if (mission) puzzleProgress(mission, engine.turns);
     const best = saved()[engine.level.id];
     const total = engine.lamps.length;
     const lit = engine.lamps.filter((_, i) => engine.lit & (1 << i)).length;
@@ -117,6 +119,7 @@ export function mount(container, ctx = {}) {
   }
 
   function finish() {
+    if (mission) return puzzleProgress(mission, engine.turns, true);
     storage?.recordLevel?.("quarterTurn", engine.level.id, engine.turns);
     ctx.onStatsChange?.();
     picker.sync();
@@ -203,7 +206,7 @@ export function mount(container, ctx = {}) {
   });
   stage.listen(stage.canvas, "pointercancel", () => { press = null; });
 
-  open(picker.level);
+  open(mission ? puzzleLevel(mission, LEVELS) : picker.level);
   stage.start(frame);
   return {
     /** No clock to stop, but a walk in progress must not carry on behind Settings. */

@@ -39,6 +39,7 @@ export class HockeyEngine {
     this.boosts = 0;
     this.score = [0, 0];
     this.winner = null;
+    this.winScore = WIN_SCORE;
     this.longestRally = 0;
     this.events = [];
     this.brain = { timer: 0, x: TABLE.w / 2, y: 90 };
@@ -233,9 +234,9 @@ export class HockeyEngine {
 
   score_(side) {
     const points = this.hot ? 2 : 1;
-    this.score[side] = Math.min(WIN_SCORE, this.score[side] + points);
+    this.score[side] = Math.min(this.winScore, this.score[side] + points);
     this.events.push({ type: "goal", side, points, rally: this.rally });
-    if (this.score[side] >= WIN_SCORE) {
+    if (this.score[side] >= this.winScore) {
       this.winner = side;
       this.events.push({ type: "win", side });
       return;

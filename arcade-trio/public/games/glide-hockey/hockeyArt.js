@@ -1,4 +1,4 @@
-import { GATE_WIDTH, HOT_RALLY, TABLE } from "./hockeyEngine.js";
+import { GATE_WIDTH, HOT_RALLY, TABLE, WIN_SCORE } from "./hockeyEngine.js";
 
 /** A pub table after closing: plum felt, brass rails, two turned-wood strikers. */
 const INK = Object.freeze({
@@ -17,7 +17,7 @@ function disc(g, x, y, r, fill) {
   g.fill();
 }
 
-export function drawTable(g, { score, hot, clock, flash }) {
+export function drawTable(g, { score, hot, clock, flash, winScore = WIN_SCORE }) {
   const { w, h, goal } = TABLE;
   g.fillStyle = INK.wood;
   g.fillRect(-RAIL, -RAIL, w + RAIL * 2, h + RAIL * 2);
@@ -66,9 +66,9 @@ export function drawTable(g, { score, hot, clock, flash }) {
     g.fillStyle = flash > 0 && flash > Math.abs(Math.sin(clock * 20)) ? INK.bone : SIDES[side].face;
     g.fillRect(w / 2 - goal / 2, side === 0 ? h : -5, goal, 5);
   }
-  // Score pegs along the rail, like a cribbage board: seven holes a side.
+  // One hole per point needed to win this match.
   for (const side of [0, 1]) {
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < winScore; i += 1) {
       const y = side === 0 ? h / 2 + 44 + i * 34 : h / 2 - 44 - i * 34;
       disc(g, -17, y, 6, "#0b0610");
       if (i < score[side]) disc(g, -17, y, 6, SIDES[side].face);

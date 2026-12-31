@@ -8,6 +8,7 @@ import {
 import { createStars, drawActors, drawBlast, drawSpace } from "./alienArt.js";
 import { hasSystemModifier, releasePointerFocus } from "../../js/input.js";
 import { createCoach } from "../../js/coach.js";
+import { patrolWon, setupPatrol } from "../../js/voyage.js";
 
 const SIGN_FONT = 'Bungee, "Arial Black", sans-serif';
 const TEXT_FONT = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
@@ -56,6 +57,8 @@ export function mount(container, ctx = {}) {
   const engine = new AlienEngine({ autoStart: true });
   engine.highScore = persistedHighScore;
   engine.bestWave = Math.max(1, persistedBestWave);
+  const { mission } = ctx;
+  if (mission) setupPatrol(engine, mission);
 
   const root = document.createElement("div");
   root.className = "alien-view";
@@ -273,7 +276,12 @@ export function mount(container, ctx = {}) {
   }
 
   function processEvents(state) {
+    if (mission) mission.progress(`Wave ${state.wave} · ${state.enemies.length} left`, `Wave ${state.wave}`);
     for (const ev of engine.drainEvents()) {
+      if (mission) {
+        if (ev.type === "gameover") mission.finish(false, "The signal faded. Watch the firing lines and move between bursts.");
+        if (patrolWon(mission.index, ev)) mission.finish(true);
+      }
       if (ev.type === "shoot") {
         coach?.done("alien-fire");
         const now = performance.now();
@@ -534,6 +542,7 @@ export function mount(container, ctx = {}) {
     gameoverDelay = 0;
     scroll = 0;
     engine.restart();
+    if (mission) setupPatrol(engine, mission);
     playSfx("click");
     syncHud(engine.getState());
   }
@@ -683,7 +692,7 @@ export function mount(container, ctx = {}) {
         timeEase = Math.min(1, timeEase + dt / RESUME_EASE_S);
         const scaled = dt * (0.25 + 0.75 * timeEase);
         scroll += scaled;
-        engine.update(scaled);
+        engine.update(scaled * (mission ? [0.7, 1, 1.2][mission.pace] : 1));
       }
       advanceFeedback(dt);
     }

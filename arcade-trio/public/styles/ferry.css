@@ -1,0 +1,105 @@
+.bar-btn[data-story] {
+  background: #192f74;
+  border-color: #728eee;
+  color: #e3fa89;
+  white-space: nowrap;
+}
+.bar-btn[data-story]:hover { background: #2e4fae; }
+.room-footer [data-story] { position: absolute; left: 0; }
+.is-rushing [data-story], [data-story] span { display: none; }
+@media (min-width: 1050px) {
+  .room-footer [data-story] span { display: inline; }
+}
+@media (max-width: 700px) {
+  .room-footer [data-story] { position: static; order: -1; }
+  .room-near { gap: 4px; }
+  .room-touch-hint { font-size: 14px; }
+}
+
+.ferry-hud {
+  text-align: center;
+  background: #142757;
+  color: #fff3da;
+  padding: 5px 8px;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.ferry-hud b, .ferry-progress { color: #daff78; margin: 0 10px; }
+[data-voyage] :is(.tetris-modes, .level-grid, .stage-segments, .switcher-nav) { display: none; }
+[data-voyage] .game-topbar { padding-bottom: 6px; }
+.ferry {
+  --lime: #dfff78;
+  background: #091944;
+  color: #fff2d9;
+  width: min(790px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  border: 1px solid #6489cc;
+  border-radius: 15px;
+  box-shadow: 0 16px 80px #0009;
+  overscroll-behavior: contain;
+}
+.ferry::backdrop { background: #010818cf; backdrop-filter: blur(6px); }
+.ferry header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 34px 28px;
+  background: linear-gradient(115deg, #152576 15%, #224fec 77%);
+  border-bottom: 3px solid #7497fd;
+}
+.ferry-art { position: absolute; z-index: -1; right: 0; bottom: -1px; height: 100%; }
+.ferry small { color: var(--lime); font-size: 15px; font-weight: bold; letter-spacing: .09em; text-transform: uppercase; }
+.ferry h2 { font: clamp(26px, 5vw, 43px)/1.18 var(--font-sign); text-shadow: 3px 4px #091944; }
+.ferry button {
+  min-height: 42px;
+  color: #eaf2ff;
+  background: #152b5d;
+  border: 1px solid #395491;
+  border-radius: 7px;
+  font: bold 17px/1.1 var(--font-sans);
+  padding: 7px 12px;
+}
+.ferry button:hover { border-color: #dfff78; }
+.ferry button[aria-pressed=true] { background: #2c55d5; border-color: #83b3ff; color: white; }
+.ferry header button { position: absolute; top: 10px; right: 10px; width: 42px; font-size: 25px; background: #081443dd; }
+.ferry-intro { background: #102356; padding: 12px 26px; }
+.ferry-body { display: grid; grid-template-columns: 29% 1fr; gap: 26px; padding: 22px 26px 26px; }
+.ferry nav { display: flex; flex-direction: column; gap: 6px; }
+.ferry nav button { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ferry nav span { font-size: 14px; color: #c6d7ff; }
+.ferry-options { display: flex; gap: 6px; }
+.ferry-options button { flex: 1; padding-inline: 4px; }
+.ferry h3 { margin: 14px 0 6px; font: 24px/1.2 var(--font-sign); }
+.ferry h3 small { margin-left: 12px; font: bold 15px var(--font-sans); }
+.ferry p { line-height: 1.33; }
+.ferry strong { display: block; color: #ffab86; margin: 9px 0 16px; font-size: 19px; }
+.ferry-rule { margin: 8px 0 16px; color: #c2d9ff; }
+.ferry-memory { margin-top: 6px; color: #dfff9c; }
+.ferry-radio {
+  background: repeating-linear-gradient(0deg, #051430 0 2px, #0b1c3d 2px 4px);
+  border-left: 4px solid #dfff78;
+  padding: 12px 16px;
+  margin: 0 24px 24px;
+}
+.ferry [data-result] .ferry-radio { margin: 16px 0; }
+.ferry .ferry-radio p, .ferry [data-result] .ferry-radio p { margin: 4px 0 0; color: #b8eaff; font-size: 18px; }
+.ferry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ferry-actions button:first-child { flex: 1; color: #102356; background: var(--lime); font: 16px var(--font-sign); min-height: 48px; }
+.ferry-actions button:first-child:hover { background: #f1ffbd; }
+.ferry [data-result] { padding: 24px; }
+.ferry [data-result] p { margin: 14px 0 20px; font-size: 20px; }
+@media (max-width: 680px) {
+  .ferry header { padding: 17px 12px 28px; }
+  .ferry-art { height: 82px; right: -15px; }
+  .ferry header div { text-shadow: 1px 1px 3px #07142e; }
+  .ferry h2 { max-width: 170px; }
+  .ferry-body { grid-template-columns: 1fr; padding: 12px; gap: 14px; }
+  .ferry-intro { padding: 9px 12px; font-size: 16px; }
+  .ferry nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .ferry nav button { flex-direction: column; justify-content: center; gap: 1px; font-size: 15px; padding: 4px 1px; }
+  .ferry nav span { font-size: 12px; }
+  .ferry [data-result] { padding: 14px; }
+  .ferry-hud { font-size: 14px; }
+}

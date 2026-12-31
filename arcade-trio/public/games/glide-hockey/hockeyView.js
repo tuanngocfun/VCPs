@@ -1,4 +1,5 @@
 import { createCoach } from "../../js/coach.js";
+import { setupMatch } from "../../js/voyage.js";
 import { createStage } from "../../js/stage.js";
 import { HockeyEngine, LEVELS, TABLE } from "./hockeyEngine.js";
 import { HOCKEY_INK, RAIL, SIDE_COLORS, burst, drawGate, drawMallet, drawPuck, drawSparks, drawTable } from "./hockeyArt.js";
@@ -25,6 +26,9 @@ export function mount(container, ctx = {}) {
   let resultDelay = 0;
   let level = "medium";
   let mode = "solo";
+  const { mission } = ctx;
+  const rival = mission && ["Pip", "Kit", "Sol"][mission.index];
+  if (mission) level = setupMatch(engine, mission);
 
   // On a wide screen the table lies on its side and you play from the left.
   const wide = () => innerWidth > 760;
@@ -62,7 +66,7 @@ export function mount(container, ctx = {}) {
       </div>
       <p class="hockey-note">
         <span id="hockey-boost-rule" hidden>Shoot through the moving gate for a speed boost.</span>
-        First to 7. Eight hits unlock double goals.
+        First to ${engine.winScore}. Eight hits unlock double goals.
         <span class="hockey-boosts" hidden>Boosts <strong data-role="boosts">0</strong></span>
       </p>
       <div class="stage-segments" role="group" aria-label="Players">
@@ -80,7 +84,8 @@ export function mount(container, ctx = {}) {
   function begin(nextMode = mode, nextLevel = level, overdrive = engine.overdrive) {
     mode = nextMode;
     level = nextLevel;
-    engine.restart({ mode, level, overdrive });
+    if (mission) level = setupMatch(engine, mission);
+    else engine.restart({ mode, level, overdrive });
     trail = [];
     sparks = [];
     trauma = flash = hitstop = 0;
@@ -102,7 +107,7 @@ export function mount(container, ctx = {}) {
     stage.$(".hockey-boosts").hidden = !engine.overdrive;
     stage.$('[data-role="levels"]').hidden = mode !== "solo";
     stage.show("name-0", mode === "solo" ? "You" : "Player one");
-    stage.show("name-1", mode === "solo" ? `AI, ${TITLE[level]}` : "Player two");
+    stage.show("name-1", rival || (mode === "solo" ? `AI, ${TITLE[level]}` : "Player two"));
   }
 
   /** Screen position to table position, undoing the sideways layout. */
@@ -191,8 +196,12 @@ export function mount(container, ctx = {}) {
         trail = [];
         callout = { text: "Held too long", sub: "The puck changes sides", life: 1.3 };
       } else if (event.type === "win") {
-        settleMatch();
-        resultDelay = 0.8;
+        if (mission) {
+          mission.finish(engine.winner === 0, `${rival} wins ${engine.score[1]}–${engine.score[0]}. ${mission.hint}`);
+        } else {
+          settleMatch();
+          resultDelay = 0.8;
+        }
       }
     }
   }
@@ -225,9 +234,11 @@ export function mount(container, ctx = {}) {
     if (hitstop > 0) hitstop -= dt;
     else {
       steerByKeys(dt);
-      engine.update(dt);
+      engine.update(dt * (mission ? [0.75, 1, 1.18][mission.pace] : 1));
     }
     handleEvents();
+    // The scoreboard already announces each goal.
+    if (mission) mission.progress(engine.score.join(" – "), "");
     if (dt > 0) {
       trail.push({ x: engine.puck.x, y: engine.puck.y });
       if (trail.length > 11) trail.shift();
@@ -261,7 +272,7 @@ export function mount(container, ctx = {}) {
     } else {
       g.translate(RAIL, RAIL);
     }
-    drawTable(g, { score: engine.score, hot: engine.hot, clock, flash: settings?.get("reduceFlashes") ? 0 : flash });
+    drawTable(g, { score: engine.score, winScore: engine.winScore, hot: engine.hot, clock, flash: settings?.get("reduceFlashes") ? 0 : flash });
     if (engine.overdrive) drawGate(g, engine.gateX());
     engine.mallets.forEach((mallet, side) => drawMallet(g, mallet, side));
     drawPuck(g, engine.puck, settings?.get("reduceMotion") ? [] : trail, engine.rally, engine.boosted);

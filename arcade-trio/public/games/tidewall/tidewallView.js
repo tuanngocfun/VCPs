@@ -1,3 +1,4 @@
+import { setupWall } from "../../js/voyage.js";
 import { createCoach } from "../../js/coach.js";
 import { createStage } from "../../js/stage.js";
 import { TidewallEngine } from "./tidewallEngine.js";
@@ -11,6 +12,8 @@ const CAUSES = { tide: "The tide caught you", "missed-turn": "You ran off the co
 export function mount(container, ctx = {}) {
   const { sound, storage, settings, tokens } = ctx;
   const engine = new TidewallEngine();
+  const { mission } = ctx;
+  if (mission) setupWall(engine, mission.index, mission.pace);
   const course = createCourse();
   let camera = null;
   let started = false;
@@ -72,6 +75,7 @@ export function mount(container, ctx = {}) {
   function restart() {
     record();
     engine.restart();
+    if (mission) setupWall(engine, mission.index, mission.pace);
     course.reset();
     camera = null;
     started = true;
@@ -119,7 +123,7 @@ export function mount(container, ctx = {}) {
       } else if (event.type === "over") {
         sound?.play("splash");
         sound?.play("gameover");
-        resultDelay = 0.9;
+        if (!mission) resultDelay = 0.9;
         splash = 0.001;
       }
     }
@@ -145,7 +149,19 @@ export function mount(container, ctx = {}) {
       camera.follow(course, engine.s, engine.x, 0, true);
     }
     clock += dt;
-    if (started) engine.update(dt);
+    if (started) {
+      const corner = mission?.pace === 0 && engine.cornerAhead();
+      if (corner && !corner.ready) engine.steer(corner.dir);
+      engine.update(dt * (mission ? [0.72, 1, 1.25][mission.pace] : 1));
+    }
+    if (mission) {
+      const milestone = Math.floor(engine.s / 50) * 50;
+      mission.progress(`${Math.floor(engine.s)} m · ${engine.floats} floats`, milestone ? milestone + " metres" : "");
+      if (engine.status === "over") mission.finish(false, CAUSES[engine.cause] + ". " + mission.hint);
+      else if (engine.s >= [110, 180, 260][mission.index]) {
+        mission.finish(mission.index !== 1 || engine.floats >= 3, "Pick up three floats along the middle lane.");
+      }
+    }
     handleEvents();
     course.sync(engine.corners);
     if (!paused) camera.follow(course, engine.s, engine.x, dt);

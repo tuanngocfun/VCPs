@@ -352,6 +352,15 @@ function machine(g, camera, cab, title, button) {
   g.restore();
   const [ix,iy]=p(0,0.375,0.6);
   stencil(g,ix,iy,r*0.025,icon,paint);
+  // The coin door remembers the best crossing for each of the three stages.
+  for (const [i, mark] of Array.from(button.dataset.stamps || "").entries()) {
+    const colour = ["#64edff", "#dfff78", "#ff9074"][mark];
+    if (!colour) continue;
+    const x = (i - 1) * 0.2;
+    dot(x,0.55,0.62,0.093,colour + "55",1);
+    dot(x,0.55,0.62,0.058,colour,1);
+    dot(x,0.55,0.62,0.025,"#ffffff",1);
+  }
 
   const vertices = [...edge(-0.9), ...edge(0.9)];
   const xs = vertices.map(([u])=>u), ys = vertices.map(([,v])=>v);

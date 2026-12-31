@@ -4,6 +4,7 @@ import { createBrain } from "./chessBrain.js";
 import { createSaveSlot, slimMove, toPgn } from "./chessSave.js";
 import { createCoach } from "../../js/coach.js";
 import { hasSystemModifier } from "../../js/input.js";
+import { TACTICS } from "../../js/voyage.js";
 
 const AI_PAUSE_MS = 320;
 const SLIDE_MS = 170;
@@ -64,9 +65,15 @@ export function mount(container, ctx = {}) {
 
   const settings = ctx.settings || null;
   const tokens = ctx.tokens || null;
-  const engine = new ChessEngine();
-  const brain = createBrain();
-  const saveSlot = createSaveSlot();
+  const mission = ctx.mission;
+  const [fen, script] = mission ? TACTICS[mission.index] : [];
+  const line = script?.split(" ");
+  const allowance = mission && [Infinity, 3, 1][mission.pace];
+  let guesses = allowance;
+  let finished = false;
+  const engine = new ChessEngine(fen);
+  const brain = mission ? null : createBrain();
+  const saveSlot = mission ? null : createSaveSlot();
 
   let unmounted = false;
   let aiTimerId = null;
@@ -75,7 +82,7 @@ export function mount(container, ctx = {}) {
   let aiThinking = false;
 
   // Game configuration
-  let mode = "ai";           // "ai" | "local"
+  let mode = mission ? "local" : "ai";
   let difficulty = "medium"; // "easy" | "medium" | "hard" | "expert"
   let humanColor = "w";      // "w" | "b"
   let flipped = false;
@@ -118,7 +125,7 @@ export function mount(container, ctx = {}) {
     }
     aiThinking = false;
     hintPending = false;
-    brain.cancel();
+    brain?.cancel();
   }
 
   function getAIColor() {
@@ -126,6 +133,7 @@ export function mount(container, ctx = {}) {
   }
 
   function isHumanTurn() {
+    if (mission) return !finished && engine.getTurn() === "w";
     if (mode === "local") return true;
     return engine.getTurn() === humanColor;
   }
@@ -212,6 +220,11 @@ export function mount(container, ctx = {}) {
   buildShell();
 
   const root = container.querySelector(".chess-view");
+  if (mission) {
+    root.querySelectorAll(".chess-actions, .chess-setup, .chess-result, [data-action=copy-pgn], [data-testid=chess-record]")
+      .forEach(el => el.remove());
+    root.querySelector(".chess-panel").setAttribute("aria-label", "Tactic and move history");
+  }
   const boardEl = root.querySelector('[data-testid="chess-board"]');
   const statusEl = root.querySelector('[data-testid="chess-status"]');
   const movesEl = root.querySelector('[data-testid="chess-moves"]');
@@ -234,7 +247,7 @@ export function mount(container, ctx = {}) {
   const resultEl = root.querySelector('[data-testid="chess-result"]');
   const autoFlipGroupEl = root.querySelector('[data-role="autoflip-group"]');
   const autoFlipEl = root.querySelector('[data-role="autoflip"]');
-  const coach = settings ? createCoach(root.querySelector(".chess-board-frame"), {
+  const coach = settings && !mission ? createCoach(root.querySelector(".chess-board-frame"), {
     settings,
     steps: [
       { id: "chess-move", keys: "Click a piece, or drag it", touch: "Tap a piece, or drag it" },
@@ -282,9 +295,14 @@ export function mount(container, ctx = {}) {
     pendingPromotion = null;
     cardDismissed = false;
     handleMoveSound(played, status);
-    recordOutcomeIfNeeded(status);
-    awardTokens(played, status);
-    persistGame();
+    if (mission) {
+      if (status.turn === "w") showPosition();
+      else if (!status.isCheckmate) mission.progress("Black replies…");
+    } else {
+      recordOutcomeIfNeeded(status);
+      awardTokens(played, status);
+      persistGame();
+    }
     if (mode === "local" && autoFlip && !status.isGameOver) flipped = engine.getTurn() === "b";
     sound?.setIntensity?.(status.isGameOver ? 0 : status.inCheck ? 0.8 : Math.min(0.7, engine.getHistory().length / 50));
     render();
@@ -654,13 +672,15 @@ export function mount(container, ctx = {}) {
   function render() {
     if (unmounted) return;
     const status = engine.getStatus();
-    renderRecord();
+    if (!mission) {
+      renderRecord();
+      renderControls(status);
+      renderResult(status);
+    }
     renderPlayerBars(status);
     renderStatus(status);
-    renderControls(status);
     renderBoard(status);
     renderMoves();
-    renderResult(status);
     renderPromotionModal();
   }
 
@@ -728,9 +748,55 @@ export function mount(container, ctx = {}) {
     legalTargets = [];
   }
 
+  function showPosition(miss = "") {
+    const ply = engine.getHistory().length;
+    const move = line[ply];
+    const remaining = (line.length - ply + 1) / 2;
+    hint = mission.pace === 0 ? { from: move.slice(0, 2), to: move.slice(2) } : null;
+    const detail = hint ? `Try ${hint.from} → ${hint.to}` : `${guesses} ${guesses === 1 ? "guess" : "guesses"} left`;
+    mission.progress(`${miss}Mate in ${remaining} · ${detail}`);
+  }
+
+  // Every scripted Black turn has a single legal reply. Judge the actual
+  // board for checkmate, even if the player finds a different finish.
+  function resolveTactic(played) {
+    const ply = engine.getHistory().length - 1;
+    if (!played.checkmate && played.from + played.to !== line[ply]) {
+      engine.undo();
+      clearSelection();
+      pendingPromotion = null;
+      guesses -= 1;
+      finished = guesses === 0;
+      playSound("warn");
+      render();
+      if (finished) mission.finish(false, `${played.san} lets Black escape. Try the position again.`);
+      else showPosition(`${played.san} misses. `);
+      return;
+    }
+
+    afterMove(played);
+    if (played.checkmate) {
+      finished = true;
+      mission.finish(true, "Checkmate.");
+      return;
+    }
+    const reply = line[ply + 1];
+    aiTimerId = setTimeout(() => {
+      aiTimerId = null;
+      if (unmounted) return;
+      guesses = allowance;
+      afterMove(engine.makeMove(reply.slice(0, 2), reply.slice(2)));
+    }, AI_PAUSE_MS);
+  }
+
   function executeHumanMove(from, to, promotion) {
+    if (mission && !isHumanTurn()) return false;
     const played = engine.makeMove(from, to, promotion);
     if (!played) return false;
+    if (mission) {
+      resolveTactic(played);
+      return true;
+    }
     // A hint still being worked out was for the position before this move.
     if (hintPending) cancelPendingAI();
     if (mode === "local") casualGame = true;
@@ -1074,19 +1140,20 @@ export function mount(container, ctx = {}) {
   window.addEventListener("pointermove", onPointerMove, { passive: false });
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
-  autoFlipEl.addEventListener("change", onAutoFlipChange);
+  autoFlipEl?.addEventListener("change", onAutoFlipChange);
   document.addEventListener("keydown", onKeyDown);
 
-  restoreGame();
+  if (mission) showPosition();
+  else restoreGame();
   render();
-  scheduleAIIfNeeded();
+  if (!mission) scheduleAIIfNeeded();
 
   return {
     unmount() {
       unmounted = true;
       cancelPendingAI();
       clearTimeout(pgnTimerId);
-      brain.destroy();
+      brain?.destroy();
       coach?.destroy();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", endDrag);

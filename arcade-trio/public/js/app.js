@@ -8,6 +8,7 @@ import { createToaster } from "./toast.js";
 import { formatStatsBadge, renderHubHtml } from "./hub.js";
 import { createWalker } from "./roomMotion.js";
 import { mountRoom, renderRoom } from "./room.js";
+import { createFerry } from "./ferryPanel.js";
 
 const GAME_CATALOG = [
   {
@@ -171,6 +172,18 @@ function createApp() {
   let navToken = 0;
   let stopAttract = null;
   const moduleRetryVersions = new Map();
+  function showStamps() {
+    for (const cabinet of root.querySelectorAll("[data-cabinet]")) {
+      cabinet.dataset.stamps = ferry.stamps(cabinet.dataset.cabinet);
+    }
+    room?.redraw();
+  }
+  const ferry = createFerry({
+    games: GAME_CATALOG, sound, onProgress: showStamps,
+    pause() { room?.stop(); activeModule?.pause?.(); },
+    play: (id, run) => openGame(id, { pushState: true, run }),
+    exit: () => goToHub({ pushState: true })
+  });
 
   const MUTE_BUTTON = {
     on: { icon: ICON_SOUND_ON, text: "Sound On", label: "Mute sound" },
@@ -190,6 +203,11 @@ function createApp() {
   }
 
   function bindBarButtons() {
+    const host = root.querySelector(".room-footer, .topbar-left, .hub-header-actions");
+    host?.insertAdjacentHTML("beforeend", '<button class="bar-btn" data-story aria-haspopup="dialog">Story<span> · Last Ferry</span></button>');
+    host?.querySelector("[data-story]").addEventListener("click", () => {
+      ferry.open(activeGameId || root.querySelector("[data-room]")?.dataset.near);
+    });
     root.querySelector('[data-action="toggle-mute"]')?.addEventListener("click", (event) => {
       // This press may have woken the audio already; it must not also mute it.
       if (soundPress?.status === "locked") sound.unlock();
@@ -243,6 +261,7 @@ function createApp() {
   }
 
   function leaveCurrentScreen() {
+    ferry.close();
     room?.unmount();
     room = null;
     stopAttract?.();
@@ -292,10 +311,11 @@ function createApp() {
       settingsButton: renderSettingsButton()
     });
     if (inRoom) {
+      showStamps();
       room = mountRoom(root, {
         games: GAME_CATALOG, walker, stats, sound, launch,
         still: settings.get("reduceMotion"),
-        isPaused: () => settingsPanel.isOpen()
+        isPaused: () => settingsPanel.isOpen() || ferry.isOpen()
       });
       root.querySelector("[data-action=games]").addEventListener("click", () => switchHubView(false));
       root.querySelector("[data-action=tokens]").addEventListener("click", () => switchHubView(false, true));
@@ -322,7 +342,7 @@ function createApp() {
     sound.startMusic("hub");
   }
 
-  function renderGameShell(game) {
+  function renderGameShell(game, run) {
     screen = "game";
     activeGameId = game.id;
 
@@ -339,7 +359,7 @@ function createApp() {
     }).join("");
 
     root.innerHTML = `
-      <section class="game-screen" data-screen="game" data-active-game="${game.id}" aria-label="${game.title} game view">
+      <section class="game-screen" ${run ? 'data-voyage="' + run.stage.key + '"' : ""} data-screen="game" data-active-game="${game.id}" aria-label="${game.title} game view">
         <header class="game-topbar">
           <div class="topbar-left">
             <button type="button" class="back-hub-btn" data-action="back-hub"><span aria-hidden="true">←</span> Arcade</button>
@@ -351,6 +371,7 @@ function createApp() {
             ${renderMuteButton()}${renderSettingsButton()}
           </div>
         </header>
+        ${run ? '<div class="ferry-hud"></div>' : ""}
         <main class="game-stage" data-game-container>
           <div class="game-status-panel" role="status">
             <h2>Loading ${game.title}…</h2>
@@ -381,7 +402,7 @@ function createApp() {
     bindBarButtons();
   }
 
-  function renderGameError(container, game, err) {
+  function renderGameError(container, game, err, run) {
     const safeMessage = err?.message ? String(err.message) : "Unable to load game module.";
     container.innerHTML = `
       <div class="game-status-panel is-error" role="alert">
@@ -397,7 +418,7 @@ function createApp() {
     container.querySelector("[data-error-message]").textContent = safeMessage;
     container.querySelector('[data-error-action="retry"]')?.addEventListener("click", () => {
       sound.play("click");
-      openGame(game.id, { pushState: false });
+      openGame(game.id, { pushState: false, run });
     });
     container.querySelector('[data-error-action="reload"]')?.addEventListener("click", () => {
       // Retrying the entry module cannot clear a failed nested import cached
@@ -420,7 +441,7 @@ function createApp() {
     renderHub();
   }
 
-  async function openGame(gameId, { pushState = false } = {}) {
+  async function openGame(gameId, { pushState = false, run } = {}) {
     const game = GAME_BY_ID.get(gameId);
     if (!game) {
       goToHub({ pushState: false });
@@ -435,7 +456,7 @@ function createApp() {
     }
 
     document.title = `${game.title} — After Hours Arcade`;
-    renderGameShell(game);
+    renderGameShell(game, run);
 
     const container = root.querySelector("[data-game-container]");
     if (!container) return;
@@ -454,23 +475,24 @@ function createApp() {
       container.innerHTML = "";
       const ctx = {
         sound,
-        storage,
+        mission: run && ferry.start(run, root.querySelector(".ferry-hud")),
+        storage: run ? null : storage,
         settings,
-        tokens,
+        tokens: run ? null : tokens,
         onStatsChange() {
           updateHubStatsBadges();
         }
       };
       activeModule = mod.mount(container, ctx) ?? null;
       // Settings may have been opened while the game was still loading.
-      if (settingsPanel.isOpen()) activeModule?.pause?.();
+      if (settingsPanel.isOpen() || ferry.isOpen()) activeModule?.pause?.();
       sound.startMusic(game.music);
     } catch (err) {
       if (token !== navToken) return;
       moduleRetryVersions.set(game.id, retryVersion + 1);
       activeModule = null;
       console.error(`Failed to load ${game.id}:`, err);
-      renderGameError(container, game, err);
+      renderGameError(container, game, err, run);
     }
   }
 
