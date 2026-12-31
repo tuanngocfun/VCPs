@@ -4,7 +4,7 @@
 
 A 160-template classifier got **955 additional test digits right** on the same MNIST split. It fixed 1,204 errors and lost 249 correct answers. Its median training and prediction time was 17.1 times the original. The class with the largest improvement was 5, from 611 to 786 correct among 892 cases. All 10 classes had more correct answers. This is a controlled scaling exercise on one split and one initialization order.
 
-## Every timed run
+## Every timed run in the first comparison
 
 Each column is one fresh native process in milliseconds, including stream I/O, training, prediction, process startup and the work meter. Within each round the starting model rotates. All launches produced the same model and predictions for their respective configurations. Every model byte and prediction agreed with the independent NumPy reference.
 
@@ -71,6 +71,8 @@ Every complete output had 135,440 expected bytes. After a strict refusal the exp
 [All 12 outcomes](hosted-4/budget.log) · [Output sizes, digests, durations and diagnostics](hosted-4/budget.json) · [Four-column loop](../../native/limits/four.lsh.in)
 
 ## Local replication and complete native output
+
+[Job status and memory accounting](local/slurm.txt) · [Full console transcript](local/slurm-5334.log) · [All 12 local budget cases](local/budget.json) · [Offline results viewer](../../scale.html)
 
 Slurm job 5334 ran on a single shared-host CPU with no GPU. Its [source hashes](local/inputs.sha256) cover the compiler, runtime and experiments. The four [local medians](local/summary.json) in the order of the first table were 447.757, 1,306.381, 2,516.226 and 7,770.373 ms. All 10,000 rows matched [the hosted CSV](predictions.csv), including the label and every prediction. The complete scan ranged from 7,091.693 to 10,430.765 ms in the timing comparison. Three trials on a busy host give a limited estimate of speed.
 

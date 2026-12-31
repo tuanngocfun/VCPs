@@ -4,7 +4,7 @@ A collection of independent software experiments and portfolio projects. Each pr
 
 | Project | Description | Documentation |
 | --- | --- | --- |
-| [Leash](leash/) | A typed native language with checked image filters. A Leash program trained a handwritten digit classifier as Linux PID 1. | [Runs and outputs](leash/evidence/native/) · [Language](leash/native/) · [Report](leash/report/leash.pdf) |
+| [Leash](leash/) | A typed native language with checked image filters. A Leash program trained a digit classifier as Linux PID 1. A larger native model reached 91.60% on MNIST. | [Scaling results](leash/evidence/scale/) · [OS runs](leash/evidence/native/) · [Language](leash/native/) · [Report](leash/report/leash.pdf) |
 | [Harness Atlas](harness-atlas/) | Interactive 3D engineering catalog for wire-harness protection systems | [Setup and usage](harness-atlas/README.md) |
 | [Comma Lab](comma-lab/) | Semantic dashcam compression and experiments for the comma.ai video compression challenge | [Lab overview](comma-lab/README.md) · [Technical write-up](comma-lab/writeup/README.md) |
 | [Lab Relay](lab-relay/) | Play a scripted research race and inspect a frozen Qwen model’s editor handoffs | [Run the demo](lab-relay/README.md) · [Qwen pilot](lab-relay/editors/README.md) |

@@ -6,6 +6,10 @@ Leash 2 is a typed programming language with a native compiler. Its programs cou
 
 ### From 10 to 160 digit templates
 
+**[Download the offline results viewer](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/scale.html)** · [Local Slurm transcript](evidence/scale/local/slurm-5334.log) · [Hosted experiment](https://github.com/tuanngocfun/VCPs/actions/runs/53056803909)
+
+Open `scale.html` in your browser. Select Local to inspect Slurm job 5334. Pick a digit to see the learned templates and switch between fixes, losses and all changes.
+
 The larger model improved MNIST accuracy from **82.05% to 91.60%**. It fixed 1,204 mistakes and introduced 249. The cost of a complete search grows linearly with the number of templates. Starting near the center of each image and abandoning losing candidates saved **44.6% of measured ticks** with byte-identical results. The compiler has to budget for a case where every candidate needs every row.
 
 At a fixed budget, moving one varying pixel to the last row of synthetic images left **328 predictions missing** in two implementations. [Processing four columns per iteration](native/limits/) brought the worst-case bound below the cap. It completed all three inputs. See the [12 native outcomes](evidence/scale/hosted-4/budget.log).
