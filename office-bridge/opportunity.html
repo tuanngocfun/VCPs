@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Which office workflow should we sell first? · Office Bridge</title>
+<style>
+:root{--ink:#102e32;--muted:#4c6569;--teal:#006d61;--line:#cddfdc;--wash:#ecf7f4;--paper:#f7f9f8;--white:#fff;--loss:#ffbda2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.53 system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+header,main,footer{width:min(1110px,92%);margin:auto}
+header,footer,.heading,.formhead,.brand{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+header{padding:25px 0;border-bottom:1px solid var(--line)}
+.brand{font-size:1.1rem;font-weight:740;letter-spacing:-.04em;gap:10px}
+svg{display:block}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+button,a,input{outline-offset:4px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #16a28e}
+.kicker{font:600 .75rem/1.5 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
+.hero{padding:clamp(30px,5vw,64px) 0 32px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-weight:660;letter-spacing:-.045em;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,3.75rem);max-width:930px;line-height:1.06;margin:12px 0 17px}
+h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.13}
+h3{font-size:1.12rem;letter-spacing:-.02em;line-height:1.32}
+.hero p{max-width:74ch;font-size:clamp(1.02rem,2vw,1.15rem);line-height:1.55;color:var(--muted)}
+section{margin:0 0 42px}
+.heading{margin-bottom:16px;align-items:baseline;flex-wrap:wrap;gap:8px}
+.small,.note,footer{font-size:.88rem;color:var(--muted)}
+.note{margin-top:12px}
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:white}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.94rem}
+th,td{padding:18px 20px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line)}
+thead th{font-size:.8rem;font-weight:620;line-height:1.3;color:var(--muted);padding-block:13px}
+tbody tr:last-child>*{border:none}
+tbody th{font-size:1rem;font-weight:660;line-height:1.28;letter-spacing:-.015em}
+tbody th small{display:block;font-size:.8rem;font-weight:440;color:var(--muted);margin-top:6px;line-height:1.38;letter-spacing:0}
+tbody tr:first-child{background:var(--wash)}
+th:first-child{width:24%}
+tr>:nth-child(n+2):nth-child(-n+4){text-align:center;width:10%;padding-inline:5px}
+td:last-child{color:#304a4e}
+.rank{display:inline-grid;place-items:center;border-radius:100px;width:2.35rem;aspect-ratio:1;background:#e6efef;font:600 1.08rem/1 ui-monospace,monospace}
+.first{color:white;background:var(--teal)}
+.last{background:transparent;color:var(--muted);border:1px solid #b7ceca}
+.signals,.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:22px}
+.signals article{border-top:2px solid #afcac5;padding-top:12px}
+.signals p,.steps p{color:var(--muted);font-size:.92rem;margin:8px 0 0}
+strong{font-weight:650;color:var(--ink)}
+.signals span{color:var(--teal);font-size:1.55rem;font-weight:680;letter-spacing:-.04em;line-height:1.2}
+.calc{display:grid;grid-template-columns:1.15fr 1fr}
+form,.results{padding:clamp(20px,3vw,34px)}
+button{font:inherit;font-size:.86rem;font-weight:600;border:1px solid #bad7d2;border-radius:8px;cursor:pointer;color:var(--teal);background:white;padding:6px 13px}
+button:hover{background:var(--wash)}
+label{display:grid;grid-template-columns:1fr 128px;gap:12px;align-items:center;margin-top:16px;font-size:.94rem}
+label small{display:block;color:var(--muted);line-height:1.4;margin-top:2px}
+input{width:100%;min-width:0;background:#fbfdfc;border:1px solid #b6ccc7;border-radius:7px;font:560 1rem/1.3 system-ui;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;padding:10px 9px}
+input:invalid{border-color:#b44712}
+.results{background:#10383a;color:white;display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0}
+.results .kicker{color:#9ce7d7}
+output{display:block;font-weight:610;font-variant-numeric:tabular-nums;line-height:1.1;letter-spacing:-.04em;overflow-wrap:anywhere}
+#net{font-size:clamp(2rem,4vw,3rem);margin-bottom:6px}
+#net.loss{color:var(--loss)}
+#explanation{font-size:.88rem;color:#cae2df;min-height:2.9em}
+dl{margin:2px 0 0}
+dl div{border-top:1px solid #416062;padding:12px 0;display:flex;justify-content:space-between;gap:15px;align-items:baseline}
+dt{font-size:.92rem;color:#d3e8e4}
+dd{font-size:1.15rem;margin:0;text-align:right}
+.steps{counter-reset:pilot}
+.steps h3:before{counter-increment:pilot;content:"0" counter(pilot);display:block;color:var(--teal);font:600 .85rem/1.6 ui-monospace,monospace;margin-bottom:5px}
+footer{border-top:1px solid var(--line);padding:20px 0 35px;flex-wrap:wrap}
+@media(max-width:850px){
+.calc{grid-template-columns:1fr}
+.signals,.steps{gap:18px}
+th,td{padding:15px 12px}
+th:first-child{width:23%}
+tr>:nth-child(n+2):nth-child(-n+4){width:12%}
+}
+@media(max-width:720px){
+header{padding:16px 0}
+header a{font-size:.84rem}
+section{margin-bottom:33px}
+.signals,.steps{grid-template-columns:1fr}
+table,tbody{display:block}
+thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+tbody tr{display:grid;grid-template-columns:repeat(3,1fr);align-items:start;padding:18px 15px;gap:13px 2px;border-top:1px solid var(--line)}
+tbody tr:first-child{border:0}
+tbody tr>:is(th,td){padding:0;border:0}
+tbody tr>:nth-child(n+2):nth-child(-n+4),tbody th:first-child{width:auto;padding:0}
+tbody th,td:last-child{grid-column:1/-1}
+td[data-title]::before{content:attr(data-title);display:block;font-size:.72rem;color:var(--muted);line-height:1.35;min-height:2.7em}
+label{grid-template-columns:1fr 100px}
+}
+@media print{
+body{font-size:11pt;background:white}
+header a,button,footer a{display:none}
+header,main,footer{width:100%}
+.hero{padding:20px 0}
+h1{font-size:26pt}
+.results{color:var(--ink);background:white;border-left:1px solid var(--line)}
+.results .kicker,dt,#explanation,#net.loss{color:var(--ink)}
+section,.calc,article{break-inside:avoid}
+.calc{grid-template-columns:1.2fr 1fr}
+form,.results{padding:16px}
+}
+</style>
+</head>
+<body id="top">
+<header>
+<div class="brand">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#006d61"/><path d="M6 22v-7c0-7 10-7 10 0v7m0 0v-7c0-7 10-7 10 0v7" stroke="white" stroke-width="2.7" fill="none" stroke-linecap="round"/></svg>
+Office Bridge
+</div>
+<a href="#calculator">Model the costs ↓</a>
+</header>
+<main>
+<div class="hero">
+<div class="kicker">Product strategy &nbsp; / &nbsp; December 2026</div>
+<h1>Start with invoice reconciliation.</h1>
+<p>Offer small bookkeeping firms a faster way to compare invoice exports with their ledger. Flag missing entries, duplicates and amount differences. Give the reviewer the original rows and a short list of decisions to make.</p>
+</div>
+<section aria-labelledby="priority">
+<div class="heading"><h2 id="priority">Where to invest first</h2><span class="small">1 ranks highest in each column</span></div>
+<div class="card">
+<table aria-label="Product opportunities ranked by outcome">
+<thead><tr><th scope="col">Opportunity</th><th scope="col">Workflow impact</th><th scope="col">Likely reach</th><th scope="col">Profit potential</th><th scope="col">Why it ranks here</th></tr></thead>
+<tbody>
+<tr>
+<th scope="row">Invoice and ledger matching<small>First paid pilot</small></th>
+<td data-title="Impact"><span class="rank first">1</span></td><td data-title="Reach"><span class="rank last">3</span></td><td data-title="Profit potential"><span class="rank first">1</span></td>
+<td>Teams can measure review time and missed errors every close. A reusable adapter could serve many firms. Custom work for each client would erode margins.</td>
+</tr>
+<tr>
+<th scope="row">Office file handoffs<small>Shared document search and citations</small></th>
+<td data-title="Impact"><span class="rank">2</span></td><td data-title="Reach"><span class="rank first">1</span></td><td data-title="Profit potential"><span class="rank">2</span></td>
+<td>People across departments need to find and share evidence. Subscription competition is strong. <a href="https://www.microsoft.com/en-us/investor/events/fy-2026/earnings-fy-2026-q4">Microsoft reported over 30 million paid Copilot seats</a> by June 2026.</td>
+</tr>
+<tr>
+<th scope="row">Portable AI memory<small>Context shared across assistants</small></th>
+<td data-title="Impact"><span class="rank last">3</span></td><td data-title="Reach"><span class="rank">2</span></td><td data-title="Profit potential"><span class="rank last">3</span></td>
+<td>People who switch assistants can avoid retyping instructions. <a href="https://claude.com/import-memory">Claude offers free memory imports</a> and <a href="https://mem0.ai/pricing">Mem0 has a free developer tier</a>. Include memory in the workflow.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="note">These are judgments about time and errors saved per buyer, breadth of potential use, and earnings after delivery costs at scale. The studies cover different populations and cannot establish how many people would pay.</p>
+<div class="signals">
+<article><span>37%</span><p>of 1,509 US small-business respondents reported problems with disconnected systems in <a href="https://quickbooks.intuit.com/r/small-business-data/small-business-insights/">QuickBooks’ October 2026 survey</a>. For bill payments, 32% saw potential in AI matching bills to expenses.</p></article>
+<article><span>450M+</span><p>paid Microsoft 365 commercial seats, according to <a href="https://www.microsoft.com/en-us/investor/events/fy-2026/earnings-fy-2026-q2">Microsoft’s FY2026 Q2 report</a>. In a separate <a href="https://www.microsoft.com/en-us/worklab/work-trend-index/will-ai-fix-work">2023 survey of 31,000 people</a>, 62% said searching for information took too much time.</p></article>
+<article><span>77%</span><p>of AI users in <a href="https://www.glean.com/work-ai-institute/reports/work-ai-index">Glean’s 2026 study</a> used multiple AI tools each week. The survey covered 6,000 digital workers in the US, UK and Australia. Tool switching alone says little about demand for paid memory.</p></article>
+</div>
+</section>
+<section aria-labelledby="calculator">
+<div class="heading"><h2 id="calculator">Can the pilot cover its costs?</h2><span class="small">Illustrative monthly scenario · USD</span></div>
+<div class="calc card">
+<form id="model">
+<div class="formhead"><h3>Edit the assumptions</h3><button type="reset">Reset</button></div>
+<label><span>Paying firms</span><input required type="number" id="customers" min="0" max="1000000" step="1" value="100"></label>
+<label><span>Price per firm ($)</span><input required type="number" id="price" min="0" max="1000000" step=".01" value="49"></label>
+<label><span>Direct cost per firm ($)<small>Support time, hosting and processing fees</small></span><input required type="number" id="direct" min="0" max="1000000" step=".01" value="12"></label>
+<label><span>Acquisition cost per firm ($)<small>Divide signup cost by expected paid months</small></span><input required type="number" id="acquisition" min="0" max="1000000" step=".01" value="5"></label>
+<label><span>Fixed costs ($)<small>Include a budget for labor and maintenance</small></span><input required type="number" id="fixed" min="0" max="1000000000" step=".01" value="2000"></label>
+</form>
+<div class="results" aria-live="polite" aria-atomic="true">
+<div class="kicker">After modeled costs / month</div>
+<output id="net" aria-label="Monthly operating result">—</output>
+<p id="explanation">Enable JavaScript to calculate.</p>
+<dl>
+<div><dt>Revenue</dt><dd><output id="revenue">—</output></dd></div>
+<div><dt>Total costs</dt><dd><output id="costs">—</output></dd></div>
+<div><dt>Contribution per firm</dt><dd><output id="margin">—</output></dd></div>
+<div><dt>Break-even</dt><dd><output id="threshold">—</output></dd></div>
+</dl>
+</div>
+</div>
+<p class="note">The defaults are assumptions. This simplified model subtracts per-firm costs and fixed costs from subscription revenue. It excludes taxes, financing and any costs omitted above. Compare <a href="https://www.bill.com/product/pricing">BILL Team at $65 per user per month</a>, a broader product with a different billing unit. Validate the per-firm price with buyers.</p>
+</section>
+<section aria-labelledby="pilot">
+<div class="heading"><h2 id="pilot">What would justify scaling?</h2></div>
+<p class="small">Invoice exceptions were a top challenge for 53% in <a href="https://www.datocms-assets.com/80283/1744404602-ardent-partners-ap-metrics-that-matter-in-2025-pagero-final.pdf#page=22">Ardent Partners’ report, p. 22</a>. Of <a href="https://www.datocms-assets.com/80283/1744404602-ardent-partners-ap-metrics-that-matter-in-2025-pagero-final.pdf#page=35">212 respondents surveyed March–May 2024</a>, 53% represented large companies. Test the need directly with small firms.</p>
+<div class="steps">
+<article><h3>Observe a close</h3><p>Recruit three firms using the same two export formats. Ask each to walk through a recent reconciliation with redacted files. Record minutes per 100 invoices.</p></article>
+<article><h3>Check the matches</h3><p>Compare flagged rows and missed errors with a human review. Track setup time and support requests. Leave every accounting decision with the reviewer.</p></article>
+<article><h3>Ask for a paid repeat</h3><p>Offer another monthly close at the trial price. Check whether firms renew, the same mapping works again, and time saved covers their fee.</p></article>
+</div>
+</section>
+</main>
+<footer><span>Office Bridge · Founder planning memo</span><a href="#top">Back to top ↑</a></footer>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const form = byId('model');
+const dollars = cents => (cents/100).toLocaleString('en-US', {style:'currency', currency:'USD', minimumFractionDigits:cents%100 ? 2 : 0, maximumFractionDigits:2});
+const firms = n => n.toLocaleString('en-US') + (n === 1 ? ' firm' : ' firms');
+const cents = name => Math.round(byId(name).valueAsNumber*100);
+function compute(){
+  const net = byId('net');
+  const explain = byId('explanation');
+  if (!form.checkValidity()){
+    for (const output of document.querySelectorAll('output')) output.value = '—';
+    net.classList.remove('loss');
+    explain.textContent = 'Check the highlighted field. Enter whole firms and nonnegative dollar amounts to the cent.';
+    return;
+  }
+  const count = byId('customers').valueAsNumber;
+  const price = cents('price'), fixed = cents('fixed');
+  const variable = cents('direct') + cents('acquisition');
+  const unit = price - variable;
+  const revenue = count * price, costs = count * variable + fixed;
+  const balance = revenue - costs;
+  byId('revenue').value = dollars(revenue);
+  byId('costs').value = dollars(costs);
+  byId('margin').value = dollars(unit);
+  net.value = dollars(balance);
+  net.classList.toggle('loss', balance < 0);
+  const threshold = byId('threshold');
+  if (unit > 0){
+    const minimum = Math.ceil(fixed / unit);
+    threshold.value = firms(minimum);
+    explain.textContent = balance < 0 ? 'Add ' + firms(minimum-count) + ' at these costs to cover monthly expenses.' :
+      balance === 0 ? 'Revenue exactly covers the modeled monthly costs.' :
+      'Each additional firm contributes ' + dollars(unit) + ' if costs and pricing hold.';
+  } else {
+    threshold.value = fixed > 0 ? 'Unreachable' : unit === 0 ? 'Any count' : '0 firms only';
+    explain.textContent = unit < 0 ? 'Each additional firm increases the loss. Adjust the price or per-firm costs.' :
+      'Each firm covers only its own costs. No contribution remains for fixed expenses.';
+  }
+}
+form.addEventListener('input',compute);
+form.addEventListener('reset',()=>setTimeout(compute,0));
+form.addEventListener('submit',e=>e.preventDefault());
+compute();
+</script>
+</body>
+</html>

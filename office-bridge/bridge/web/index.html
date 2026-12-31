@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Office Bridge</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <div id="lock" hidden>
+      <form id="unlock" class="panel">
+        <div class="brand"><img src="/logo.svg" alt="" width="34" />Office Bridge</div>
+        <h1>Open your workspace</h1>
+        <p>
+          Run <code>./office login</code> in the project folder. Open the private link in this browser or
+          paste it below.
+        </p>
+        <label
+          >Private link or access token<input type="password" name="token" required autocomplete="off"
+        /></label>
+        <button class="primary">Unlock</button>
+        <div id="login-error" role="alert"></div>
+      </form>
+    </div>
+    <div id="workspace" hidden>
+      <aside>
+        <div class="brand"><img src="/logo.svg" alt="" width="32" />Office Bridge</div>
+        <div id="switcher"></div>
+        <nav id="nav" aria-label="Workspace"></nav>
+        <div id="tools"></div>
+      </aside>
+      <div id="main">
+        <header id="top"></header>
+        <main id="content"></main>
+      </div>
+    </div>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

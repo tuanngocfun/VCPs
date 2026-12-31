@@ -1,0 +1,10 @@
+var/
+.venv/
+.tmp/
+.qa/
+.cache/
+__pycache__/
+*.pyc
+*.sqlite3*
+*.token
+*.log

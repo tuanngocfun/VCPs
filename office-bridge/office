@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+mkdir -p .tmp
+export TMPDIR="$PWD/.tmp" UV_CACHE_DIR="$PWD/.cache" PYTHONDONTWRITEBYTECODE=1
+if [[ "${1:-}" = setup ]]; then
+    uv venv --allow-existing --python python3.12 .venv
+    exec uv pip sync --python .venv/bin/python requirements.txt
+fi
+if [[ "${1:-}" = test ]]; then
+    exec .venv/bin/python -m unittest discover -s tests -v
+fi
+exec .venv/bin/python -m bridge "$@"
