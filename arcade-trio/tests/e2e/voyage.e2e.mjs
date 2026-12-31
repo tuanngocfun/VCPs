@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { STAGES } from "../../public/js/voyage.js";
+import { observeActions, playStage } from "./ferry-play.mjs";
 
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -105,6 +107,37 @@ export async function runVoyageE2E({ baseUrl, runWithErrorGuards }) {
     assert.deepEqual((await saved(b)).marks, { "tetris/0": 2, "tetris/1": 0 });
   });
 
+  await runWithErrorGuards("Last Ferry: recover a blocked write alongside another tab's clear", DESKTOP, async (a, context) => {
+    const b = await context.newPage();
+    await Promise.all([a.goto(baseUrl), b.goto(baseUrl)]);
+    await a.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("arcade-trio:last-ferry:")) throw new DOMException("Full", "QuotaExceededError");
+        return write.call(this, key, value);
+      };
+      window.restoreWrites = () => { Storage.prototype.setItem = write; };
+    });
+    await a.locator("[data-story]").click();
+    await choose(a, "tetris", 0, 2);
+    await a.keyboard.press("Space");
+    await result(a, "won");
+    assert.equal(await saved(a), null);
+    await b.locator("[data-story]").click();
+    await choose(b, "chess", 0, 1);
+    await b.locator("[data-square=g1]").click();
+    await b.locator("[data-square=g7]").click();
+    await result(b, "won");
+    await a.locator(".ferry header", { hasText: /2 of 21 stamps/i }).waitFor();
+    await a.evaluate(() => window.restoreWrites());
+    await a.locator("[data-map]").click();
+    await a.locator('[data-pace="0"]').click();
+    await b.reload();
+    await b.locator("[data-story]").click();
+    await b.locator(".ferry header", { hasText: /2 of 21 stamps/i }).waitFor();
+    assert.deepEqual((await saved(b)).marks, { "tetris/0": 2, "chess/0": 1 });
+  });
+
   await runWithErrorGuards("Last Ferry: keyboard map and three dock stops keep free-play records intact", DESKTOP, async page => {
     await page.goto(baseUrl);
     const records = await freePlay(page);
@@ -201,28 +234,50 @@ export async function runVoyageE2E({ baseUrl, runWithErrorGuards }) {
     assert.equal(await page.locator(".ferry-progress").count(), 0);
   });
 
-  await runWithErrorGuards("Last Ferry: the final stamp brings the ferry home and Escape returns to the arcade", DESKTOP, async page => {
-    // Resume a player with twenty stamps. The final stamp still requires actual play.
-    await page.addInitScript(() => {
-      const marks = {};
-      for (const cabinet of ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn"]) {
-        for (let stop = 0; stop < 3; stop++) marks[`${cabinet}/${stop}`] = 1;
-      }
-      delete marks["tetris/0"];
-      localStorage.setItem("arcade-trio:last-ferry:v1", JSON.stringify({ marks, pace: 0 }));
-    });
+  await runWithErrorGuards("Last Ferry: all 21 UI clears from an empty save through the ending", DESKTOP, async page => {
     await page.goto(baseUrl);
+    assert.equal(await saved(page), null);
+    const records = await freePlay(page);
+    await page.locator("[data-action=open-settings]").click();
+    await page.locator("label:has([data-setting=reduceMotion])").click();
+    await page.keyboard.press("Escape");
     await page.locator("[data-story]").click();
     const dialog = page.locator(FERRY);
-    assert.match(await dialog.textContent(), /20 of 21 stamps/i);
-    await depart(page, "tetris", 0, 0, "click");
-    await page.keyboard.press("Space");
-    await result(page, "won");
-    assert.equal(Object.keys((await saved(page)).marks).length, 21);
+    const marks = {};
+    for (const [i, stage] of STAGES.entries()) {
+      const { id, index, key } = stage;
+      const pace = id === "quarter-turn" && index === 1 ? 1 :
+        ["alien-shooter", "tidewall", "glide-hockey"].includes(id) ? 0 : 2;
+      if (i > 0) await dialog.locator("[data-next]").click();
+      assert.equal(await dialog.locator("[data-route][aria-pressed=true]").getAttribute("data-route"), id);
+      assert.equal(await dialog.locator("[data-stop][aria-pressed=true]").getAttribute("data-stop"), String(index));
+      if (key === "alien-shooter/0") await observeActions(page);
+      if (key === "quarter-turn/1") assert.equal(await dialog.locator("#ferry-goal").textContent(), "Light 2 lamps and exit");
+      await depart(page, id, index, pace, "click");
+      for (let attempt = 1; ; attempt++) {
+        await playStage(page, { ...stage, pace });
+        await dialog.locator("[data-result]").waitFor({ timeout: 5000 });
+        if (await dialog.locator("[data-result=won]").isVisible()) break;
+        // The live opponents can win. Use the real retry control, with a bounded budget.
+        assert.ok(["alien-shooter", "glide-hockey"].includes(id) && attempt < 3, "Lost " + key);
+        assert.deepEqual((await saved(page)).marks, marks);
+        await dialog.locator("[data-retry]").click();
+        await page.locator(".ferry-progress").waitFor();
+      }
+      marks[key] = pace;
+      assert.deepEqual((await saved(page)).marks, marks, "unexpected stamp after " + key);
+      assert.match(await dialog.locator("header").textContent(), new RegExp((i + 1) + " of 21 stamps", "i"));
+      console.log("  [Ferry] " + key + " cleared through UI");
+    }
+    assert.equal(Object.keys(marks).length, 21);
     assert.match(await dialog.locator("h3").textContent(), /home at last/i);
     assert.equal(await dialog.locator("[data-next]").count(), 0);
+    assert.deepEqual(await freePlay(page), records);
     await page.keyboard.press("Escape");
     await page.locator("[data-room][data-ready]").waitFor();
-    assert.equal(await dialog.count(), 0);
+    await page.reload();
+    await page.locator("[data-story]").click();
+    assert.match(await dialog.locator("header").textContent(), /21 of 21 stamps/i);
+    assert.deepEqual((await saved(page)).marks, marks);
   });
 }

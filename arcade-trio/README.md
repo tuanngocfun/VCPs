@@ -63,7 +63,7 @@ Walk up to a machine and select **Story** to open its first unfinished stage. Yo
 
 Every clear earns a stamp. Each machine’s three lights show the highest difficulty cleared per stage in cyan, lime or coral. Clear all three to recover a radio message. Reopen that cabinet on the map to read it again. Every difficulty can reach the ending.
 
-The browser saves the highest stamps and last selected difficulty under `arcade-trio:last-ferry:v1`. Story runs leave free-play records, token awards, puzzle selections and saved chess matches alone. Refreshing opens the regular cabinet. Select **Story** again to resume from a stage boundary.
+The browser saves progress under `arcade-trio:last-ferry:v1` and keeps a separate record for each stage and difficulty earned. Open tabs share the highest stamps. If the browser blocks storage, keep that tab open until you can change difficulty or earn a stamp after storage becomes available again. Story runs leave free-play records, token awards, puzzle selections and saved chess matches alone. Refreshing opens the regular cabinet. Select **Story** again to resume from a stage boundary.
 
 ### Design notes
 
@@ -227,10 +227,10 @@ Open `http://127.0.0.1:8787`.
 
 ```bash
 cd arcade-trio
-npm run test:unit     # 157 unit/mock tests
+npm run test:unit     # 160 unit/mock tests
 npm run test:worker   # 11 Worker route & security-header tests
-npm run test:e2e      # 77 Playwright Chromium E2E scenarios against live wrangler dev
-node tests/e2e.mjs voyage       # Story routes, real clears, retry, saves and the ending
+npm run test:e2e      # 82 Playwright Chromium E2E scenarios against live wrangler dev
+node tests/e2e.mjs voyage       # Two tabs, storage recovery, compact keyboard navigation and all 21 stages
 node tests/e2e.mjs room action  # Focus on the arcade, Spark Rush, Tidewall and Glide Hockey
 npm test              # Runs unit, worker, and E2E suites sequentially
 ```
@@ -241,7 +241,9 @@ Verify Cloudflare Workers bundling without deploying:
 ./node_modules/.bin/wrangler deploy --dry-run
 ```
 
-If using a preinstalled Chromium binary for Playwright E2E, set `CHROMIUM_PATH` (and `LD_LIBRARY_PATH` if needed) before running `npm run test:e2e`. The modular E2E suite starts a live local Wrangler server on an OS-assigned port and waits for readiness from its spawned child process. It covers desktop (`1280×800`), emulated touch mobile portrait (`390×844`) and landscape (`844×390`), accessibility, storage recovery, module retries, XSS safety, animation-loop and interval leaks, and live `wrangler dev` routes. Physical phones and Safari need separate checks.
+If using a preinstalled Chromium binary for Playwright E2E, set `CHROMIUM_PATH` (and `LD_LIBRARY_PATH` if needed) before running `npm run test:e2e`. The modular E2E suite starts a live local Wrangler server on an OS-assigned port and waits for readiness from its spawned child process. It covers desktop (`1280×800`), emulated touch mobile portrait (`390×844`) and landscape (`844×390`), keyboard access, storage recovery, module retries, XSS safety, animation-loop and interval leaks, and live `wrangler dev` routes. Physical phones, Safari and screen readers need separate checks.
+
+The campaign playthrough starts with an empty browser profile and checks the saved stamps after every win. It uses real-time keyboard and mouse input. For Alien Shooter and Glide Hockey a test observer reads positions to aim the mouse. The puzzles use keyboard solutions, including a six-turn walk around the Bell lift. Expect a few minutes for the full crossing.
 
 **Earlier verification (24 December 2026).** The counts in this section describe the suites before the UX update. The authoring-agent report for revision `e9eacd89d61a77d8f8587640d2c79212e5757b73` records successful clean verification on gpu-a240 (Chrome for Testing 159.0.8154.6, Wrangler 4.177.0): 41/41 unit tests, 11/11 Worker mocks, dry-run bundling, and 17/17 Chromium E2E scenarios. This is historical reported evidence for that revision, not an independent browser replay of the subsequent review fixes.
 
