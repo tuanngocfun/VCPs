@@ -1,0 +1,29 @@
+// MNIST stream produced by run.py. Only training records carry a label.
+// The imported filter caps the number of calls at 70,000 * 784.
+budget 550000000;
+use input;
+use output;
+filter tone;
+
+fn main() -> int {
+    let row: int = 0;
+    while (row < 70000) {
+        if (row < 60000) {
+            let digit: int = read();
+            if (digit < 0 || digit > 9) {
+                return 10;
+            }
+            write(digit);
+        }
+        let i: int = 0;
+        while (i < 784) {
+            write(tone(read()));
+            i = i + 1;
+        }
+        row = row + 1;
+    }
+    if (read() != -1) {
+        return 11;
+    }
+    return 0;
+}

@@ -4,6 +4,9 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#if defined(LEASH_INIT_STREAM) && !defined(__linux__)
+# error "The init stream target requires Linux"
+#endif
 #if defined(_WIN32)
 # include <io.h>
 # include <fcntl.h>
@@ -55,18 +58,27 @@ static Word ls_read(int line) {
 
 static Word ls_write(int line, Word value) {
     if (value < 0 || value > 255) ls_fail(line, "expected output byte");
+#ifdef LEASH_INIT_STREAM
+    if (printf("%02x", (unsigned)value) < 0) ls_fail(line, "serial output failed");
+#else
     if (putchar((int)value) == EOF) ls_fail(line, "output failed");
+#endif
     return value;
 }
 
 static Word ls_print(int line, Word value) {
-    if (printf("%" PRId64 "\n", value) < 0 || fflush(stdout))
-        ls_fail(line, "number output failed");
+    char buf[32];
+    int size = snprintf(buf, sizeof buf, "%" PRId64 "\n", value);
+    if (size < 0 || (size_t)size >= sizeof buf) ls_fail(line, "number output failed");
+    for (int i = 0; i < size; ++i) ls_write(line, buf[i]);
+    if (fflush(stdout)) ls_fail(line, "number output failed");
     return value;
 }
 
 static Word ls_say(int line, const char *s) {
-    if (puts(s) == EOF || fflush(stdout)) ls_fail(line, "text output failed");
+    while (*s) ls_write(line, *s++);
+    ls_write(line, '\n');
+    if (fflush(stdout)) ls_fail(line, "text output failed");
     return 0;
 }
 
@@ -88,8 +100,23 @@ static Word ls_wait(int line) {
 }
 
 static void ls_init(void) {
+#ifdef LEASH_INIT_STREAM
+    if (getpid() != 1) ls_fail(0, "expected PID 1 in a Linux guest");
+    if (!freopen("/input.u8", "rb", stdin)) ls_fail(0, "missing guest input");
+    printf("LEASH_PID\n%d\nLEASH_HEX\n", (int)getpid());
+    fflush(stdout);
+#endif
 #ifdef _WIN32
     if (_setmode(_fileno(stdin), _O_BINARY) < 0 ||
         _setmode(_fileno(stdout), _O_BINARY) < 0) ls_fail(0, "binary streams unavailable");
 #endif
+}
+
+static int ls_finish(int code) {
+#ifdef LEASH_INIT_STREAM
+    printf("\nLEASH_STATUS\n%d\nLEASH_DONE\n", code);
+    fflush(stdout);
+    ls_wait(0);
+#endif
+    return code;
 }

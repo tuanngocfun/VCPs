@@ -172,6 +172,6 @@ class Emitter:
         self.line("    Word code = fn_main();")
         self.line('    if (fflush(stdout)) ls_fail(0, "output failed");')
         self.line('    if (code < 0 || code > 255) ls_fail(0, "invalid exit status");')
-        self.line("    return (int)code;")
+        self.line("    return ls_finish((int)code);")
         self.line("}")
         return "\n".join(self.output) + "\n"

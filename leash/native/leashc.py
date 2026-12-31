@@ -45,6 +45,8 @@ def main():
     parser.add_argument("--filter", action="append", nargs=3, default=[],
                         metavar=("NAME", "SOURCE", "PLAN"))
     parser.add_argument("--static", action="store_true", help="request a static executable on Linux")
+    parser.add_argument("--linux-init-stream", action="store_true",
+                        help="run as Linux PID 1 with /input.u8 and hex-framed serial output")
     args = parser.parse_args()
     if args.action == "build" and not args.out:
         parser.error("build requires -o PATH")
@@ -54,12 +56,16 @@ def main():
         text = args.source.read_text(encoding="utf-8")
         program = Parser(text).program()
         Checker(program).check()
+        if args.linux_init_stream and not {"input", "output"} <= program.uses:
+            raise Error("the Linux stream target requires use input and use output")
         tables = load_filters(program, args.filter)
         if args.action == "check":
             print(f"OK {len(program.functions)} functions, {8 * sum(program.arrays.values())} array bytes,"
                   f" {program.budget} work units, {len(tables)} checked filters")
             return 0
         c = Emitter(program, tables).source()
+        if args.linux_init_stream:
+            c = "#define LEASH_INIT_STREAM 1\n" + c
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)
         if args.action == "emit":

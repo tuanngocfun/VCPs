@@ -50,7 +50,7 @@ def ubuntu_kernel(work):
     return image, package + "=" + output("dpkg-deb", "--field", deb, "Version")
 
 
-def make_initramfs(binary, target):
+def make_initramfs(binary, target, input_path=None):
     # Write Linux's uncompressed newc format. The console is an archive entry
     # only, so no mount, mknod, privileges or device access on the runner.
     archive = bytearray()
@@ -68,7 +68,9 @@ def make_initramfs(binary, target):
     add(1, "dev", stat.S_IFDIR | 0o755)
     add(2, "dev/console", stat.S_IFCHR | 0o600, major=5, minor=1)
     add(3, "init", stat.S_IFREG | 0o755, binary.read_bytes())
-    add(4, "TRAILER!!!", 0)
+    if input_path is not None:
+        add(4, "input.u8", stat.S_IFREG | 0o400, input_path.read_bytes())
+    add(5 if input_path is not None else 4, "TRAILER!!!", 0)
     target.write_bytes(archive)
 
 
@@ -89,17 +91,17 @@ def verify(serial):
     return kernel.group(1), dict(actual)
 
 
-def boot(kernel, archive, log):
+def boot(kernel, archive, log, verifier=verify, timeout=TIMEOUT):
     args = [QEMU, "-no-user-config", "-nodefaults", "-machine", "pc", "-accel",
             "tcg,thread=single", "-cpu", "max", "-smp", "1", "-m", "512M",
             "-display", "none", "-monitor", "none", "-nic", "none",
             "-serial", "stdio", "-no-reboot", "-kernel", kernel, "-initrd", archive,
-            "-append", "console=ttyS0,115200 rdinit=/init loglevel=7"]
+            "-append", "console=ttyS0,115200 rdinit=/init loglevel=7 printk.time=1"]
     start = time.monotonic()
     with log.open("wb") as stream:
         proc = subprocess.Popen(args, stdout=stream, stdin=subprocess.DEVNULL)
         try:
-            while time.monotonic() - start < TIMEOUT:
+            while time.monotonic() - start < timeout:
                 serial = log.read_bytes().replace(b"\r", b"").decode("utf-8", "replace")
                 if proc.poll() is not None:
                     raise RuntimeError(f"QEMU exited before verification ({proc.returncode})")
@@ -107,7 +109,7 @@ def boot(kernel, archive, log):
                     raise RuntimeError("guest kernel error")
                 if "\nLEASH_DONE\n" in serial:
                     elapsed = time.monotonic() - start
-                    version, results = verify(serial)
+                    version, results = verifier(serial)
                     return version, results, elapsed
                 time.sleep(0.1)
             raise RuntimeError("guest did not finish in time")

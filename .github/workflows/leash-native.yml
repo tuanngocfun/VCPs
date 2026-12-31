@@ -4,11 +4,15 @@ on:
     branches: [research/leash-checked-plans, projects]
     paths:
       - "leash/native/**"
+      - "leash/src/**"
+      - "leash/examples/tone.leash"
       - "leash/tools/check_plan.py"
       - ".github/workflows/leash-native.yml"
   pull_request:
     paths:
       - "leash/native/**"
+      - "leash/src/**"
+      - "leash/examples/tone.leash"
       - "leash/tools/check_plan.py"
       - ".github/workflows/leash-native.yml"
 permissions:
@@ -51,12 +55,30 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install numpy==2.2.6
       - name: Train on 60000 published images and evaluate all 10000 held-out digits
+        id: baseline
         run: python native/mnist/run.py --out build/mnist
+      - name: Compare three checked plans on the same 54880000 pixels and retrain
+        run: |
+          make build/leash
+          python native/mnist/combined.py --out build/mnist
+          python native/tests/filters.py --out build/mnist
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: mnist
           path: leash/build/mnist/mnist*
+          retention-days: 14
+      - name: Train and predict in Linux PID 1 and verify the serial output
+        if: always() && steps.baseline.outcome == 'success'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+          python native/boot/digits.py --mnist build/mnist --out build/guest
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: guest
+          path: leash/build/guest/
           retention-days: 14
   boot:
     runs-on: ubuntu-24.04
