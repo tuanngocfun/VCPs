@@ -18,6 +18,19 @@ CREATE TABLE IF NOT EXISTS items(
     total INTEGER NOT NULL, sheets TEXT NOT NULL, warning TEXT NOT NULL,
     UNIQUE(space_id, title, digest)
 );
+CREATE TABLE IF NOT EXISTS decisions(
+    space_id INTEGER NOT NULL REFERENCES spaces,
+    file_a INTEGER NOT NULL REFERENCES items ON DELETE CASCADE,
+    file_b INTEGER NOT NULL REFERENCES items ON DELETE CASCADE,
+    selection TEXT NOT NULL, anchor TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open','follow_up','checked')),
+    comment TEXT NOT NULL,
+    PRIMARY KEY(space_id,file_a,file_b,selection,anchor)
+);
+CREATE TABLE IF NOT EXISTS mappings(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, space_id INTEGER NOT NULL REFERENCES spaces,
+    name TEXT NOT NULL COLLATE NOCASE, fields TEXT NOT NULL, UNIQUE(space_id,name)
+);
 CREATE TABLE IF NOT EXISTS sheets(
     item INTEGER NOT NULL REFERENCES items ON DELETE CASCADE,
     idx INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(item,idx)
@@ -26,9 +39,14 @@ CREATE VIRTUAL TABLE IF NOT EXISTS memory USING fts5(
     item_id UNINDEXED, position UNINDEXED, title, locator, text,
     tokenize='unicode61 remove_diacritics 2'
 );
+"""
+CONNECTIONS = """
 CREATE TABLE IF NOT EXISTS connections(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     space_id INTEGER NOT NULL REFERENCES spaces, role TEXT NOT NULL,
-    digest TEXT NOT NULL UNIQUE, PRIMARY KEY(space_id,role)
+    digest TEXT NOT NULL UNIQUE, name TEXT COLLATE NOCASE,
+    created TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    UNIQUE(space_id,name)
 );
 """
 FIELDS = "id, space_id, title, kind, author, created, total, sheets, warning"
@@ -171,6 +189,7 @@ def get_table(db, sid, params):
     return dict(
         json.loads(raw[0]),
         key=params["key"],
+        sheet=params["sheet"],
         value=params["value"],
         title=source["title"],
         id=source["id"],
@@ -188,11 +207,17 @@ def report(db, sid, left, right, mode, rows):
         return ", ".join(f"row {v['row']} = {v['value']!r}" for v in group) or "absent"
 
     review = [r for r in rows if r["status"] != "match"]
+    totals = {
+        state: sum(r["review_state"] == state for r in review)
+        for state in ("open", "follow_up", "checked")
+    }
     chunks = [
         (
             "Summary",
             (
-                f"{len(review)} of {len(rows)} groups need review ({mode}).\n"
+                f"{len(review)} of {len(rows)} groups flagged ({mode}).\n"
+                f"Open {totals['open']} · Follow up {totals['follow_up']} · "
+                f"Checked {totals['checked']}. Review only. No payment approval.\n"
                 f"A · {describe(left)}\nB · {describe(right)}"
             ),
         )
@@ -200,7 +225,9 @@ def report(db, sid, left, right, mode, rows):
     for i, r in enumerate(review, 1):
         detail = (
             f"{r['key'] or '(blank)'} · {r['status']} · {r['reason']}\n"
-            f"A · {entries(r['left'])}\nB · {entries(r['right'])}"
+            f"A · {entries(r['left'])}\nB · {entries(r['right'])}\n"
+            f"Review · {r['review_state'].replace('_', ' ').capitalize()}"
+            + (f" · {r['review_comment']}" if r["review_comment"] else "")
         )
         chunks.extend(
             (f"Exception {i} · Part {j // 1600 + 1}", detail[j : j + 1600])
@@ -214,6 +241,18 @@ def init(path, demo=True):
     with connect(path) as db:
         db.executescript(SCHEMA)
         db.execute("BEGIN IMMEDIATE")
+        cols = {row["name"] for row in db.execute("PRAGMA table_info(connections)")}
+        if cols and "id" not in cols:
+            # Upgrade shared role grants atomically. Keep their original token files.
+            db.execute("ALTER TABLE connections RENAME TO legacy_connections")
+            db.execute(CONNECTIONS)
+            db.execute(
+                "INSERT INTO connections(space_id,role,digest,created) "
+                "SELECT space_id,role,digest,NULL FROM legacy_connections"
+            )
+            db.execute("DROP TABLE legacy_connections")
+        else:
+            db.execute(CONNECTIONS)
         if db.execute("SELECT count(*) FROM spaces").fetchone()[0]:
             return
         if demo:

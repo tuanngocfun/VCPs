@@ -1,0 +1,46 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.837
+01   /   Compare · Office Bridge   •   Check a vendor invoice export against the ledger. All data here is synthetic.
+
+00:00:04.837 --> 00:00:10.999
+01   /   Compare · Match Invoice ID to Reference. Compare the amounts. Of 24 IDs, five need review.
+
+00:00:10.999 --> 00:00:15.706
+02   /   Review · INV-1042 is 360 lower in the ledger. Check the two source rows before deciding why.
+
+00:00:15.706 --> 00:00:26.268
+02   /   Review · Record a follow-up. No payment is approved and neither source file changes.
+
+00:00:26.268 --> 00:00:33.571
+02   /   Review · One invoice, two ledger entries. The duplicate stays unpaired so a reviewer can inspect both.
+
+00:00:33.571 --> 00:00:39.707
+03   /   Reuse · Save the four column names and the comparison mode for the next close.
+
+00:00:39.707 --> 00:00:46.539
+03   /   Reuse · Check which file comes first and confirm the units. A missing header blocks reuse.
+
+00:00:46.539 --> 00:00:52.582
+04   /   Handoff · Export just the exceptions. The CSV includes the review decision and each original row.
+
+00:00:52.582 --> 00:01:01.270
+04   /   Handoff · Save a searchable snapshot for the next reviewer, then download it as Markdown.
+
+00:01:01.270 --> 00:01:10.200
+05   /   Find evidence · Search across the source files, notes and saved reports. Every hit has a location.
+
+00:01:10.200 --> 00:01:18.896
+06   /   Agent access · Give each assistant a separate read-only connection to this workspace.
+
+00:01:18.896 --> 00:01:26.118
+06   /   Agent access · Remove the temporary reader. Review desk keeps access. Downloaded copies stay with their recipients.
+
+00:01:26.118 --> 00:01:30.035
+07   /   Pilot · A separate example measures time and quality on 100 synthetic groups.
+
+00:01:30.035 --> 00:01:34.739
+07   /   Pilot · The example frees four hours a month. One missed issue still needs investigation.
+
+00:01:34.739 --> 00:01:38.839
+07   /   Pilot · Save the scorecard and test again with a human reviewer before offering a paid repeat.

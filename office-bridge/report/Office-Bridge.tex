@@ -1,0 +1,445 @@
+% !TeX program = lualatex
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=21mm,top=23mm,bottom=22mm,headheight=15pt,headsep=9mm,footskip=11mm]{geometry}
+\usepackage{fontspec,xcolor,graphicx,booktabs,tabularx,array,tikz,fancyhdr,enumitem,hyperref}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{texgyrecursor}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,Scale=.93]
+\definecolor{ink}{HTML}{112E2B}
+\definecolor{sea}{HTML}{006C51}
+\definecolor{mist}{HTML}{E7F4ED}
+\definecolor{quiet}{HTML}{48625F}
+\definecolor{line}{HTML}{CEE0D9}
+\definecolor{rust}{HTML}{9B4326}
+\definecolor{apricot}{HTML}{FCEEE6}
+\definecolor{cyan}{HTML}{A2F1CB}
+\hypersetup{pdftitle={Office Bridge | Technical and commercial pilot report},pdfauthor={Office Bridge project},colorlinks=true,linkcolor=sea,urlcolor=sea,bookmarksopen=true}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\bfseries\small\color{sea}Office Bridge}
+\fancyhead[R]{\sffamily\small\color{quiet}Technical and commercial pilot report}
+\fancyfoot[L]{\sffamily\footnotesize\color{quiet}VCPs  \quad / \quad 31 December 2026}
+\fancyfoot[R]{\sffamily\bfseries\small\color{sea}\thepage}
+\renewcommand{\headrulewidth}{.3pt}\renewcommand{\footrulewidth}{.3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{7pt}\linespread{1.11}
+\setlist{leftmargin=1.5em,topsep=3pt,itemsep=3pt,parsep=0pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\sect}[3]{\clearpage\pdfbookmark[1]{#2}{page\thepage}%
+{\sffamily\bfseries\small\color{sea}\MakeUppercase{#1}\par}
+{\sffamily\bfseries\fontsize{24}{27}\selectfont #2\par}
+{\sffamily\fontsize{12}{16}\selectfont\color{quiet}#3\par}\vspace{1.5mm}}
+\newcommand{\sub}[1]{\par\vspace{5pt}{\sffamily\bfseries\large\color{sea}#1\par}\nopagebreak}
+\newcommand{\callout}[2]{\par\smallskip\begingroup\setlength{\fboxsep}{10pt}\noindent
+\colorbox{mist}{\parbox{\dimexpr\linewidth-20pt\relax}{\sffamily\small\color{ink}\textbf{\color{sea}#1}\quad #2}}\par\endgroup}
+\newcommand{\caution}[2]{\par\smallskip\begingroup\setlength{\fboxsep}{10pt}\noindent
+\colorbox{apricot}{\parbox{\dimexpr\linewidth-20pt\relax}{\sffamily\small\color{ink}\textbf{\color{rust}#1}\quad #2}}\par\endgroup}
+\newcommand{\captext}[1]{{\sffamily\footnotesize\color{quiet}#1\par}}
+\newcommand{\ttt}[1]{{\ttfamily\small #1}}
+\newcommand{\tabstart}{\par\begingroup\sffamily\small\renewcommand{\arraystretch}{1.47}\setlength{\tabcolsep}{5pt}}
+\newcommand{\tabend}{\par\endgroup}
+\newcommand{\stat}[3]{\begin{minipage}[t]{.32\linewidth}\sffamily{\fontsize{24}{26}\bfseries\selectfont\color{sea}#1\par}\textbf{#2}\par{\footnotesize\color{quiet}#3\par}\end{minipage}}
+\newcommand{\src}[1]{\hyperlink{sources}{\textsuperscript{\sffamily[#1]}}}
+\newcommand{\boxshot}[2]{\par\begingroup\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.5pt}\fcolorbox{line}{white}{\includegraphics[width=.995\linewidth,height=#2,keepaspectratio]{#1}}\par\endgroup}
+\newcommand{\stamp}[1]{{\sffamily\bfseries\footnotesize\color{sea}#1}}
+\newcommand{\reference}[4]{\par{\sffamily\small\bfseries\color{sea}#1\quad\href{#2}{#3}}\par\nobreak{\small #4\par}}
+\begin{document}
+\color{ink}\raggedright
+\thispagestyle{empty}
+\pdfbookmark[0]{Office Bridge}{cover}
+\begin{tikzpicture}[remember picture,overlay]
+\fill[ink] (current page.north west) rectangle ([yshift=-122mm]current page.north east);
+\draw[color=cyan,line width=3pt] ([xshift=21mm,yshift=-20mm]current page.north west) -- ++(16mm,0);
+\end{tikzpicture}
+{\sffamily\color{white}
+\vspace*{2mm}
+{\color{cyan}\bfseries TECHNICAL AND COMMERCIAL PILOT REPORT\par}
+\vspace{6mm}
+{\fontsize{43}{46}\selectfont\bfseries Office Bridge\par}
+\vspace{3mm}
+{\fontsize{20}{24}\selectfont From two spreadsheet exports\\to a reviewable handoff\par}
+\vspace{6mm}
+{\large A local tool for bookkeepers and their AI assistants\par}}
+\vspace{7mm}
+\boxshot{../preview.png}{104mm}
+\vspace{3mm}
+\stat{24}{Invoice IDs}{Two synthetic exports}\hfill
+\stat{19}{Agreements}{Selected amounts match}\hfill
+\stat{5}{Cases to review}{Two amounts, two gaps, one duplicate}
+\vspace{10mm}
+\callout{Recommendation}{Pilot one repeatable review with a client. Publish the walkthrough and keep the live records in the client's controlled environment.}
+\vfill
+{\sffamily\color{quiet}VCPs \hfill Product engineering review \hfill 31 December 2026\par}
+\sect{01 \quad Decision brief}{Run a supervised pilot}{Offer a small bookkeeping team a repeatable review of two exports. Keep the live application private and publish a recorded demonstration.}
+\sub{What is ready}
+The software takes real CSV, TSV and Excel files, compares selected fields, and lets a reviewer annotate discrepancies. A second person can use the resulting CSV or Markdown handoff without installing the application. A compatible AI client can retrieve the same sources through the Model Context Protocol (MCP).
+
+This is a working product pilot with an untested business hypothesis. The tests establish behavior on controlled inputs. No paying customers, renewals, measured labor savings or field accuracy are claimed. The immediate question is whether an office can repeat this workflow with little help during a second close.
+\sub{Three decisions}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{31mm}YY@{}}\toprule
+\textbf{Decision}&\textbf{Choose now}&\textbf{Reconsider when}\\\midrule
+Distribution & GitHub video, source and PDF. Run data processing on a private host. & Independent teams need simultaneous access or cannot run a local pilot.\\
+Product & Check a single ID and a single amount or status. Preserve evidence for a human. & Several firms need the same extra rule or connector.\\
+Pricing & Test \$49 per firm per month with an explicit scope. & A repeat cycle establishes support cost and buyer value.\\\bottomrule
+\end{tabularx}\tabend
+\sub{How to read this report}
+\textbf{For a prospective client}, pages 3–4 explain the problem and sample close. Pages 15–19 show how to run a trial and decide whether to buy.
+
+\textbf{For an engineer}, pages 5–8 describe implementation and trust boundaries. Pages 9–12 document the vote, fixes, tests and measurements. Pages 13–14 cover deployment and scaling. Pages 20–21 give reproduction steps and sources.
+\callout{First decision gate}{Review every known miss before relying on the tool. A faster workflow that overlooks an important discrepancy needs another iteration.}
+
+\sect{02 \quad Customer need}{Why begin with matching bills?}{Finance teams can show a concrete before-and-after result. The customer already has both files, and a human can inspect each difference.}
+\stat{37\%}{Integration friction}{US small-business respondents [1]}\hfill
+\stat{32\%}{Interest in matching}{AI potential in bill matching [1]}\hfill
+\stat{53\%}{Exception pressure}{AP study respondents [2]}
+\sub{Evidence and its limits}
+In October 2026 QuickBooks surveyed 1,509 US small-business owners and decision-makers as part of a larger international wave. Respondents cited difficulty integrating platforms. A separate question asked where AI might help with payments. Interest in matching bills to expenses gives us a task to test, but says little about demand for a particular tool.\src{1}
+
+Ardent Partners surveyed 212 professionals in March–May 2024. Its 2025 report places invoice exceptions first among accounts payable (AP) challenges. A majority of the companies exceeded \$1 billion in revenue. A small bookkeeping office may have very different constraints.\src{2}
+
+US bookkeeping, accounting and auditing clerks held about 1.5 million jobs in 2025.\src{3} A job count cannot be translated directly into subscriptions. One office may serve many clients with one installation.
+\sub{Where to invest first}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{43mm}cccY@{}}\toprule
+\textbf{Opportunity}&\textbf{Impact}&\textbf{Reach}&\textbf{Profit}&\textbf{Reason for ranking}\\\midrule
+Export reconciliation&1&3&1&Recurring deadline and an observable error list.\\
+Office file handoffs&2&1&2&Broad use across roles, many substitutes.\\
+Standalone AI memory&3&2&3&Switching tools is common. Free alternatives reduce pricing power.\src{8,9}\\\bottomrule
+\end{tabularx}\tabend
+\captext{1 ranks highest. These are product judgments about buyer impact, plausible reach and profit potential. The engineering vote on page 9 uses a separate method.}
+\callout{Positioning}{Lead with a reviewable exceptions list. Offer search and shared context as ways to finish that review.}
+
+\sect{03 \quad User journey}{What a reviewer actually checks}{The sample studio has 23 invoice rows and 24 ledger rows. Their union contains 24 usable identifiers. The two files tell different stories in five places.}
+\sub{A month-end close}
+The bookkeeper exports vendor invoices and posted amounts covering the same period, organization and currency. They choose Invoice ID and Reference as the keys, then Amount and Posted amount as the compared fields. The owner checks the source direction before interpreting the sign.
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{22mm}rrY@{}}\toprule
+\textbf{ID}&\textbf{Invoice A}&\textbf{Ledger B}&\textbf{Evidence to request}\\\midrule
+1042&1,840.00&1,480.00&Check the invoice and posting. B is 360.00 lower.\\
+1043&320.50&Absent&Look for a cutoff or a missing posting.\\
+1044&675.00&Two rows&Inspect both entries. A repeated key alone cannot establish duplicate payment.\\
+1045&120.00&125.00&Check for a fee or a data entry difference.\\
+1065&Absent&250.00&Locate the supporting source for the ledger item.\\\bottomrule
+\end{tabularx}\tabend
+\captext{The sample IDs share the prefix INV-. All amounts are synthetic and use one unspecified unit.}
+\sub{What leaves the review}
+The preparer can mark INV-1042 for follow-up and record the evidence needed. Saving a handoff produces a searchable snapshot with source references. The manager receives five exception groups. A CSV expands INV-1044 into three unpaired occurrences, so there are seven exported data lines.
+
+A comparison checks equality of the selected fields only. Even the 19 matching groups could contain a wrong payee, an incorrect tax code or two matching mistakes. The reviewer remains responsible for investigating causes.
+\sub{A second use in the same office}
+An operations coordinator can match order IDs to shipping statuses using Text mode. Compare the two lists at the same cutoff. A difference between “packed” and “shipped” calls for a dispatch check. No accounting-specific model or new integration is required.
+\caution{Scope}{No payment initiation, automatic posting, supplier contact or ledger changes occur. A decision records the reviewer’s work.}
+
+\sect{04 \quad System design}{One local service, two interfaces}{The browser and connected assistants use the same application logic. Documents pass through a limited parser before the service stores extracted content.}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm, font=\sffamily\small, box/.style={draw=line,fill=mist,rounded corners=4pt,align=center,minimum height=1.3cm,text width=6.8cm},lead/.style={->,thick,sea}]
+\node[box] (ui) at (0,0) {\textbf{Browser owner}\\Import, compare, review, export};
+\node[box] (mcp) at (7.9,0) {\textbf{MCP client via stdio}\\Read, compare, optionally add notes};
+\node[box,fill=ink,text=white,text width=14.7cm] (api) at (3.95,-2.25) {\textbf{Loopback HTTP service}\\Authenticate grant, resolve workspace, validate input};
+\node[box] (worker) at (0,-4.5) {\textbf{Parser process}\\Visible sheets and source locators};
+\node[box] (db) at (7.9,-4.5) {\textbf{SQLite and FTS5}\\Tables, text, decisions and grants};
+\draw[lead] (ui.south) -- ++(0,-.91);
+\draw[lead] (mcp.south) -- ++(0,-.91);
+\draw[lead,<->] (worker.north) -- ++(0,.91);
+\draw[lead,<->] (db.north) -- ++(0,.91);
+\end{tikzpicture}
+\end{center}
+\sub{From upload to a cited passage}
+The server accepts one file at a time from the owner. A subprocess reads its bytes from standard input. It extracts location and text pairs. The table reader also returns a structured projection of visible worksheets or delimited data. A file whose headers are ambiguous can still be useful for search. The library displays the reason comparison is unavailable.
+
+SQLite stores the source title, kind, author, creation time, text sections and normalized table values. Within a workspace, the same title and content digest reuse an item. Revisions get a new ID. An item and its indexed content enter the database together. Keep originals in the existing document system.
+\sub{Search behavior}
+The service builds a prefix query from one to sixteen words. Terms must occur in one section. FTS5 ranks up to 30 results and includes the source locator.\src{4} Phrase meaning, scanned-image OCR and semantic similarity are outside this retrieval method. A missed search hit should prompt a check against the original file.
+\callout{Hardware}{The ordinary workflow runs on CPU. No model weights, GPU allocation or model API key are needed for the comparison.}
+
+\sect{05 \quad Algorithm}{How equality is decided}{The service builds groups by identifier, preserves every occurrence and compares a group only when the pairing is unambiguous.}
+\sub{Decision order}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{45mm}L{30mm}Y@{}}\toprule
+\textbf{Condition}&\textbf{Result}&\textbf{Why it matters}\\\midrule
+Blank or formula key&Invalid&Each unusable key stays separate, even if another blank exists.\\
+Repeated usable key on either side&Duplicate&Show all rows. Pairing by position could hide an extra posting.\\
+Missing, formula or malformed selected value&Invalid&The service cannot compare an unknown value as zero.\\
+One populated side only&Missing in A or B&Show where the key was found and the original record number.\\
+One usable value on each side&Match or mismatch&Compare exact decimals or trimmed text. Numeric difference is B minus A.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Representation changes the answer}
+A string ID of 0012 differs from 12. Spreadsheet display formatting may already have lost those zeros before upload. Text mode treats 10.50 and 10.5 as different. Amount mode recognizes equal decimal values. Decimal points and valid comma grouping are accepted. Currency symbols, localized decimal commas and exchange-rate conversion require upstream cleanup.
+
+The engine trims surrounding whitespace, keeps case, preserves the first-seen order of groups and stores source row numbers. A multiline quoted CSV field belongs to one logical record. The comparison never evaluates an Excel formula.
+\sub{Cost model}
+For $n$ left records and $m$ right records, expected grouping work is linear in $n+m$ for bounded row widths and ordinary dictionary operations. Memory grows with both the records and the returned groups. Decimal precision scales with input length. Table decoding and JSON serialization add work beyond the grouping pass.
+\caution{When to stop}{A shared key must describe the same business object. Split payments, many-to-one invoices or mixed currencies require a separately reviewed rule. Never infer those relationships from a similar amount.}
+\sect{06 \quad Operating the queue}{What carries into the next close?}{Reuse the column selection. Keep the reviewer’s decision attached to the precise pair of files that they inspected.}
+\begin{minipage}[t]{.47\linewidth}\vspace{0pt}
+\includegraphics[width=\linewidth]{decision.png}
+\captext{A follow-up on a single discrepancy.}
+\end{minipage}\hfill
+\begin{minipage}[t]{.47\linewidth}\vspace{0pt}
+\includegraphics[width=\linewidth]{mapping.png}
+\captext{A reusable check with explicit source order and units.}
+\end{minipage}
+\sub{A decision belongs to one comparison}
+Open, Follow up and Checked are owner review states. A decision includes a comment of up to 500 characters. The key includes the workspace, ordered file IDs, sheet and column positions, mode and first source row in that group. Row references also work when an ID is blank. Filters leave decisions intact. Swapping files or replacing one with a revision opens a different queue.
+
+Returning to the same input selection retrieves the previous review. Deleting an input removes linked private decisions. A handoff already saved is a separate snapshot. Tell the reviewer which snapshot supersedes an older one.
+\sub{A preset belongs to the workspace}
+A named mapping saves the two header names on each side and the mode. Column positions can change. If a required name is absent, reuse stops without altering settings. The reviewer must confirm order and units. Two files with identical header names can still be reversed, so check a known record before starting the next batch.
+
+\sect{07 \quad Assistants and boundaries}{Share only the intended workspace}{Each connection has a name, role and issuance date. The owner can revoke a temporary reader while keeping the designated review client connected.}
+\boxshot{connections.png}{32mm}
+\captext{Example connections from the isolated demonstration. No credentials or paths appear here.}
+\sub{The protocol in practice}
+The owner creates a grant, reveals the configuration privately and adds it to a trusted local MCP client. The client launches a stdio process that calls the loopback service.\src{5} Each named grant has a separate local token file. Existing installations can retire their older shared-role grants after moving clients to named ones.
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{68mm}ccc@{}}\toprule
+\textbf{Action}&\textbf{Read}&\textbf{Read + notes}&\textbf{Owner}\\\midrule
+Search, read and compare&Yes&Yes&Yes\\
+Append a shared note&No&Yes&Yes\\
+Upload files and edit decisions&No&No&Yes\\
+Manage grants and download Markdown&No&No&Yes\\\bottomrule
+\end{tabularx}\tabend
+\sub{A useful request}
+\emph{Compare the two CSVs by reference and amount. Cite each affected row. Look for notes on INV-1042 and list the questions left for a person.}
+
+The client can discover columns with \ttt{list\_items}, call \ttt{compare\_exports}, then inspect hits with \ttt{search\_memory} and \ttt{read\_item}. The comparison tool returns up to 20 groups per page. Notes require the extra grant. Private review decisions enter shared memory when the owner saves the report.
+\caution{Trust boundary}{Grants control API calls. A program running under the same operating-system account may have access to local files. A third-party model can receive what its client reads. Revocation stops future API calls but cannot recall previously copied text.}
+
+\sect{08 \quad Review method}{How six changes were ranked}{Three AI reviewers read the baseline, exchanged critiques and independently ordered the same six proposals. The coordinator validated the ballots and retained the peer feedback.}
+\sub{Evidence intake}
+The baseline was commit \ttt{44a96a75} on \ttt{feature/office-bridge}. The GitHub check found no pull request from that branch, no matching Office Bridge issue and no comments on the baseline commit. The review therefore used the code, sample workflow and business case. No customer testimony was supplied.
+\sub{Reproducible vote}
+Each ballot awards six points to the first choice, down to one point for sixth. Higher totals take priority. A tie uses the sorted positions, then the stable ID. Each reviewer ranked every proposal once. All six proposals received comments from both peers.
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{10mm}Yrrrr@{}}\toprule
+\textbf{ID}&\textbf{Change}&\textbf{Workflow}&\textbf{Platform}&\textbf{Sales}&\textbf{Points}\\\midrule
+W1&Record review decisions&1&1&1&18\\
+P1&Revoke one connection&2&2&2&15\\
+W2&Reuse column mappings&3&3&4&11\\
+C1&Measure a client pilot&4&4&3&10\\
+P2&Export in one request&5&5&6&5\\
+C2&Estimate buyer value&6&6&5&4\\\bottomrule
+\end{tabularx}\tabend
+\captext{Middle columns are ranks. Sales denotes the commercial reviewer. Total awarded points are $3(6+5+4+3+2+1)=63$.}
+\sub{What the disagreement changed}
+The commercial reviewer placed evidence collection ahead of preset reuse, and buyer value ahead of download performance. The other two preferred reducing repeated work first. The one-point gaps give little reason to defer either item. All six changes were accepted because each had a bounded test and could be built in the existing pilot.
+\callout{Review record}{The repository retains the ballots, twelve summarized peer comments, acceptance checks and a regenerated ranking under \ttt{review/}. Three model-based perspectives do not substitute for interviews with real bookkeepers.}
+
+\sect{09 \quad Implementation review}{What changed after discussion}{Each accepted finding has a visible behavior and a repeatable check. The distinction between review and approval affected several decisions.}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{28mm}YY@{}}\toprule
+\textbf{Finding}&\textbf{Peer concern and change}&\textbf{Acceptance evidence}\\\midrule
+W1 \newline Decisions&An ambiguous checkmark could imply authority. Label the state explicitly, keep drafts private and include a review-only notice in handoffs.&Save Follow up on 1042. Reload and verify persistence. Change mode and verify the new comparison has no prior decision.\\
+W2 \newline Presets&Column positions drift. Resolve selected headings by name. Require an explicit check of file order and units.&Reorder columns and resolve successfully. Remove a required heading and confirm settings remain unchanged.\\
+P1 \newline Connections&Removing a temporary client used to disconnect every reader. Introduce separate grant files and visible dates.&Create two same-role clients, revoke one and verify only that client loses access. Exercise legacy migration.\\
+P2 \newline Downloads&Many requests multiplied overhead. Render a single ordered snapshot and escape user-supplied headings.&Retrieve 53 sections through the API. Count one browser request for a 56-section download.\\
+C1 \newline Measurement&Exclude identifiers and prevent an illustration from being mistaken for observations. Keep inputs local to the page.&Check invalid counts, unavailable rates, manual entry labels, JSON download and reset on reload.\\
+C2 \newline Value&Freed time has value only when reused. Tie price to the provider model and include setup time.&Test positive, zero and negative benefit. When the monthly benefit is nonpositive, show no recovery period.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Final review}
+The Flagged tab now counts all exceptions, even those already checked. Open, Follow up and Checked count the states separately. The vote generator rejects empty peer comments and includes recorded GitHub feedback when present.
+\sub{What the vote does not establish}
+The vote set engineering priorities for a local prototype. It does not establish market demand or authorize use on live financial records. A real pilot can overturn any ranking. Repeatedly failing to import a client's actual export, for example, would move format support ahead of additional reporting features.
+
+\sect{10 \quad Verification}{What passed and what remains open}{Functional checks use synthetic records, temporary databases and real browser interactions. They cover the intended review process without contacting a model provider.}
+\stat{49}{Automated tests}{Unit, API and live stdio}\hfill
+\stat{3}{Browser programs}{Smoke, workflow, pilot}\hfill
+\stat{2}{Pilot delivery modes}{Local HTTP and offline HTML}
+\sub{Evidence by layer}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{35mm}Y@{}}\toprule
+\textbf{Layer}&\textbf{Observed behavior}\\\midrule
+Extraction&Text locations, structured tables, visible sheets, Word content, slide text and PDF handling. Invalid inputs stop before indexing.\\
+Comparison&Exact decimal differences, missing keys, duplicates, formula text, Unicode and CSV escaping. Duplicate rows remain unpaired.\\
+HTTP and storage&Private workspace filtering, concurrent note retries, restart persistence, grant migration, decision isolation and ordered Markdown.\\
+MCP processes&Two real stdio clients exchange a note. A read-only client compares exports. Revoking a grant interrupts the intended reader.\\
+Browser&Import two files, inspect exceptions, save a comment, apply a mapping and download both formats. Verify the controls at narrow and desktop widths.\\
+Commercial model&Reject impossible counts. Verify that example and manually entered outputs are distinct. Test a loss and a zero-benefit case.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Remaining evidence gaps}
+The 24-ID fixture tests specific outcomes. It cannot estimate precision in a new firm. A passing Chromium run does not establish cross-browser accessibility. No concurrent organization load test, independent security assessment, long-term recovery exercise or live-client accounting validation was performed.
+\callout{Release rule}{Rerun all layers after changes to the parser, decision identity, connection lifecycle or export format. Keep a regression example for each verified miss after removing client identifiers.}
+\sect{11 \quad Local measurements}{How much work does a close take?}{At 5,000 rows per input, the median comparison response took 113 ms. This measures an already imported pair under a single local client.}
+\sub{Test setup}
+A script created fresh workspaces, inserted two CSVs with one altered amount in every ten IDs, and checked returned differences, search counts and CSV output. Inputs used two columns and no duplicate keys. Each size had one timed pair import and one warm-up per operation, followed by five timed requests. Python 3.12.3 and SQLite 3.45.1 ran on a shared Linux host.
+
+\tabstart
+\begin{tabularx}{\linewidth}{@{}Yrrrrr@{}}\toprule
+\textbf{Rows/file}&\textbf{Import pair}&\textbf{Compare}&\textbf{Search}&\textbf{CSV}&\textbf{Response}\\\midrule
+100&309 ms&6.6 ms&3.8 ms&6.7 ms&15.5 kB\\
+1,000&448 ms&31.3 ms&3.8 ms&28.3 ms&158.8 kB\\
+5,000&669 ms&112.8 ms&4.4 ms&120.6 ms&812.0 kB\\\bottomrule
+\end{tabularx}\tabend
+\captext{Response is the owner comparison JSON in decimal kB. Search used a distinctive ID with one hit in each input. The CSV contains only the flagged groups.}
+\sub{Comparison time by file size}
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\small]
+\foreach \name/\y/\v/\lbl in {100/25/6.6/6.6,{1,000}/14/31.3/31.3,{5,000}/3/112.8/112.8}{
+\node[anchor=east] at (19,\y){\name};
+\fill[mist] (23,\y-2.8) rectangle (136,\y+2.8);
+\fill[sea] (23,\y-2.8) rectangle (23+\v,\y+2.8);
+\node[anchor=west] at (138,\y){\lbl\ ms};}
+\end{tikzpicture}
+\sub{Limits of the result}
+The HTTP client invoked the application in process. The measurements include processing and response creation. They exclude network transit, browser render, manual review, and assistant inference. At 5,000 rows the five comparison times ranged from 82 to 171 ms. The small sample cannot support a service-level commitment.
+\callout{First scaling target}{The owner still receives all groups. Measure browser memory and transfer time on larger real exports before adding workers. The raw observations and generator ship with this report.}
+
+\sect{12 \quad Deployment choice}{Do we need a hosted website?}{No public application server is needed to show the product or run a supervised single-owner trial. A public video lets a buyer evaluate the workflow without uploading a ledger.}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{34mm}YY@{}}\toprule
+\textbf{Option}&\textbf{Who it serves}&\textbf{Boundary and cost}\\\midrule
+GitHub recording and PDF&Potential users, prospects and engineering reviewers&Publish synthetic examples and code. No live database, operating service or client sign-in is required.\\
+Static marketing site&Prospects who want a link and an interactive calculator&Optional. The standalone economics page runs offline. Static files alone cannot execute the Python service or MCP client.\\
+Local or private server&One firm or a supervised proof of value&Recommended now. Use a private installation and browser access over loopback or an SSH tunnel. Site operations stay with the host owner.\\
+Managed online service&Independent organizations with shared teams&Later, after demand is established. Requires a different identity and operations model, support commitments and a hosting budget.\\\bottomrule
+\end{tabularx}\tabend
+\sub{How to run the current pilot}
+Keep the service bound to IPv4 loopback. Forward port 8765 privately if working remotely. Keep the owner link out of screen recordings and chat. Assign a dedicated system user for any client installation and give access only to people authorized to see all of its contents. Keep sensitive material off shared research machines unless the client explicitly authorizes that environment.
+
+The app stores extracted data in a local plaintext database. Set a retention date, agree where originals and downloads will live and test restoration on a non-production copy. Workspaces organize the owner's work. They are insufficient for hosting unrelated customers on a shared public endpoint.
+\caution{Decision trigger}{Evaluate a hosted pilot when at least two qualified prospects need team access, can describe the approval process, and are prepared to pay enough to cover the operating burden. This is a proposed gate.}
+
+\sect{13 \quad Scaling plan}{Scale the work in stages}{Use evidence from repeated closes to choose the next engineering investment. The first bottleneck may be customer support rather than database throughput.}
+\sub{Stage 1 \quad Measure each installation}
+Keep parsing and comparison local. Track file size, processing duration, group counts and failure categories without retaining extra content. Capture the median and tail for real shapes, including wide tables and many duplicate keys. Collect customer support minutes and setup repetitions separately.
+
+Current bounds include 12 MiB per upload, 10,000 extracted sections, four million extracted characters and up to 500,000 projected cells. The parser runs at most two jobs concurrently per process. A worker has a 512 MiB address-space limit, a 12-second soft CPU limit and a 20-second parent timeout. These are resource controls for trusted files.
+\sub{Stage 2 \quad Reduce repeated work}
+If owner transfer or memory grows, page the comparison server-side and pin pages to an immutable revision. Cache only derived results keyed by workspace, immutable source pair and rule version. Invalidate them with either input. Stream large exports with explicit size limits and test that a download maintains a consistent snapshot.
+
+Markdown now takes one request for any supported document. The old reader took $\lceil s/20\rceil$ requests for $s$ sections. The 56-section browser fixture moved from three expected requests to one observed request. The service still assembles Markdown in memory.
+\sub{Stage 3 \quad Introduce team operations}
+SQLite permits one writer at a time per database.\src{6} Measure lock waits and errors before migrating. Persistent write contention or a team requirement would justify testing a transactional client/server database, a job queue and separate workers. Require scoped identities, tenant boundaries, encrypted transport and storage, retention enforcement, restore drills and auditable role changes before client rollout.
+
+For migration, replay synthetic and client-approved fixtures against both systems. Compare row membership, exact differences, citations and access rules. Keep the previous store read-only during a limited cutover and roll back if counts or permissions diverge.
+\callout{Expansion rule}{Build a reusable adapter when independent firms bring the same problem. Quote one-off integration work separately so the recurring price remains interpretable.}
+
+\sect{14 \quad Client introduction}{How to present a first trial}{Approach the person responsible for month-end review. Demonstrate one discrepancy they can verify in seconds, then ask them how the same task works in their office.}
+\sub{A short invitation}
+\begin{quote}\itshape
+Do you compare monthly invoices with a separate ledger export? I can show you a local tool that identifies missing entries, duplicates and differences, with the source rows attached. We start with synthetic data. If the workflow fits, we can time a supervised trial on a redacted batch and check the results together.
+\end{quote}
+\sub{A proposed twenty-minute meeting}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{23mm}L{43mm}Y@{}}\toprule
+\textbf{Minutes}&\textbf{Action}&\textbf{What to learn}\\\midrule
+0–4&Ask about the last close&Which exports were used, who reviewed exceptions, and how long did the handoff take?\\
+4–8&Show the recording&Can the buyer recognize the two references, the sign of the difference and the original rows?\\
+8–12&Open INV-1042 and 1044&Would the comment and separate duplicate entries let a colleague complete the follow-up?\\
+12–16&Display the scorecard&Which errors matter most? Who can independently label them? What labor rate and setup time are fair?\\
+16–20&Agree on a small trial&Name the owner, reviewer, trial date, data boundary, acceptance criteria and proposed repeat fee.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Qualification and objections}
+If a prospect already reconciles inside their accounting suite, ask what still escapes that process. Stop if the answer is nothing. If the buyer cannot use an external model, run the browser-only trial with no assistant grant. If the buyer expects bank connectivity, split settlements or automatic posting, document the mismatch before accepting a fee.
+\callout{Material to send}{Share the recording, this report and the client pilot guide. Never send an owner link, private configuration, raw ledger or other client’s result.}
+
+\sect{15 \quad Validation design}{Measure quality before time savings}{The scorecard combines paired review times with an independent answer key. This 100-group illustration is separate from the 24-ID demonstration.}
+\sub{Protocol}
+Choose two comparable redacted batches and agree on the cutoff, units and definition of a material discrepancy. Have an independent reviewer determine the expected result for every group, including records the tool will mark as matching. Resolve disagreements before scoring.
+
+Measure complete work from opening the exports to an acceptable handoff. Include setup specific to that cycle, corrections and review of false alarms. Alternate which method comes first across reviewers or batches to reduce learning effects. Count one group per repeated usable ID and a separate group per unusable ID.
+\tabstart
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+\textbf{Illustrative outcome}&\textbf{Issue present}&\textbf{No issue}&\textbf{Total}\\\midrule
+Flagged by the workflow&8&2&10\\
+Not flagged&1&89&90\\\midrule
+Total&9&91&100\\\bottomrule
+\end{tabularx}\tabend
+\sub{Read both rates}
+Precision is $8/(8+2)=80\%$. Two alerts required work even though the independent reviewer found no issue. Recall is $8/(8+1)=88.9\%$. One genuine issue was missed. If a denominator is zero the metric is unavailable. A batch without issues cannot demonstrate that the system catches them.
+
+The trial page accepts aggregate counts, minutes, volume and labor assumptions. It keeps the figures in the current page and can export a JSON record labeled by input source. Capture the app revision and close period separately. No invoice identifiers are needed to calculate these figures.
+\caution{Stop condition}{Investigate a material miss before proceeding. Check the input contract, chosen key, field mapping, grouping logic and answer key. Reproduce the discrepancy with a synthetic regression test, then repeat on a fresh batch.}
+
+\sect{16 \quad Buyer economics}{When does the fee pay back?}{A bookkeeping firm should be able to change the assumptions. The following numbers illustrate the calculator and do not report actual customer performance.}
+\stat{40 min}{Time released}{Per 100 groups in the example}\hfill
+\stat{\$71}{Monthly capacity value}{After a \$49 fee}\hfill
+\stat{2 months}{Setup payback}{Rounded up to full months}
+\sub{Worked example}
+Suppose a team reviews 100 groups in 90 minutes manually and 50 minutes with the tool. At 600 comparable groups a month, six batches release $6(90-50)=240$ minutes. Four usable hours at \$30 per hour represent \$120 in monthly capacity. Subtracting the subscription leaves \$71.
+
+Initial setup takes 150 minutes, worth \$75 at the same rate. The first full month leaves \$4 of setup value unrecovered. Two months would recover it if the recurring benefit holds. If workers cannot redirect those hours to valuable work, the cash impact may be negligible.
+\sub{Sensitivity to monthly volume}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+\textbf{Groups per month}&\textbf{Hours freed}&\textbf{After fee}&\textbf{Full months to recover}\\\midrule
+100&0.67&$-\$29$&Unreachable\\
+250&1.67&\$1&75\\
+300&2.00&\$11&7\\
+600&4.00&\$71&2\\
+1,200&8.00&\$191&1\\\bottomrule
+\end{tabularx}\tabend
+\captext{Fixed example rate, 40 minutes saved per 100 groups, \$75 setup. Calculations use unrounded inputs. At exactly 245 groups, released time covers only the fee.}
+\sub{Test the uncomfortable case}
+One additional hour of monthly retraining or cleanup drops the 600-group benefit to \$41. An assisted review taking longer than the baseline yields negative time savings. Include extra work in the assisted minutes and change the model before recommending a subscription.
+\callout{Interpretation}{Time released measures potential capacity. No reduction in payroll, error cost or customer loss is assumed. Quality and confidentiality remain separate gates.}
+
+\sect{17 \quad Provider economics}{Can a small business sustain it?}{Test a per-firm subscription against measured support effort. These scenarios illustrate the costs at different customer counts.}
+\sub{Base assumptions in US dollars}
+Charge \$49 per active firm per month. Budget \$12 per firm for support labor, hosting and processing, plus \$5 for acquisition spread across expected paid months. Budget \$2,000 per month for fixed labor and maintenance. The monthly contribution per firm is \$32. For $N$ paid firms the modeled operating result is $32N-2{,}000$.
+\tabstart
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+\textbf{Paid firms}&\textbf{Revenue}&\textbf{Modeled costs}&\textbf{Monthly result}\\\midrule
+10&\$490&\$2,170&$-\$1,680$\\
+50&\$2,450&\$2,850&$-\$400$\\
+63&\$3,087&\$3,071&\$16\\
+100&\$4,900&\$3,700&\$1,200\\
+250&\$12,250&\$6,250&\$6,000\\\bottomrule
+\end{tabularx}\tabend
+\sub{Where the model breaks}
+The first integer break-even is 63 firms. With an extra \$10 of direct support per firm, contribution falls to \$22 and break-even rises to 91 firms. At 100 firms the modeled monthly result falls to \$200. If total variable cost reaches \$49 with fixed costs remaining, more firms cannot cover the overhead.
+
+Acquisition at \$5 per paid month could mean \$60 to win a firm that stays 12 months. If the same firm stays only six months, the monthly allocation doubles. Measure acquisition spend, retained months and support separately. Fixed costs will likely rise in steps as service obligations grow.
+
+BILL lists a broader Team offering at \$65 per user per month.\src{7} A broad suite and a narrow local review tool have different units and functions. The comparison supplies context only. Test willingness to pay by collecting a repeat fee.
+\caution{Accounting scope}{The figures omit taxes, financing and costs missing from the assumptions. The project has no verified paying customers or realized profit to report.}
+
+\sect{18 \quad Investment decision}{What would justify expansion?}{The pilot is useful software with a research question still open. The next evidence should come from independent firms performing repeated work.}
+\sub{A proposed two-close experiment}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{33mm}YY@{}}\toprule
+\textbf{Phase}&\textbf{Work and owner}&\textbf{What changes the decision}\\\midrule
+Recruit&Founder identifies three firms with a shared export pattern. Confirm a reviewer and retention plan.&If every firm needs a different custom connector, narrow the target or quote an integration service.\\
+First close&Preparer runs a redacted batch. Independent checker records expected groups and missed issues.&Resolve every material miss. Revise if assistance takes longer or if the handoff cannot be understood without the preparer.\\
+Second close&Client reuses the mapping on a new export. Founder records setup time, support minutes, price offered and money collected.&Expand cautiously if two of three firms pay to repeat, support fits the price and no material issue remains open.\\
+Next cohort&Engineering team measures repeated requests and evaluates the local deployment burden.&Build the most common missing adapter or a controlled team pilot only when buyers can explain the value.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Fast learning without a false success signal}
+A successful demo, a GitHub download and a booked meeting show different levels of interest. Keep a simple count of qualified conversations, supervised trials, paid repeats and cancellations. Report exact counts for small cohorts. Ask each non-buyer for the step that prevented adoption.
+
+Three firms are enough to learn about a narrow workflow. They cannot establish a general renewal rate. Record which steps required founder help. A profitable repeatable product needs a customer who can finish the next close without bespoke engineering.
+\callout{Recommendation}{Keep the source and demo public. Keep the client workload private. Use the next investment to remove a blocker that prospective customers demonstrate on real work.}
+\sect{19 \quad Reproduction}{How to verify the release}{Use a fresh checkout on Linux with Python 3.12, SQLite FTS5, Bash and uv. The following commands start in the VCPs repository root.}
+\sub{Run the private application}
+{\ttfamily\small
+cd office-bridge\\
+./office setup\\
+./office test\\
+./office\par}
+The interactive launcher prints a private sign-in link. Open it locally or through a private forwarded port. The demo generates synthetic tables on first launch. To try an empty installation, set \ttt{BRIDGE\_DEMO=0} before starting with a new private data directory. A private browser session does not erase the database.
+\sub{Recompute the evidence}
+\tabstart
+\begin{tabularx}{\linewidth}{@{}L{54mm}Y@{}}\toprule
+\textbf{Command or file}&\textbf{Expected result}\\\midrule
+\ttt{python3 review/rank.py}&Validate the three ballots, aggregate comments and regenerate the ranked review from the recorded JSON inputs.\\
+\ttt{.venv/bin/python}\newline\ttt{report/measure.py}&Create temporary databases and write new timing samples under the temporary directory. Absolute times will vary.\\
+\ttt{tests/browser\_smoke.py}&Verify navigation, comparison, file upload, grants, export and the cost model in Chromium.\\
+\ttt{tests/browser\_workflow.py}&Check saved decisions, mode changes, preset reuse, failed reuse, CSV and report content.\\
+\ttt{tests/browser\_pilot.py}&Run the scorecard via local HTTP and directly from disk. Verify numerical and download edge cases.\\
+\ttt{media/record.py}&Capture a fresh synthetic session in Chromium, render the caption band and encode H.264 video.\\\bottomrule
+\end{tabularx}\tabend
+\sub{Rebuild this document}
+Use a TeX Live installation with LuaLaTeX, TeX Gyre, Fontspec, TikZ, fancyhdr, tabularx, booktabs, enumitem, geometry and hyperref. From \ttt{report/}, run \ttt{lualatex Office-Bridge.tex} twice. The screenshots and preview are part of the checkout. The measurements describe the recorded run, so regenerate the tables deliberately if replacing the evidence.
+
+\sect{20 \quad Sources and provenance}{Sources and interpretation}{Links point to the specific studies, product information and technical references used here. Operating assumptions and reviewer scores are labeled separately.}
+\hypertarget{sources}{}
+\reference{1}{https://quickbooks.intuit.com/r/small-business-data/small-business-insights/}{Intuit QuickBooks · Small Business Insights, October 2026 wave}{US sample of 1,509 respondents. The integration and bill-matching questions measure reported problems and interest. This rolling page may change after a new wave.}
+\reference{2}{https://www.datocms-assets.com/80283/1744404602-ardent-partners-ap-metrics-that-matter-in-2025-pagero-final.pdf}{Ardent Partners · AP Metrics that Matter in 2025}{Page 22 reports the prominence of invoice exceptions. Page 35 gives survey timing, 212 respondents and company-size composition.}
+\reference{3}{https://www.bls.gov/ooh/office-and-administrative-support/bookkeeping-accounting-and-auditing-clerks.htm}{US Bureau of Labor Statistics · Occupational Outlook Handbook}{Bookkeeping, accounting and auditing clerks. The occupation count includes people who may never use this workflow.}
+\reference{4}{https://www.sqlite.org/fts5.html}{SQLite · FTS5 extension}{Section 3.3 covers prefix queries. The application imposes additional query and result limits.}
+\reference{5}{https://modelcontextprotocol.io/specification/2025-11-25/basic/transports}{Model Context Protocol · Transports, 2025-11-25}{The stdio specification describes the local subprocess transport. Workspace roles belong to Office Bridge.}
+\reference{6}{https://www.sqlite.org/whentouse.html}{SQLite · Appropriate uses for SQLite}{The concurrency discussion explains writer serialization and when a client/server database may be appropriate.}
+\reference{7}{https://www.bill.com/product/pricing}{BILL · Pricing and plans}{Team pricing observed during preparation. This is a broader commercial offering with different units and capabilities. Verify current terms before making a quote.}
+\reference{8}{https://www.glean.com/work-ai-institute/reports/work-ai-index}{Glean · Work AI Index 2026}{The 6,000-worker survey informs the multi-tool context. Switching between tools cannot establish purchase intent.}
+\reference{9}{https://mem0.ai/pricing}{Mem0 · Memory platform pricing}{The developer offering illustrates competition for general-purpose memory.}
+\callout{Project evidence}{The branch includes the review ledger, raw timing observations, browser programs, video captions and client protocol. All recorded financial records and scorecard examples are synthetic.}
+\end{document}

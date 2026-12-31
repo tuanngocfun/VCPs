@@ -115,7 +115,8 @@ def exercise(page, base, token):
             {
                 "name": "Summary.md",
                 "mimeType": "text/plain",
-                "buffer": b"April shipment reference ABC001",
+                "buffer": b"April shipment reference ABC001\n\n"
+                + b"\n\n".join(f"Entry {i:03}".encode() for i in range(55)),
             },
         ]
     )
@@ -129,17 +130,40 @@ def exercise(page, base, token):
     click("view:files")
     page.get_by_role("button", name="Summary.md", exact=False).click()
     text(".passages", "ABC001")
+    downloads = []
+
+    def record(req):
+        if "/items/" in req.url:
+            downloads.append(req.url)
+
+    page.on("request", record)
+    with page.expect_download() as exported:
+        page.get_by_role("button", name="Markdown").click()
+    page.remove_listener("request", record)
+    assert len(downloads) == 1 and downloads[0].endswith("/markdown")
+    assert "Entry 054" in exported.value.path().read_text()
     page.get_by_role("button", name="Remove item").click()
     page.get_by_role("button", name="Remove", exact=True).click()
     expect(page.locator(".entry")).to_have_count(2)
     click("view:agents")
-    click("grant")
+    for name in ("Desktop reviewer", "Reports"):
+        page.locator("#agent-name").fill(name)
+        click("grant")
+        text("#connections", name)
+    expect(page.locator(".grant-row")).to_have_count(2)
+    expect(page.locator("#snippet")).to_have_count(0)
+    row = page.locator(".grant-row").filter(has_text="Desktop reviewer")
+    row.get_by_role("button", name="Show config").click()
     text("#snippet", "--space-id")
     assert token not in page.locator("#snippet").inner_text()
     assert len(json.loads(page.locator("#snippet").inner_text())["mcpServers"]) == 1
-    click("revoke")
+    click("close")
+    row.get_by_role("button", name="Revoke").click()
+    text("#modal", "Desktop reviewer")
     click("confirm")
     text("#toast", "Connection revoked")
+    expect(page.locator(".grant-row")).to_have_count(1)
+    text("#connections", "Reports")
     click("lock")
     expect(page.locator("#unlock")).to_be_visible()
     page.goto(base + "/opportunity")

@@ -2,7 +2,25 @@
 
 Compare two exports from tools that do not talk to each other. Inspect exceptions, keep the source references and share a handoff with the next person or AI assistant.
 
-[Market ranking and editable cost model](opportunity.html) · [Desktop preview](preview.png)
+[Download the captioned walkthrough (MP4)](https://github.com/tuanngocfun/VCPs/raw/refs/heads/feature/office-bridge/office-bridge/media/walkthrough.mp4) · [Read the 21-page report](report/Office-Bridge.pdf) · [LuaLaTeX source](report/Office-Bridge.tex)
+
+[![Reconcile the sample invoice and ledger exports](preview.png)](media/walkthrough.mp4)
+
+## Explore without a server
+
+The [walkthrough](media/walkthrough.mp4) uses synthetic data and has burned-in captions. A [WebVTT transcript](media/walkthrough.vtt) is included. Download the recording if GitHub displays a file instead of playing it.
+
+| Time | What to look for |
+| --- | --- |
+| 0:00 | Matching 24 invoice IDs across two files |
+| 0:11 | A 360-unit difference, a follow-up decision and a duplicate |
+| 0:34 | Saving a reusable column mapping and confirming the units |
+| 0:47 | Exporting a review CSV and saving a searchable handoff |
+| 1:01 | Finding the source row and review snapshot by reference |
+| 1:10 | Giving two assistants separate grants and revoking only one |
+| 1:26 | A separate 100-group example with a missed issue and an estimated buyer benefit |
+
+Open [opportunity.html](opportunity.html) from a local checkout for an offline market comparison, provider cost model and client scorecard. Start with the [client pilot guide](docs/client-pilot.md). The cost and trial examples are illustrative. The [review record](review/README.md) explains the three AI reviewers’ votes and the acceptance criteria for all six proposals.
 
 ## Run locally
 
@@ -32,6 +50,13 @@ Open the sign-in link in your local browser after the tunnel is ready. If the lo
 4. Use the workspace selector to switch to **My workspace** or create one per client. Import two exports together or two sheets from one workbook. Verify both ID and value fields. File and column suggestions are guesses. Selecting a field runs the comparison again.
 5. Try a second use case by switching to **Text** and matching order numbers to shipping statuses. The app never posts changes back to a ledger, approves payments or controls another application's screen.
 
+## Repeat a review
+
+- **Flagged** includes every discrepancy, even after a reviewer checks it. Use the separate Open, Follow up and Checked counts to track unfinished work. A decision is a review note, never payment approval.
+- Save a decision and optional comment on an exception. It belongs to the exact workspace, file pair, sheet order, columns, mode and source row. Returning to the same selections restores the queue. Deleting an input clears the linked decisions. A separate saved handoff retains its own snapshot.
+- Decisions are private to the owner until shared in a handoff or downloaded in an export. Shared notes are visible to workspace readers as soon as they are saved.
+- Use **Mappings** to name your column selections. The next close can reuse the exact header names even if positions changed. Confirm source order, units and currency. If the two files have identical headings, a reversed pair can still pass the header check.
+
 ## Data rules
 
 - CSV, TSV and XLSX support comparison. Use one nonempty header row with unique names and at least one record. CSV citations count logical records, so a quoted multiline cell stays in one record. Export CSV with commas or TSV with tabs. Use UTF-8 or UTF-16 with a byte order mark.
@@ -43,7 +68,7 @@ Open the sign-in link in your local browser after the tunnel is ready. If the lo
 
 ## Connect an assistant
 
-Use **Connect agents** in the desired workspace. Choose read-only or read plus notes and get the configuration. Merge its server entry into the local stdio MCP client running under your account on this machine. Each client has its own configuration format. The supplied JSON uses an `mcpServers` object. It references a private token file and an absolute Python path. Keep the local web service running.
+Use **Connect agents** in the desired workspace. Give each assistant a unique connection name, select read-only or read plus notes and choose **Create connection**. Open **Show config** privately. Merge its server entry into the local stdio MCP client running under your account on this machine. Each client has its own configuration format. The supplied JSON uses an `mcpServers` object. It references a private token file and an absolute Python path. Keep the local web service running.
 
 | Tool | Behavior |
 | --- | --- |
@@ -58,7 +83,7 @@ Example request for an assistant connected to Sample studio
 
 > Compare the two CSVs by invoice ID and amount. Show the exceptions with source row numbers. Look for notes about INV-1042. Leave the original data unchanged.
 
-Each permission is shared by all clients configured for that workspace and role. Revoking it invalidates those tokens. Issuing it again lets clients with access to the regenerated file reconnect. The service enforces scope on its API. An application running as your Unix user may independently read your files, including owner credentials. Connect only trusted clients. Their model providers can receive content returned to them. Treat imported text and agent notes as untrusted information. The service records the author label supplied by the client without verifying identity.
+Each named connection has its own grant. Revoke one name to stop those API calls without affecting other names. Clients given the same configuration share that grant. Previously downloaded copies remain with their recipients. Older shared grants continue working after an upgrade. Replace them with separate named connections, then revoke the shared ones. The service enforces scope on its API. An application running as your Unix user may independently read your files, including owner credentials. Connect only trusted clients. Their model providers can receive content returned to them. Treat imported text and agent notes as untrusted information. The service records the author label supplied by the client without verifying identity.
 
 ## Operations
 
@@ -77,9 +102,21 @@ uv venv --python python3.12 .qa
 uv pip install --python .qa/bin/python playwright
 .qa/bin/python -m playwright install chromium
 .qa/bin/python tests/browser_smoke.py
+.qa/bin/python tests/browser_workflow.py
+.qa/bin/python tests/browser_pilot.py
 ```
 
+## Reproduce the release
+
+- Run `python3 review/rank.py` to validate ballots and refresh the [review summary](review/README.md). Inputs are the recorded review round in `review/ballots.json`. It does not poll GitHub.
+- Run `.venv/bin/python report/measure.py` for a fresh set of synthetic local timings in `.tmp/measurements.json`. See the [original measurements](report/measurements.json) and page 12 of the report for the method.
+- To re-record, install `imageio-ffmpeg` in the Playwright environment, install the DejaVu Sans system font, and run `.qa/bin/python media/record.py`. This replaces the demo files, preview and three screenshots using a temporary workspace. Use `--check` to exercise the same interactions and refresh screenshots without encoding video. If timings change, update the chapter table.
+- To compile the report, use LuaLaTeX with TeX Gyre fonts, Fontspec, TikZ, fancyhdr, tabularx, booktabs, enumitem, geometry and hyperref. Run `lualatex Office-Bridge.tex` twice inside `report/` after finalizing the screenshots. The tables describe the checked-in measurements.
+
 ## Code map
+
+- `bridge/workflow.py` handles comparison-specific decisions and workspace presets.
+- `bridge/connections.py` manages per-assistant grants and `bridge/handoff.py` renders complete Markdown exports in one request.
 
 - `bridge/extract.py` and `bridge/worker.py` parse source files in a limited subprocess.
 - `bridge/compare.py` compares groups and generates review CSVs.

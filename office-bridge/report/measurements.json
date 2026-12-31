@@ -1,0 +1,110 @@
+{
+  "python": "3.12.3",
+  "sqlite": "3.45.1",
+  "transport": "httpx.ASGITransport, owner, single client, sequential",
+  "mismatches": "one in ten, plus one unit in B",
+  "runs": [
+    {
+      "rows_per_file": 100,
+      "pair_import_ms": 308.86,
+      "comparison_bytes": 15487,
+      "sqlite_bytes": 122880,
+      "median_ms": {
+        "compare": 6.618,
+        "search": 3.823,
+        "export": 6.662
+      },
+      "observations_ms": {
+        "compare": [
+          5.114,
+          9.2,
+          6.618,
+          6.418,
+          6.765
+        ],
+        "search": [
+          3.09,
+          3.823,
+          9.278,
+          3.996,
+          3.767
+        ],
+        "export": [
+          6.254,
+          6.501,
+          6.662,
+          8.908,
+          7.797
+        ]
+      }
+    },
+    {
+      "rows_per_file": 1000,
+      "pair_import_ms": 448.35,
+      "comparison_bytes": 158771,
+      "sqlite_bytes": 413696,
+      "median_ms": {
+        "compare": 31.283,
+        "search": 3.835,
+        "export": 28.276
+      },
+      "observations_ms": {
+        "compare": [
+          34.295,
+          32.198,
+          31.283,
+          28.446,
+          30.815
+        ],
+        "search": [
+          3.981,
+          3.835,
+          3.825,
+          5.581,
+          3.414
+        ],
+        "export": [
+          28.276,
+          59.663,
+          24.806,
+          28.682,
+          27.7
+        ]
+      }
+    },
+    {
+      "rows_per_file": 5000,
+      "pair_import_ms": 669.42,
+      "comparison_bytes": 811971,
+      "sqlite_bytes": 1744896,
+      "median_ms": {
+        "compare": 112.771,
+        "search": 4.433,
+        "export": 120.601
+      },
+      "observations_ms": {
+        "compare": [
+          135.354,
+          81.981,
+          107.031,
+          171.401,
+          112.771
+        ],
+        "search": [
+          5.354,
+          3.185,
+          5.352,
+          3.385,
+          4.433
+        ],
+        "export": [
+          120.601,
+          133.622,
+          114.576,
+          107.628,
+          122.44
+        ]
+      }
+    }
+  ]
+}

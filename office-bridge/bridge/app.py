@@ -19,7 +19,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from . import store
+from . import connections, handoff, store, workflow
 from .compare import compare, csv_export
 from .extract import MAX_BYTES, SUPPORTED, extract
 
@@ -75,40 +75,6 @@ def secret_file(path):
     if len(token) < 32:
         raise ValueError("The token file is incomplete.")
     return token
-
-
-def grant(db, home, sid, role, port, revoke):
-    if role not in ("read", "notes"):
-        raise ValueError("Select read or notes access.")
-    path = home / f"space-{sid}-{role}.token"
-    if revoke:
-        db.execute("DELETE FROM connections WHERE space_id=? AND role=?", (sid, role))
-        path.unlink(missing_ok=True)
-        return {"revoked": True}
-    db.execute("BEGIN IMMEDIATE")
-    token = secret_file(path)
-    db.execute(
-        "INSERT OR REPLACE INTO connections VALUES(?,?,?)",
-        (sid, role, store.fingerprint(token.encode())),
-    )
-    args = [
-        str(ROOT / "bridge" / "mcp_server.py"),
-        "--token-file",
-        str(path),
-        "--space-id",
-        str(sid),
-    ]
-    if role == "notes":
-        args.append("--allow-notes")
-    return {
-        "mcpServers": {
-            "office-bridge-" + str(sid): {
-                "command": str(ROOT / ".venv/bin/python"),
-                "args": args,
-                "env": {"BRIDGE_PORT": str(port)},
-            }
-        }
-    }
 
 
 def header_token(req):
@@ -182,10 +148,43 @@ def dispatch(req, raw):
                 {"error": "This connection does not have that permission."}, 403
             )
         store.required(db.execute("SELECT 1 FROM spaces WHERE id=?", (sid,)).fetchone())
+        if action in {"mappings", "resolve-mapping", "decisions"} and not owner:
+            return JSONResponse({"error": "Workspace owner access required."}, 403)
+        if action == "mappings":
+            if method == "GET":
+                return {"mappings": workflow.mappings(db, sid)}
+            if method == "DELETE":
+                return workflow.remove_mapping(db, sid, payload().get("id"))
         if method == "GET" and action == "items":
             return {"items": store.items(db, sid)}
         if method == "GET" and action == "search":
             return {"hits": store.search(db, sid, field(req.query_params, "q", 256))}
+        if parts[2] == "connections" or (
+            len(parts) == 5 and parts[2] == "items" and parts[4] == "markdown"
+        ):
+            if not owner:
+                return JSONResponse({"error": "Owner access required."}, 403)
+            if action == "connections":
+                if method == "GET":
+                    return connections.listing(db, sid)
+                if method == "DELETE":
+                    return connections.revoke(db, state.home, sid, payload())
+                if method == "POST":
+                    obj = payload()
+                    return connections.issue(
+                        db, state.home, sid, state.port, field(obj, "role"),
+                        field(obj, "name", 48) if "name" in obj else None,
+                    )
+            if method == "GET" and len(parts) == 4 and parts[3].isdecimal():
+                return connections.config(db, state.home, sid, state.port, int(parts[3]))
+            if method == "GET" and parts[2] == "items" and parts[3].isdecimal():
+                iid = int(parts[3])
+                return Response(
+                    handoff.markdown(db, sid, iid),
+                    media_type="text/markdown",
+                    headers={"Content-Disposition": f"attachment; filename=handoff-{iid}.md"},
+                )
+            raise store.Missing()
         if len(parts) == 4 and parts[2] == "items" and parts[3].isdecimal():
             iid = int(parts[3])
             if method == "GET":
@@ -199,15 +198,6 @@ def dispatch(req, raw):
             if method == "DELETE":
                 store.delete(db, sid, iid)
                 return {"deleted": True}
-        if action == "connections" and method in ("POST", "DELETE"):
-            return grant(
-                db,
-                state.home,
-                sid,
-                field(payload(), "role"),
-                state.port,
-                method == "DELETE",
-            )
         if method != "POST":
             raise store.Missing()
         if action == "files":
@@ -235,7 +225,7 @@ def dispatch(req, raw):
                 author if owner else "Agent · " + author,
                 extract("note.txt", field(obj, "text", 20000).encode()),
             )
-        if action in ("compare", "csv", "report"):
+        if action in ("compare", "csv", "report", "decisions", "mappings", "resolve-mapping"):
             left, right = [
                 store.get_table(db, sid, obj.get(k)) for k in ("left", "right")
             ]
@@ -244,8 +234,17 @@ def dispatch(req, raw):
                 obj["right"]["sheet"],
             ):
                 raise ValueError("Select two different sources or sheets.")
+            if action == "resolve-mapping":
+                return workflow.resolve_mapping(db, sid, obj.get("id"), left, right)
             mode = field(obj, "mode")
             rows = compare(left, right, mode)
+            if action == "mappings":
+                return workflow.save_mapping(db, sid, field(obj, "name", 60), left, right, mode)
+            if owner:
+                scope = workflow.comparison_key(left, right, mode)
+                if action == "decisions":
+                    return workflow.record_review(db, sid, scope, rows, obj)
+                workflow.attach_reviews(db, sid, scope, rows)
             if action == "csv":
                 if obj.get("review", True):
                     rows = [r for r in rows if r["status"] != "match"]

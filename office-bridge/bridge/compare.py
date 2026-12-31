@@ -152,6 +152,9 @@ def csv_export(rows: list[dict]) -> bytes:
             "right_value",
             "delta",
             "reason",
+            "review_state",
+            "review_comment",
+            "review_scope",
         ]
     )
     for group in rows:
@@ -178,6 +181,11 @@ def csv_export(rows: list[dict]) -> bytes:
             pairs = [(left[0] if left else None, right[0] if right else None)]
         for a, b in pairs:
             writer.writerow(
-                [key, status, *_csv_source(a), *_csv_source(b), group["delta"], reason]
+                [
+                    key, status, *_csv_source(a), *_csv_source(b), group["delta"], reason,
+                    _csv_text(group.get("review_state", "")),
+                    _csv_text(group.get("review_comment", "")),
+                    "Review only. No payment approval.",
+                ]
             )
     return output.getvalue().encode("utf-8-sig")

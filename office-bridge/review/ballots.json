@@ -1,0 +1,98 @@
+{
+  "baseline": "44a96a75fa69a24c756adb847bb252551d9efddb",
+  "date": "2026-12-31",
+  "github": {
+    "pull_requests": [],
+    "issues": [],
+    "commit_comments": [],
+    "scope": "Searched PRs with head feature/office-bridge, issues mentioning Office Bridge, and comments on the baseline commit before this review."
+  },
+  "findings": {
+    "W1": {
+      "title": "Record review decisions",
+      "gap": "A saved exception had no review status. Teams could repeat work or lose a follow-up.",
+      "accept": "Persist an exception decision for one comparison. Confirm it appears in CSV and a saved handoff, and that changing inputs cannot carry a decision onto another comparison."
+    },
+    "W2": {
+      "title": "Reuse verified column mappings",
+      "gap": "Monthly exports need the same four choices again, even when only column order changes.",
+      "accept": "Resolve a named preset by header, reject an incompatible source, and require confirmation of direction and units."
+    },
+    "P1": {
+      "title": "Revoke one named connection",
+      "gap": "Two readers shared one grant and could only be disconnected together.",
+      "accept": "Issue two read grants. Revoke one, keep the other working, preserve old grants until revoked and hide connection paths by default."
+    },
+    "P2": {
+      "title": "Download Markdown in one request",
+      "gap": "Each 20-section page triggered a separate request during a full export.",
+      "accept": "Export more than 40 sections in order with Unicode intact. Restrict download to the owner of the workspace."
+    },
+    "C1": {
+      "title": "Measure a client pilot",
+      "gap": "No consistent way to compare assisted and manual work or count misses.",
+      "accept": "Provide a local trial scorecard with matched time inputs, false alarms, misses, no-exception handling, a downloadable record and a client guide."
+    },
+    "C2": {
+      "title": "Calculate value to the buyer",
+      "gap": "Seller contribution alone does not show whether the customer recovers the fee.",
+      "accept": "Model recurring capacity value and setup payback with an explicit slower-workflow case. Identify illustrative data."
+    }
+  },
+  "reviewers": [
+    {
+      "name": "Workflow",
+      "ballot": [
+        "W1",
+        "P1",
+        "W2",
+        "C1",
+        "P2",
+        "C2"
+      ],
+      "rationale": "Accountability first, then individual control and repeatability. Buyer economics depend on credible timing.",
+      "comments": {
+        "P1": "Per-assistant grants complement the review workflow and do not conflict with preset reuse.",
+        "P2": "Quote Markdown control characters in uploaded titles and cell values.",
+        "C1": "Count one case per duplicate group and a separate case per unusable ID.",
+        "C2": "Allow for recurring overhead and value reclaimed time separately from cash saved."
+      }
+    },
+    {
+      "name": "Platform",
+      "ballot": [
+        "W1",
+        "P1",
+        "W2",
+        "C1",
+        "P2",
+        "C2"
+      ],
+      "rationale": "Finish the review loop and give each assistant separate access. Bulk export matters mainly on long documents.",
+      "comments": {
+        "W1": "Keep Checked distinct from financial approval and prevent stale decisions after a mapping change.",
+        "W2": "Reject partial matches. Require a check when columns change.",
+        "C1": "Do not transmit any trial information or request identifiers.",
+        "C2": "Separate sample assumptions from measurements."
+      }
+    },
+    {
+      "name": "Commercial",
+      "ballot": [
+        "W1",
+        "P1",
+        "C1",
+        "W2",
+        "C2",
+        "P2"
+      ],
+      "rationale": "The trial needs evidence before sales claims. A buyer should be able to test the price even at low volume.",
+      "comments": {
+        "W1": "Do not imply approval when a reviewer checks a record.",
+        "W2": "Confirm units, currency and source direction at reuse.",
+        "P1": "Show a name and issuance date for each grant and explain the shared Unix account boundary.",
+        "P2": "Protect Markdown quoting and make clear that downloaded copies survive revocation."
+      }
+    }
+  ]
+}

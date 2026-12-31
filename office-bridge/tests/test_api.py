@@ -352,3 +352,118 @@ class TestAPI(unittest.IsolatedAsyncioTestCase):
             await self.api(
                 "POST", f"spaces/{self.demo}/compare", 400, json=params | invalid
             )
+
+    async def test_named_grants_revoke_one_of_two_readers(self):
+        endpoint = f"spaces/{self.personal}/connections"
+
+        async def issue(name, space=self.personal):
+            config = await self.api(
+                "POST",
+                f"spaces/{space}/connections",
+                json={"name": name, "role": "read"},
+            )
+            (server,) = config["mcpServers"].values()
+            args = server["args"]
+            path = Path(args[args.index("--token-file") + 1])
+            self.assertEqual(path.parent, self.home)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            return path, path.read_text().strip(), config
+
+        first, t1, conf = await issue("Close desk")
+        second, t2, _ = await issue("Store reviewer")
+        self.assertNotEqual(t1, t2)
+        self.assertNotEqual(first, second)
+        await self.api(
+            "POST", endpoint, 400, json={"name": "close DESK", "role": "notes"}
+        )
+        await self.api("POST", endpoint, 400, json={"name": " ", "role": "read"})
+        self.client = await self.start(self.home)
+        listing = (await self.api("GET", endpoint))["connections"]
+        self.assertEqual(
+            [row["name"] for row in listing], ["Store reviewer", "Close desk"]
+        )
+        for row in listing:
+            self.assertEqual(set(row), {"id", "name", "role", "created"})
+            self.assertTrue(row["created"])
+        cid = listing[1]["id"]
+        self.assertEqual(await self.api("GET", f"{endpoint}/{cid}"), conf)
+        for token in (t1, t2):
+            await self.api("GET", f"spaces/{self.personal}/items", token=token)
+            await self.api("GET", endpoint, 403, token=token)
+            await self.api("GET", f"{endpoint}/{cid}", 403, token=token)
+            await self.api("DELETE", endpoint, 403, token=token, json={"id": cid})
+        await self.api(
+            "DELETE", f"spaces/{self.demo}/connections", 404, json={"id": cid}
+        )
+        await self.api("DELETE", endpoint, json={"id": cid})
+        self.assertFalse(first.exists())
+        self.assertTrue(second.exists())
+        await self.api("GET", "state", 401, token=t1)
+        await self.api("GET", "state", token=t2)
+        await self.api("GET", f"{endpoint}/{cid}", 404)
+        other, _, _ = await issue("Close desk")
+        self.assertNotEqual(first, other)
+        self.assertFalse(first.exists())
+        await self.api("GET", "state", 401, token=t1)
+        await self.api("GET", "state", token=t2)
+
+    async def test_previous_shared_grants_survive_upgrade_and_can_be_retired(self):
+        from bridge import store
+
+        legacy = self.home / "previous"
+        legacy.mkdir(mode=0o700)
+        path = legacy / "space-1-read.token"
+        value = "synthetic" * 5
+        path.write_text(value)
+        with store.connect(legacy / "bridge.sqlite3") as db:
+            db.executescript("""
+                CREATE TABLE spaces(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, sample INTEGER DEFAULT 0);
+                INSERT INTO spaces(name) VALUES('Legacy workspace');
+                CREATE TABLE connections(
+                    space_id INTEGER NOT NULL REFERENCES spaces, role TEXT NOT NULL,
+                    digest TEXT NOT NULL UNIQUE, PRIMARY KEY(space_id,role)
+                );
+            """)
+            db.execute(
+                "INSERT INTO connections VALUES(1,'read',?)",
+                (store.fingerprint(value.encode()),),
+            )
+        self.client = await self.start(legacy)
+        self.owner = (legacy / "token").read_text().strip()
+        await self.api("GET", "spaces/1/items", token=value)
+        endpoint = "spaces/1/connections"
+        (old,) = (await self.api("GET", endpoint))["connections"]
+        self.assertIsNone(old["name"])
+        self.assertIsNone(old["created"])
+        await self.api("POST", endpoint, json={"name": "Desk", "role": "read"})
+        self.client = await self.start(legacy)
+        await self.api("DELETE", endpoint, json={"id": old["id"]})
+        self.assertFalse(path.exists())
+        await self.api("GET", "state", 401, token=value)
+        (survivor,) = (await self.api("GET", endpoint))["connections"]
+        self.assertEqual(survivor["name"], "Desk")
+
+    async def test_one_request_markdown_keeps_all_passages_in_order(self):
+        paragraphs = [f"Résumé {i:03} · Việt Nam\n# Heading {i:03}" for i in range(53)]
+        result = await self.upload(
+            "[April](notes).md", "\n\n".join(paragraphs).encode()
+        )
+        iid = result["item"]["id"]
+        path = f"spaces/{self.personal}/items/{iid}/markdown"
+        _, reader = await self.issue("read")
+        await self.api("GET", path, 403, token=reader)
+        await self.api("GET", f"spaces/{self.demo}/items/{iid}/markdown", 404)
+        response = await self.client.get(
+            path, headers={"Authorization": f"Bearer {self.owner}"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/markdown", response.headers["content-type"])
+        self.assertEqual(
+            response.headers["content-disposition"],
+            f"attachment; filename=handoff-{iid}.md",
+        )
+        self.assertTrue(response.text.startswith(r"# \[April\]\(notes\)\.md"))
+        self.assertEqual(response.text.count("\n## Lines "), len(paragraphs))
+        lines = [line for line in response.text.splitlines() if "Résumé" in line]
+        self.assertEqual(lines, ["    " + p.splitlines()[0] for p in paragraphs])
+        self.assertIn("\n    # Heading 052", response.text)

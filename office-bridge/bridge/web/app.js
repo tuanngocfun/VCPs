@@ -265,6 +265,50 @@ function defaults(t) {
   if (value < 0 || key === value) value = key ? 0 : 1;
   return { id: t.id, sheet: t.sheet, key, value };
 }
+const states = { open: "Open", follow_up: "Follow up", checked: "Checked" };
+
+async function showMappings(selected) {
+  const ticket = sequence;
+  const { mappings } = await here("mappings");
+  if (ticket !== sequence) return;
+  const active = selected ?? mappings[0]?.id;
+  const existing = mappings.length
+    ? `<section class="preset">
+         <label>Saved in ${esc(space.name)}
+           <select id="mapping-select">${mappings.map(m => opt(m.id, m.name, active)).join("")}</select>
+         </label>
+         <div id="mapping-preview"></div>
+         <label class="verification"><input type="checkbox" id="mapping-confirm">
+           I verified the file order and units, including currency where applicable.</label>
+         <div class="actions">
+           ${btn("remove-mapping", "trash", "Remove")}
+           ${btn("apply-mapping", "check", "Apply mapping", "primary")}
+         </div>
+       </section>`
+    : `<p>Reuse the same columns when next month’s exports arrive. Only the four selected header names and comparison mode are saved.</p>`;
+  popup("Column mappings", `${existing}
+    <label>Save current settings as
+      <input id="mapping-name" maxlength="60" placeholder="e.g. Monthly invoices">
+    </label>
+    <div class="actions">${btn("save-mapping", "save", "Save mapping")}</div>`);
+  if (!mappings.length) return;
+  const preview = () => {
+    const profile = mappings.find(m => m.id === Number($("#mapping-select").value));
+    const side = (key, label) => {
+      const input = columns[key];
+      const item = find(input.id);
+      const sheet = item.sheets[input.sheet];
+      return `<div><strong>${label} · ${esc(item.title)} · ${esc(sheet.name)}</strong>
+        <small>${esc(profile[key][0])} → ${esc(profile[key][1])}</small></div>`;
+    };
+    $("#mapping-preview").innerHTML = `${side("left", "A")}${side("right", "B")}
+      <small>${profile.mode === "money" ? "Amount · B − A" : "Text · case sensitive"} · Exact headers required</small>`;
+    $("#mapping-confirm").checked = false;
+    $("#err").textContent = "";
+  };
+  $("#mapping-select").onchange = preview;
+  preview();
+}
 function mapping(key, all) {
   const a = columns[key],
     t = all.find((v) => ref(v) === ref(a));
@@ -314,7 +358,8 @@ async function reconcile() {
       ${mapping("right", all)}</div>
     <div class="setup-footer"><div class="row"><span>Compare as</span>
       <div class="toggle">${["money", "text"].map((m) => btn("mode:" + m, "", m === "money" ? "Amount" : "Text", columns.mode === m ? "active" : "")).join("")}</div>
-      ${ib("info", "info", "How comparisons work")}</div>
+      ${ib("info", "info", "How comparisons work")}
+      ${btn("mappings", "filter", "Mappings", "preset-button")}</div>
       <div class="row" id="auto" aria-live="polite">Comparing…</div>
     </div>
   </section><section id="result"></section>`;
@@ -342,10 +387,18 @@ function badge(r) {
 }
 function results() {
   const issues = rows.filter((r) => r.status !== "match");
+  const count = (state) => issues.filter(r => r.review_state === state).length;
+  const progress = issues.length
+    ? `<div id="review-progress" aria-live="polite">
+         <span>${count("open")} open</span><span>${count("follow_up")} follow up</span>
+         <span>${count("checked")} checked</span>
+         <small>Review decisions stay with this pair of files and settings.</small>
+       </div>`
+    : "";
   const selection =
     filter === "review" ? issues : filter === "all" ? rows : rows.filter((r) => r.status === "match");
   const tabs = [
-    ["review", "Needs review", issues.length],
+    ["review", "Flagged", issues.length],
     ["match", "Matched", rows.length - issues.length],
     ["all", "All", rows.length],
   ];
@@ -358,7 +411,7 @@ function results() {
       (r) => `<tr data-act="detail:${rows.indexOf(r)}">
       <td><button class="key">${esc(r.key || "No ID")}</button></td><td>${value(r.left)}</td><td>${value(r.right)}</td>
       ${delta ? `<td class="${r.status === "mismatch" ? "changed" : "muted"}">${r.delta && r.status === "mismatch" ? (r.delta.startsWith("-") ? "" : "+") + esc(r.delta) : "—"}</td>` : ""}
-      <td>${badge(r)}</td><td>${icon("arrow", 16)}</td></tr>`,
+      <td>${badge(r)}${r.review_state && r.review_state !== "open" ? `<small class="review-label">${states[r.review_state]}</small>` : ""}</td><td>${icon("arrow", 16)}</td></tr>`,
     )
     .join("");
   const table = `<div class="panel scroll"><table><thead><tr><th>Record ID</th><th>Source A</th><th>Source B</th>${delta ? "<th>Difference</th>" : ""}<th>Status</th><th></th></tr></thead>
@@ -368,6 +421,7 @@ function results() {
     <span class="spacer"></span>${delta ? "Difference = B − A" : ""}</div>`;
   $("#result").innerHTML =
     nav +
+    progress +
     (body
       ? table + footer
       : empty(
@@ -386,10 +440,19 @@ function detail(r) {
   ) => `<div class="block"><strong>${label} · ${esc(find(columns[key].id).title)}</strong>
     ${r[key].map((e) => `<div class="pair"><span>Row ${e.row}</span><b>${esc(e.value || "Blank")}</b></div>`).join("") || "<p>Missing</p>"}
     ${btn("open:" + columns[key].id, "file", "View source", "inline")}</div>`;
+  const editor = r.review_state
+    ? `<div class="review-editor" data-index="${rows.indexOf(r)}">
+         <label>Review status<select id="review-state">${Object.entries(states).map(([v, label]) => opt(v, label, r.review_state)).join("")}</select></label>
+         <label>Reviewer comment<textarea rows="2" id="review-comment" maxlength="500" placeholder="Record what you checked or who to contact">${esc(r.review_comment)}</textarea></label>
+         <small>Checked records a review only. It never approves payment. Saved decisions appear in CSV exports and new handoffs.</small>
+       </div>`
+    : "";
   popup(
     r.key || "No ID",
     `${badge(r)}<p>${esc(r.reason)}</p>${section("left", "A")}${section("right", "B")}
-    <div class="actions">${btn("annotate:" + rows.indexOf(r), "note", "Add review note", "primary")}</div>`,
+    ${editor}
+    <div class="actions">${btn("annotate:" + rows.indexOf(r), "note", "Add review note")}
+      ${editor ? btn("apply-review", "check", "Save decision", "primary") : ""}</div>`,
   );
 }
 function tile(i) {
@@ -443,19 +506,8 @@ function saveFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 async function markdown(id) {
-  const i = find(id) || (await here("items/" + id + "?limit=1")).item;
-  let text = "# " + i.title.replace(/[<>\[\]]/g, "") + "\n\n    " + i.author + " · " + i.created + "\n\n";
-  for (let offset = 0; offset < i.total; offset += 20) {
-    const data = await here(`items/${id}?offset=${offset}`);
-    for (const c of data.chunks)
-      text +=
-        "## " +
-        c.locator.replace(/[<>\[\]]/g, "") +
-        "\n\n    " +
-        c.text.split("\n").join("\n    ") +
-        "\n\n";
-  }
-  saveFile(new Blob([text], { type: "text/markdown" }), "handoff-" + id + ".md");
+  const blob = await here(`items/${id}/markdown`, { blob: true });
+  saveFile(blob, "handoff-" + id + ".md");
 }
 function addNote(r) {
   const context = r
@@ -512,20 +564,38 @@ function search() {
     }, 150);
   };
 }
-function agents() {
+async function agents() {
+  const ticket = sequence;
+  const { connections } = await here("connections");
+  if (ticket !== sequence || page !== "agents") return;
+  const grants = connections.map((c) => {
+    const role = c.role === "read" ? "Read only" : "Read and add notes";
+    const title = c.name ?? "Shared access (legacy)";
+    const date = c.created ? " · Issued " + shortDate(c.created) : "";
+    return `<div class="grant-row">
+      <div class="grant-title"><strong>${esc(title)}</strong><small>${role}${date}</small></div>
+      <div class="row">${btn("show-config:" + c.id, "copy", "Show config")}${btn("revoke:" + c.id, "", "Revoke")}</div>
+    </div>`;
+  }).join("");
   $("#content").innerHTML =
     heading("Connect agents", "Share this workspace with an assistant that supports local MCP servers.") +
     `
     <section class="panel pad"><h2>${esc(space.name)}</h2>
-    <p>Each connection can compare tables and read the imported text, notes and saved handoffs here. An assistant may send that content to its provider. Only connect clients you trust.</p>
-    <label>Agent permissions<select id="role">${opt("read", "Read only", "read")}${opt("notes", "Read and add notes")}</select></label>
-    <div class="row">${btn("grant", "link", "Get configuration", "primary")}${btn("revoke", "", "Revoke access")}</div>
-    <div id="config"></div></section>
-    <section class="pad"><h2>How to use it</h2>
-    <p>1. Choose permissions and get a configuration. The private token stays in a file on this server.</p>
-    <p>2. Merge the entry into your MCP client configuration on this host. Restart the client with Office Bridge running.</p>
-    <p>3. Try asking your assistant to find a reference in Office Bridge, cite the file and row, and list questions for the reviewer.</p>
-    <p>Using another device? Open a saved handoff in Shared memory and download the Markdown file.</p></section>`;
+    <p>Choose a separate name for each trusted client. It can search files, compare tables and read handoffs in this workspace. Its provider may receive the content it reads.</p>
+    <div class="grant-form">
+      <label>Connection name<input id="agent-name" placeholder="e.g. Invoice reviewer" maxlength="48" required></label>
+      <label>Agent permissions<select id="role">${opt("read", "Read only", "read")}${opt("notes", "Read and add notes")}</select></label>
+      ${btn("grant", "link", "Create connection", "primary")}
+    </div></section>
+    <section class="panel pad"><h2>Active connections (${connections.length})</h2>
+    <div id="connections">${grants || "<p>No agents have access yet.</p>"}</div>
+    </section>
+    <section class="pad"><h2>How to connect</h2>
+    <p>1. Create a connection and choose Show config. The private token stays in a file on this server.</p>
+    <p>2. Merge the entry into your local MCP client configuration on this host. Restart the client with Office Bridge running.</p>
+    <p>3. Ask your assistant to find a reference, cite the file and row, and list questions for the reviewer.</p>
+    <p>Each grant controls API access. Software running as your Unix user can independently read your files. Revoking a connection leaves earlier copies and downloads intact.</p>
+    </section>`;
 }
 async function act(action) {
   const [name, arg, extra] = action.split(":");
@@ -555,6 +625,49 @@ async function act(action) {
     case "import":
       importFiles();
       break;
+    case "mappings":
+      await showMappings();
+      break;
+    case "save-mapping": {
+      const saved = await post("mappings", { ...columns, name: $("#mapping-name").value });
+      await showMappings(saved.id);
+      break;
+    }
+    case "remove-mapping": {
+      const id = Number($("#mapping-select").value);
+      popup("Remove mapping?", `<p>Remove this preset from the workspace? Existing decisions and reports stay intact.</p>
+        <div class="actions">${btn("mappings", "", "Cancel")}${btn("drop-mapping:" + id, "trash", "Remove", "danger")}</div>`);
+      break;
+    }
+    case "drop-mapping":
+      await here("mappings", { method: "DELETE", data: { id: Number(arg) } });
+      await showMappings();
+      break;
+    case "apply-mapping": {
+      if (!$("#mapping-confirm").checked) throw Error("Check the direction and units before applying.");
+      const ticket = sequence;
+      const mapped = await post("resolve-mapping", { ...columns, id: Number($("#mapping-select").value) });
+      if (ticket !== sequence || !$("#mapping-confirm")) break;
+      columns = mapped;
+      modal.close();
+      filter = "review";
+      await reconcile();
+      toast("Mapping applied");
+      break;
+    }
+    case "apply-review": {
+      const editor = $(".review-editor");
+      const row = rows[editor.dataset.index];
+      const saved = await post("decisions", {
+        ...columns, anchor: row.anchor, state: $("#review-state").value, comment: $("#review-comment").value,
+      });
+      if (editor !== $(".review-editor")) break;
+      Object.assign(row, saved);
+      modal.close();
+      results();
+      toast("Review decision saved");
+      break;
+    }
     case "swap":
       [columns.left, columns.right] = [columns.right, columns.left];
       await reconcile();
@@ -593,8 +706,8 @@ async function act(action) {
       const count = rows.filter((r) => r.status !== "match").length;
       popup(
         "Export comparison",
-        `<p>CSV includes record IDs, source rows, values, differences and reasons. Duplicate groups expand to separate rows.</p>
-        <div class="actions">${btn("csv:all", "down", "All (" + rows.length + ")")}${btn("csv:issues", "down", "Needs review (" + count + ")", "primary")}</div>`,
+        `<p>CSV includes record IDs, source rows, values, differences, reasons, review decisions and comments. Duplicate groups expand to separate rows.</p>
+        <div class="actions">${btn("csv:all", "down", "All (" + rows.length + ")")}${btn("csv:issues", "down", "Flagged (" + count + ")", "primary")}</div>`,
       );
       break;
     }
@@ -639,27 +752,50 @@ async function act(action) {
       toast("Item removed");
       break;
     case "grant": {
-      const config = await post("connections", { role: $("#role").value });
-      $("#config").innerHTML =
-        `<pre id="snippet">${esc(JSON.stringify(config, null, 2))}</pre>${btn("copy", "copy", "Copy JSON")}`;
+      const input = $("#agent-name");
+      if (!input.reportValidity()) break;
+      const ticket = sequence;
+      await post("connections", { role: $("#role").value, name: input.value });
+      if (sequence !== ticket) break;
+      await agents();
+      toast("Connection created");
+      break;
+    }
+    case "show-config": {
+      const ticket = sequence;
+      const config = await here("connections/" + arg);
+      if (ticket !== sequence) break;
+      popup(
+        "MCP configuration",
+        `<p>Merge this entry into the selected local client. The path points to its private grant file.</p>
+         <pre id="snippet">${esc(JSON.stringify(config, null, 2))}</pre>
+         <div class="actions">${btn("copy", "copy", "Copy JSON", "primary")}</div>`,
+        true,
+      );
       break;
     }
     case "copy":
       await navigator.clipboard.writeText($("#snippet").textContent);
+      modal.close();
       toast("Configuration copied");
       break;
-    case "revoke":
+    case "revoke": {
+      const title = $(`[data-act="revoke:${arg}"]`).closest(".grant-row").querySelector("strong").textContent;
       popup(
         "Revoke access?",
-        `<p>All clients with the selected permission for ${esc(space.name)} will lose access until you issue a new configuration.</p><div class="actions">${btn("close", "", "Cancel")}${btn("confirm", "", "Revoke", "danger")}</div>`,
+        `<p>Clients using <strong>${esc(title)}</strong> will lose access to ${esc(space.name)}. Other connections will keep working. Previously downloaded data remains with the client.</p>
+         <div class="actions">${btn("close", "", "Cancel")}${btn("confirm", "", "Revoke", "danger")}</div>`,
       );
+      modal.dataset.grantId = arg;
       break;
-    case "confirm":
-      await here("connections", { method: "DELETE", data: { role: $("#role").value } });
+    }
+    case "confirm": {
+      const result = await here("connections", { method: "DELETE", data: { id: +modal.dataset.grantId } });
       modal.close();
-      $("#config").replaceChildren();
-      toast("Connection revoked");
+      await agents();
+      toast(result.warning || "Connection revoked");
       break;
+    }
   }
 }
 document.addEventListener("click", (e) => {
@@ -674,7 +810,6 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("change", (e) => {
   const { side, field } = e.target.dataset;
-  if (e.target.id === "role") $("#config").replaceChildren();
   if (!side) return;
   if (field === "source") columns[side] = defaults(tables().find((t) => ref(t) === e.target.value));
   else columns[side][field] = Number(e.target.value);

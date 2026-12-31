@@ -104,6 +104,42 @@ section,.calc,article{break-inside:avoid}
 .calc{grid-template-columns:1.2fr 1fr}
 form,.results{padding:16px}
 }
+
+.hero .quicklink{display:inline-block;margin-top:18px;font-size:.95rem;font-weight:620}
+#trial{scroll-margin-top:14px}
+#trial .heading{align-items:center;margin-bottom:8px}
+#trial .calc{margin-top:18px}
+#trial .controls{display:flex;gap:8px;flex-wrap:wrap}
+#trial fieldset{border:0;margin:0;padding:0;min-width:0}
+#trial legend{font-weight:640;padding:0}
+#trial fieldset+fieldset{margin-top:20px;padding-top:3px}
+#trial fieldset+fieldset legend{padding-top:8px}
+#trial label{margin-top:10px;grid-template-columns:minmax(0,1fr) minmax(80px,112px)}
+#trial input:invalid:not(:focus){border-color:#b6ccc7}
+#trial .results{justify-content:space-between}
+#trial .results dt{max-width:64%}
+#trial .results dd{font-size:1.05rem}
+#trial .results p{font-size:.94rem}
+#trialStatus{color:#cce1de}
+#trialStatus.hold{color:#ffdc9c}
+#buyerNet{font-size:clamp(2rem,4vw,3rem)}
+#buyerNet.loss{color:var(--loss)}
+#trial .review{border-bottom:1px solid #416062;padding-bottom:16px}
+#trial button:disabled{opacity:.55;cursor:default}
+#trial .results button{align-self:flex-start;background:#d8f2ea}
+#trial .results button:focus-visible{outline-color:white}
+#trial .results button:enabled:hover{background:white}
+#trial details{font-size:.9rem;margin-top:14px}
+#trial summary{font-weight:600;color:var(--teal);cursor:pointer}
+#trial details p{margin-top:8px;max-width:84ch}
+@media(max-width:720px){
+#trial label{font-size:.89rem;grid-template-columns:1fr 92px}
+#trial .controls{width:100%}
+}
+@media print{
+#trial #trialStatus,#trial #buyerNet,#trial .results p{color:var(--ink)}
+}
+#trial .results a{color:#b9eddd}
 </style>
 </head>
 <body id="top">
@@ -119,6 +155,7 @@ Office Bridge
 <div class="kicker">Product strategy &nbsp; / &nbsp; December 2026</div>
 <h1>Start with invoice reconciliation.</h1>
 <p>Offer small bookkeeping firms a faster way to compare invoice exports with their ledger. Flag missing entries, duplicates and amount differences. Give the reviewer the original rows and a short list of decisions to make.</p>
+<a class="quicklink" href="#trial">Try the buyer scorecard ↓</a>
 </div>
 <section aria-labelledby="priority">
 <div class="heading"><h2 id="priority">Where to invest first</h2><span class="small">1 ranks highest in each column</span></div>
@@ -185,6 +222,65 @@ Office Bridge
 <article><h3>Ask for a paid repeat</h3><p>Offer another monthly close at the trial price. Check whether firms renew, the same mapping works again, and time saved covers their fee.</p></article>
 </div>
 </section>
+<section id="trial" aria-labelledby="pilot-title">
+<div class="heading">
+<h2 id="pilot-title">Is the pilot worth repeating?</h2>
+<div class="controls"><button type="button" id="loadExample">Try an example</button><button type="button" id="clearTrial">Clear trial</button></div>
+</div>
+<p class="small">Compare reviews of the same exports. Enter aggregate numbers only. The page sends no trial data to a server.</p>
+<div class="calc card">
+<form id="trialForm" autocomplete="off">
+<fieldset>
+<legend>One review</legend>
+<label><span>Record groups<small>Count a repeated ID once and each blank ID separately.</small></span><input id="groups" type="number" required min="1" max="20000" step="1"></label>
+<label><span>Manual review (minutes)</span><input id="manualMinutes" type="number" required min=".01" max="100000" step=".01"></label>
+<label><span>Assisted review (minutes)<small>Include recurring setup, checks, rework and handoff.</small></span><input id="assistedMinutes" type="number" required min=".01" max="100000" step=".01"></label>
+</fieldset>
+<fieldset>
+<legend>Independent check of every group</legend>
+<label><span>Correctly flagged issues</span><input id="hits" type="number" required min="0" max="20000" step="1"></label>
+<label><span>False alarms</span><input id="falseAlarms" type="number" required min="0" max="20000" step="1"></label>
+<label><span>Issues missed</span><input id="misses" type="number" required min="0" max="20000" step="1"></label>
+</fieldset>
+<fieldset>
+<legend>Buyer assumptions</legend>
+<label><span>Similar groups per month</span><input id="monthlyGroups" type="number" required min="0" max="1000000" step="1"></label>
+<label><span>Loaded hourly cost ($)<small>Wages plus benefits and overhead</small></span><input id="hourlyCost" type="number" required min="0" max="10000" step=".01"></label>
+<label><span>One-time setup (minutes)<small>Include training and installation.</small></span><input id="setupMinutes" type="number" required min="0" max="100000" step=".01"></label>
+</fieldset>
+</form>
+<div class="results" aria-live="polite" aria-atomic="true">
+<div class="review">
+<div class="kicker" id="trialSource">Trial scorecard</div>
+<dl>
+<div><dt>Minutes saved per 100 groups</dt><dd><output id="savedTime">—</output></dd></div>
+<div><dt>Precision of alerts</dt><dd><output id="precision">—</output></dd></div>
+<div><dt>Recall of issues</dt><dd><output id="recall">—</output></dd></div>
+</dl>
+<p id="trialStatus"></p>
+</div>
+<div>
+<div class="kicker">Monthly capacity value after fee</div>
+<output id="buyerNet">—</output>
+<p>Reclaimed labor time has value only if the team can use it. Payroll may stay the same.</p>
+</div>
+<dl>
+<div><dt>Hours freed each month</dt><dd><output id="hoursFreed">—</output></dd></div>
+<div><dt>Value before fee</dt><dd><output id="buyerGross">—</output></dd></div>
+<div><dt>Monthly fee · <a href="#price">Edit above</a></dt><dd><output id="buyerPrice">—</output></dd></div>
+<div><dt>One-time setup cost</dt><dd><output id="buyerSetup">—</output></dd></div>
+<div><dt>Full months to recover setup</dt><dd><output id="payback">—</output></dd></div>
+</dl>
+<button type="button" disabled id="downloadTrial">Save scorecard · JSON</button>
+</div>
+</div>
+<details>
+<summary>How to read these estimates</summary>
+<p>Run the same task with two reviewers and rotate methods on the next pair. A third reviewer checks every group independently. Use the comparison screen’s group count, including valid IDs and unmatched IDs. Each blank or formula key counts separately. Count the same issue only once per group. Do not use the number of exported CSV rows.</p>
+<p>Precision divides correct flags by all flags. Recall divides correct flags by all actual issues. A rate is unavailable when its denominator is zero. Check missed issues before expanding the pilot, even if the timing looks favorable.</p>
+<p>Monthly hours equal the minutes saved per group multiplied by similar monthly volume and divided by 60. Multiply by the hourly cost and subtract the monthly fee. Setup recovery rounds up to whole months. This estimate assumes comparable data and workload, excludes other costs, and cannot establish accuracy or demand across firms.</p>
+</details>
+</section>
 </main>
 <footer><span>Office Bridge · Founder planning memo</span><a href="#top">Back to top ↑</a></footer>
 <script>
@@ -198,7 +294,7 @@ function compute(){
   const net = byId('net');
   const explain = byId('explanation');
   if (!form.checkValidity()){
-    for (const output of document.querySelectorAll('output')) output.value = '—';
+    for (const output of document.querySelectorAll('#model + .results output')) output.value = '—';
     net.classList.remove('loss');
     explain.textContent = 'Check the highlighted field. Enter whole firms and nonnegative dollar amounts to the cent.';
     return;
@@ -231,6 +327,125 @@ form.addEventListener('input',compute);
 form.addEventListener('reset',()=>setTimeout(compute,0));
 form.addEventListener('submit',e=>e.preventDefault());
 compute();
+
+// The commercial model supplies the monthly fee. The scorecard never reads workspace data.
+const trial = byId('trialForm');
+const example = {
+  groups:100, manualMinutes:90, assistedMinutes:50,
+  hits:8, falseAlarms:2, misses:1,
+  monthlyGroups:600, hourlyCost:30, setupMinutes:150
+};
+let isExample = false;
+let scorecard = null;
+function rounded(number, digits) {
+  return Math.round(number * 10**digits) / 10**digits;
+}
+function percent(numerator, denominator) {
+  return denominator ? 100 * numerator / denominator : null;
+}
+function percentage(value) {
+  if (value === null) return 'N/A';
+  if (value < 100 && value >= 99.95) return '>99.9%';
+  if (value > 0 && value < 0.05) return '<0.1%';
+  return value.toFixed(1) + '%';
+}
+function updateTrial() {
+  const source = isExample ? 'Illustrative example' : 'Manual entry';
+  const status = byId('trialStatus');
+  const price = byId('price');
+  scorecard = null;
+  byId('downloadTrial').disabled = true;
+  byId('trialSource').textContent = source;
+  status.classList.remove('hold');
+  byId('buyerNet').classList.remove('loss');
+  for (const output of document.querySelectorAll('#trial output')) output.value = '—';
+  if (!price.validity.valid) {
+    status.textContent = 'Check the monthly price in the calculator above.';
+    return;
+  }
+  const fee = cents('price');
+  byId('buyerPrice').value = dollars(fee);
+  const inputs = Object.keys(example).map(byId);
+  const invalid = inputs.find(field=>!field.validity.valid && !field.validity.valueMissing);
+  if (invalid) {
+    status.classList.add('hold');
+    status.textContent = 'Check the value for ' + invalid.labels[0].querySelector('span').firstChild.textContent.toLowerCase() + '.';
+    return;
+  }
+  if (inputs.some(field=>!field.validity.valid)) {
+    status.textContent = 'Enter every field or try the illustrative example.';
+    return;
+  }
+  const values = Object.fromEntries(inputs.map(field=>[field.id, field.valueAsNumber]));
+  const {groups, hits, falseAlarms, misses, monthlyGroups, setupMinutes} = values;
+  const trueNegatives = groups - hits - falseAlarms - misses;
+  if (trueNegatives < 0) {
+    status.classList.add('hold');
+    status.textContent = 'The three issue counts together exceed the number of groups. Check each group once.';
+    return;
+  }
+  const precision = percent(hits, hits + falseAlarms);
+  const recall = percent(hits, hits + misses);
+  const savedPer100 = (Math.round(values.manualMinutes*100) - Math.round(values.assistedMinutes*100)) / groups;
+  const hours = savedPer100 * monthlyGroups / 6000;
+  const gross = Math.round(hours * cents('hourlyCost'));
+  const net = gross - fee;
+  const setup = Math.round(setupMinutes * cents('hourlyCost') / 60);
+  const months = !setup ? 0 : net > 0 ? Math.ceil(setup / net) : null;
+  byId('savedTime').value = savedPer100.toFixed(2);
+  byId('precision').value = percentage(precision);
+  byId('recall').value = percentage(recall);
+  byId('hoursFreed').value = hours.toFixed(2);
+  byId('buyerGross').value = dollars(gross);
+  byId('buyerSetup').value = dollars(setup);
+  byId('buyerNet').value = dollars(net);
+  byId('buyerNet').classList.toggle('loss', net < 0);
+  byId('payback').value = months === null ? 'Unreachable' : months.toLocaleString('en-US');
+  status.classList.toggle('hold', misses > 0 || recall === null || net <= 0);
+  if (misses > 0) {
+    status.textContent = 'Investigate ' + misses + ' missed ' + (misses === 1 ? 'issue' : 'issues') + ' before expanding the pilot.';
+  } else if (recall === null) {
+    status.textContent = 'No actual issues in this batch. Check a batch with known issues before drawing conclusions.';
+  } else if (net <= 0) {
+    status.textContent = 'No positive capacity value after the fee. Review the workflow and pricing.';
+  } else {
+    status.textContent = 'Repeat with another close and review any false alarms. No single batch proves the workflow.';
+  }
+  scorecard = {
+    source, currency:'USD', inputs:{...values,monthlyFee:fee/100},
+    review:{trueNegatives,
+      precisionPercent:precision === null ? null : rounded(precision,2),
+      recallPercent:recall === null ? null : rounded(recall,2),
+      minutesSavedPer100:rounded(savedPer100,2)},
+    projection:{monthlyHoursFreed:rounded(hours,2),monthlyValueBeforeFee:gross/100,
+      monthlyCapacityValueAfterFee:net/100,setupCost:setup/100,fullMonthsToRecoverSetup:months},
+    reviewNote:status.textContent
+  };
+  byId('downloadTrial').disabled = false;
+}
+byId('loadExample').addEventListener('click',()=>{
+  isExample = true;
+  for (const [key,value] of Object.entries(example)) byId(key).value = value;
+  updateTrial();
+});
+byId('clearTrial').addEventListener('click',()=>{
+  isExample = false;
+  trial.reset();
+  updateTrial();
+});
+byId('downloadTrial').addEventListener('click',()=>{
+  if (!scorecard) return;
+  const link = document.createElement('a');
+  link.download = isExample ? 'office-bridge-example.json' : 'office-bridge-trial.json';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(scorecard,null,2)+'\n'], {type:'application/json'}));
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+});
+trial.addEventListener('input',updateTrial);
+trial.addEventListener('submit',event=>event.preventDefault());
+byId('price').addEventListener('input',updateTrial);
+form.addEventListener('reset',()=>setTimeout(updateTrial,0));
+updateTrial();
 </script>
 </body>
 </html>
