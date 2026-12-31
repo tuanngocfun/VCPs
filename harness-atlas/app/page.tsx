@@ -1,227 +1,103 @@
 import Link from "next/link";
-import { applications } from "@/data/applications";
+import Image from "next/image";
+import { ArrowRight, ArrowUpRight, Box, SlidersHorizontal } from "lucide-react";
 import { families, products } from "@/data/catalog";
+import { catalogOrder } from "@/lib/catalog";
 import { threats } from "@/data/threats";
-import { Disclaimer } from "@/components/Disclaimer";
 import { DownloadCatalogButton } from "@/components/DownloadCatalogButton";
 import { ProductCard } from "@/components/ProductCard";
-import { Reveal } from "@/components/Reveal";
-import { SceneFrame } from "@/components/SceneFrame";
 import { HarnessScene } from "@/components/three/HarnessScene";
 import { InteractiveThreat } from "@/components/InteractiveThreat";
-
-const familyCopy = {
-  Mechanical: "Expandable textile systems for bundling, vibration, and abrasion.",
-  Thermal: "Fiberglass and silicone systems for heat, flame, and insulation.",
-  "Self-closing": "Post-assembly protection without removing connectors.",
-  Impact: "Reinforced systems for debris, crush, and severe contact.",
-  EMI: "Conductive braid systems for signal integrity near power electronics.",
-};
+import { ApplicationList } from "@/components/ApplicationList";
 
 export default function HomePage() {
-  const featured = products.filter((product) => product.featured).slice(0, 6);
-
+  const featured = catalogOrder.filter(product => product.featured).slice(0, 3);
   return (
     <>
       <section className="hero">
-        <div className="shell hero-grid">
-          <div className="hero-copy">
-            <p className="eyebrow">Interactive wire protection study</p>
-            <h1 className="display">See the risk. Engineer the layer.</h1>
-            <p className="lede">
-              Explore how material, construction, and installation method change
-              the way a vehicle harness survives heat, abrasion, impact,
-              chemicals, electromagnetic interference, and fire.
-            </p>
-            <div className="hero-actions">
-              <Link className="button" href="/engineering">
-                Start selector
-              </Link>
-              <Link className="button-secondary" href="/solutions">
-                View catalog
-              </Link>
-            </div>
-            <div className="hero-meta" aria-label="Catalog summary">
-              <div>
-                <strong>20</strong>
-                <span>Products mapped</span>
-              </div>
-              <div>
-                <strong>5</strong>
-                <span>Protection families</span>
-              </div>
-              <div>
-                <strong>100%</strong>
-                <span>Procedural visuals</span>
-              </div>
-            </div>
-          </div>
-          <SceneFrame label="Drag to inspect · procedural model">
-            <HarnessScene />
-          </SceneFrame>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="shell">
-          <Disclaimer />
-          <div className="section-head" style={{ marginTop: "5rem" }}>
-            <div>
-              <h2 className="section-title">One route. Multiple failure modes.</h2>
-            </div>
-            <p className="lede">
-              Harness protection is a zoning problem. The right system depends on
-              temperature, motion, exposure, voltage, installation stage, and the
-              applicable standard—not on one universal sleeve.
-            </p>
-          </div>
-          <div className="stats">
-            <div className="stat">
-              <strong>−73°C</strong>
-              <span>Lowest draft operating range</span>
-            </div>
-            <div className="stat">
-              <strong>+347°C</strong>
-              <span>Highest draft continuous range</span>
-            </div>
-            <div className="stat">
-              <strong>6</strong>
-              <span>Threat categories evaluated</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section section-dark">
-        <div className="shell threat-layout">
-          <div className="threat-intro">
-            <p className="eyebrow">Threat map</p>
-            <h2 className="section-title">Every harness lives in a combined environment.</h2>
-            <p className="lede">
-              Use the threat map to describe the route before choosing material.
-              A protection family should answer a documented failure mode.
-            </p>
-            <Link className="button" href="/engineering">
-              Start selector
-            </Link>
-          </div>
-          <div className="threat-list">
-            {threats.map((threat) => (
-              <Reveal key={threat.id}>
-                <InteractiveThreat threat={threat} />
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="shell">
-          <div className="section-head">
-            <div>
-              <h2 className="section-title">Five families. Different jobs.</h2>
-            </div>
-            <p className="lede">
-              Compare families by the problem they solve, then inspect individual
-              product references and source records.
-            </p>
-          </div>
-          <div className="family-grid">
-            {families.map((family, index) => (
-              <Link
-                className="card family-card"
-                href={`/solutions?family=${encodeURIComponent(family)}`}
-                key={family}
-              >
-                <span className="family-index">0{index + 1}</span>
-                <h3>{family}</h3>
-                <p>{familyCopy[family]}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section" aria-labelledby="featured-products">
-        <div className="shell">
-          <div className="section-head">
-            <div>
-              <h2 className="section-title" id="featured-products">
-                Start with the route.
-              </h2>
-            </div>
-            <div>
-              <p className="lede">
-                Product data remains attributable and traceable. Each detail page
-                separates explanation from source-backed specifications.
+        <div className="hero-layout">
+          <div className="shell">
+            <div className="hero-copy">
+              <p className="hero-kicker"><Box size={18} strokeWidth={1.8} aria-hidden /> Interactive 3D catalog</p>
+              <h1>Wire harness<br />protection<span>.</span></h1>
+              <p className="hero-desc">
+                Explore protective sleeving in 3D, compare materials, and find the right fit for your application.
               </p>
-              <Link className="button-quiet" href="/solutions">
-                View complete catalog →
-              </Link>
+              <div className="hero-actions">
+                <Link className="button" href="/solutions">
+                  Explore catalog <ArrowRight size={18} aria-hidden />
+                </Link>
+                <Link className="button-secondary" href="/engineering">
+                  <SlidersHorizontal size={17} aria-hidden /> Start selector
+                </Link>
+              </div>
             </div>
           </div>
-          <div className="product-grid">
-            {featured.map((item) => (
-              <ProductCard product={item} key={item.slug} />
-            ))}
+          <div className="hero-stage">
+            <HarnessScene />
           </div>
         </div>
       </section>
 
-      <section className="section">
-        <div className="shell">
-          <div className="section-head">
-            <div>
-              <h2 className="section-title">The environment changes by platform.</h2>
-            </div>
-            <p className="lede">
-              Explore representative protection zones for e-mobility, machinery,
-              railway, commercial vehicles, and agriculture.
-            </p>
-          </div>
-          <div className="application-grid">
-            {applications.map((application) => (
-              <Link
-                className="card application-card"
-                href={`/applications/${application.slug}`}
-                key={application.slug}
-                style={
-                  { "--application-accent": application.accent } as React.CSSProperties
-                }
-              >
-                <p className="card-kicker">{application.eyebrow}</p>
-                <h3>{application.name}</h3>
-                <p>{application.summary}</p>
-                <div className="card-foot">
-                  <span>{application.zones.length} mapped zones</span>
-                  <span>Explore →</span>
+      <section className="shell family-section" aria-labelledby="family-title">
+        <div className="section-head">
+          <h2 className="section-title" id="family-title">Protection families</h2>
+          <Link href="/solutions" className="button-quiet">View all products <ArrowRight aria-hidden size={17} /></Link>
+        </div>
+        <div className="family-grid">
+          {families.map(family => {
+            const members = products.filter(p => p.family === family);
+            return (
+              <Link className="family-card" href={`/solutions?family=${encodeURIComponent(family)}`} key={family}>
+                <div className="family-image">
+                  <Image src={`/renders/${members[0].visual}.webp`} width={960} height={800} alt="" unoptimized />
+                </div>
+                <div className="family-info">
+                  <h3>{family}</h3>
+                  <span>{members.length} {members.length === 1 ? "product" : "products"}</span>
+                  <ArrowUpRight size={19} aria-hidden />
                 </div>
               </Link>
-            ))}
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="conditions">
+        <div className="shell threat-layout">
+          <div>
+            <p className="eyebrow">Exposure guide</p>
+            <h2 className="section-title">What does your harness need to withstand?</h2>
+            <p className="lede">Check each section of the route for heat, movement and other stresses before choosing a sleeve.</p>
+            <Link className="button" href="/engineering">Open selector <ArrowRight size={18} aria-hidden /></Link>
+          </div>
+          <div className="threat-list">
+            {threats.map(threat => <InteractiveThreat key={threat.id} threat={threat} />)}
           </div>
         </div>
       </section>
 
-      <section className="section">
-        <div className="shell cta">
-          <div>
-            <h2 className="section-title">Turn route conditions into a shortlist.</h2>
-          </div>
-          <div>
-            <p>
-              Use a transparent rule-based selector, compare up to six references,
-              and create a local consultation draft. No lead is transmitted in the
-              public portfolio build.
-            </p>
-            <div className="hero-actions">
-              <Link className="button" href="/engineering">
-                Start selector
-              </Link>
-              <DownloadCatalogButton />
-            </div>
-          </div>
+      <section className="shell section">
+        <div className="section-head">
+          <h2 className="section-title">Featured products</h2>
+          <Link className="button-quiet" href="/compare">Compare products <ArrowRight size={17} aria-hidden /></Link>
+        </div>
+        <div className="product-grid">
+          {featured.map(item => <ProductCard product={item} key={item.slug} />)}
         </div>
       </section>
+
+      <section className="shell application-section">
+        <h2 className="section-title">Browse by application</h2>
+        <ApplicationList />
+      </section>
+      <div className="shell callout">
+        <div>
+          <h2 className="section-title">Take the catalog with you</h2>
+          <p>Save all {products.length} product references, specifications and sources for offline review.</p>
+        </div>
+        <DownloadCatalogButton />
+      </div>
     </>
   );
 }

@@ -1,66 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { SceneFrame } from "@/components/SceneFrame";
+import { ChevronDown, Flame, Radio, ShieldAlert, Thermometer, Layers, Droplet } from "lucide-react";
 import { ThreatScene } from "@/components/three/ThreatScene";
+import type { threats } from "@/data/threats";
 
-interface Threat {
-  id: string;
-  number: string;
-  title: string;
-  short: string;
-  color: string;
-  shaderType?: "thermal" | "emi" | "none";
-}
+const icons = { heat: Thermometer, emi: Radio, abrasion: Layers, chemical: Droplet, impact: ShieldAlert, fire: Flame };
 
-interface InteractiveThreatProps {
-  threat: Threat;
-}
-
-export function InteractiveThreat({ threat }: InteractiveThreatProps) {
-  const [isHovered, setIsHovered] = useState(false);
-  const [showVisual, setShowVisual] = useState(false);
-
-  const handleClick = () => {
-    setShowVisual(!showVisual);
-  };
+export function InteractiveThreat({ threat }: { threat: (typeof threats)[number] }) {
+  const [open, setOpen] = useState(false);
+  const Icon = icons[threat.id];
 
   return (
-    <article
-      className="threat interactive-threat"
-      style={{ "--threat-color": threat.color } as React.CSSProperties}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      <span className="threat-number">{threat.number}</span>
+    <article className="threat">
+      <Icon size={21} aria-hidden />
       <div>
-        <h3>
-          {threat.title}
-          {threat.shaderType && threat.shaderType !== "none" && (
-            <button
-              className="threat-visualize-btn"
-              onClick={handleClick}
-              aria-label={`Visualize ${threat.title}`}
-              aria-pressed={showVisual}
-            >
-              {showVisual ? "Hide" : "Visualize"}
-            </button>
-          )}
-        </h3>
+        <h3>{threat.title}</h3>
         <p>{threat.short}</p>
-
-        {showVisual && threat.shaderType && threat.shaderType !== "none" && (
-          <div className="threat-visual-panel">
-            <SceneFrame
-              label={`${threat.title} visualization`}
-              className="threat-scene-card"
-            >
-              <ThreatScene
-                type={threat.shaderType}
-                intensity={isHovered ? 0.9 : 0.7}
-              />
-            </SceneFrame>
-          </div>
+        {threat.shaderType !== "none" && (
+          <>
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+              aria-label={`Visualize ${threat.title}`}>
+              {open ? "Hide" : "Show"} visualization <ChevronDown size={15} aria-hidden />
+            </button>
+            {open && <ThreatScene type={threat.shaderType} />}
+          </>
         )}
       </div>
     </article>

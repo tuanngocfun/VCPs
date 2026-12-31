@@ -1,15 +1,17 @@
 import type { NextConfig } from "next";
 
+const exporting = process.env.ATLAS_STATIC === "1";
+if (exporting && process.env.NEXT_PUBLIC_LOCAL_INBOX === "true") {
+  throw new Error("Static builds only support browser-local consultation drafts.");
+}
+
 const nextConfig: NextConfig = {
+  ...(exporting && { output: "export", trailingSlash: true, images: { unoptimized: true } }),
   reactStrictMode: true,
   poweredByHeader: false,
-  // Strict typing remains a required standalone quality gate. Disabling the
-  // duplicate build worker avoids VM memory spikes on shared-folder hosts.
-  typescript: {
-    ignoreBuildErrors: true,
-  },
+  devIndicators: false,
   experimental: {
-    optimizePackageImports: ["@react-three/drei", "three"],
+    optimizePackageImports: ["three", "lucide-react"],
   },
 };
 

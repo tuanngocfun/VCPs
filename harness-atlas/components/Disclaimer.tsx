@@ -1,12 +1,15 @@
+import { Info } from "lucide-react";
+import Link from "next/link";
+
 export function Disclaimer({ compact = false }: { compact?: boolean }) {
   return (
     <aside className="notice" aria-label="Project disclaimer">
-      <span aria-hidden="true">i</span>
+      <Info size={18} aria-hidden />
       <div>
-        <strong>Unofficial engineering study.</strong>{" "}
-        {compact
-          ? "Confirm every specification with the manufacturer before selection."
-          : "Harness Atlas is an independent learning project, not a manufacturer or distributor. Product names belong to their respective owners. Confirm specifications, standards, variants, and suitability directly with the manufacturer before making an engineering decision."}
+        <strong>Independent study.</strong>{" "}
+        {!compact && "Harness Atlas has no manufacturer affiliation. Product names belong to their respective owners. "}
+        Confirm draft specifications and suitability with the manufacturer.{" "}
+        <Link href="/sources#register">Review sources</Link>
       </div>
     </aside>
   );

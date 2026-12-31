@@ -1,45 +1,21 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { applications } from "@/data/applications";
+import { ApplicationList } from "@/components/ApplicationList";
 
 export const metadata: Metadata = {
   title: "Applications",
-  description: "Representative wire-harness protection zones across five mobility sectors.",
+  description: "Representative wire harness protection zones across five mobility sectors.",
 };
 
 export default function ApplicationsPage() {
   return (
-    <div className="shell">
+    <div className="shell application-section">
       <header className="page-hero">
-        <p className="eyebrow">Five application maps</p>
-        <h1 className="page-title">Protection starts with the operating environment.</h1>
-        <p className="lede">
-          Each platform creates a different combination of heat, motion,
-          contamination, electrical risk, service access, and regulatory context.
-        </p>
+        <p className="eyebrow">Operating environments</p>
+        <h1 className="page-title">Applications</h1>
+        <p className="lede">Choose a platform to explore its harness zones, common risks and relevant protection families.</p>
       </header>
-      <section className="section" style={{ paddingTop: 0 }}>
-        <div className="application-grid">
-          {applications.map((application) => (
-            <Link
-              className="card application-card"
-              href={`/applications/${application.slug}`}
-              key={application.slug}
-              style={
-                { "--application-accent": application.accent } as React.CSSProperties
-              }
-            >
-              <p className="card-kicker">{application.eyebrow}</p>
-              <h3>{application.name}</h3>
-              <p>{application.summary}</p>
-              <div className="card-foot">
-                <span>{application.standards.length} standard references</span>
-                <span>Open map →</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <h2 className="sr-only">Vehicle platforms</h2>
+      <ApplicationList />
     </div>
   );
 }

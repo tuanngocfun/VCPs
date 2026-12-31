@@ -1,8 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { recommendProducts } from "@/lib/catalog";
+import { useState } from "react";
+import {
+  ArrowUpRight, ChevronDown, Columns2, FilePenLine, RotateCcw,
+  SlidersHorizontal, Thermometer,
+} from "lucide-react";
+import { recommendProducts, type SelectorInput } from "@/lib/catalog";
 
 const threatOptions = [
   ["abrasion", "Abrasion"],
@@ -13,133 +18,149 @@ const threatOptions = [
   ["fire", "Fire"],
 ] as const;
 
-export function EngineeringSelector() {
-  const [temperature, setTemperature] = useState(150);
-  const [installStage, setInstallStage] = useState<"new" | "terminated">("new");
-  const [application, setApplication] = useState("Automotive");
-  const [threats, setThreats] = useState<string[]>(["abrasion"]);
+const initial: SelectorInput = {
+  maxTemperature: 150,
+  installStage: "new",
+  application: "Automotive",
+  threats: ["abrasion"],
+};
 
-  const recommendations = useMemo(
-    () =>
-      recommendProducts({
-        maxTemperature: temperature,
-        installStage,
-        application,
-        threats,
-      }),
-    [temperature, installStage, application, threats],
-  );
+export function EngineeringSelector() {
+  const [route, setRoute] = useState(initial);
+  const recommendations = recommendProducts(route);
+  const shortlist = recommendations.map(({ product }) => product.slug).join(",");
 
   function toggleThreat(value: string) {
-    setThreats((current) =>
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
-    );
+    const threats = route.threats.includes(value)
+      ? route.threats.filter((item) => item !== value)
+      : [...route.threats, value];
+    setRoute({ ...route, threats });
   }
 
-  const compareQuery = recommendations
-    .slice(0, 4)
-    .map((item) => item.product.slug)
-    .join(",");
-
   return (
-    <div className="selector-layout">
-      <form className="selector-panel" onSubmit={(event) => event.preventDefault()}>
-        <h2>Route conditions</h2>
-        <div className="field" style={{ marginTop: "1.5rem" }}>
-          <label htmlFor="temperature">
-            Maximum continuous temperature: {temperature}°C
-          </label>
+    <div className="tool-layout selector-layout">
+      <form className="tool-panel tool-conditions" onSubmit={(event) => event.preventDefault()}>
+        <div className="tool-heading">
+          <h2><SlidersHorizontal size={19} /> Route conditions</h2>
+          <button className="tool-action" type="button" onClick={() => setRoute(initial)}>
+            <RotateCcw size={15} /> Reset
+          </button>
+        </div>
+        <div className="field">
+          <label htmlFor="application">Application</label>
+          <select
+            id="application"
+            className="select"
+            value={route.application}
+            onChange={(event) => setRoute({ ...route, application: event.target.value })}
+          >
+            {["Automotive", "EV", "Railway", "Construction", "Trucks", "Agriculture"].map(
+              (item) => <option key={item}>{item}</option>,
+            )}
+          </select>
+        </div>
+        <div className="field tool-range">
+          <div className="tool-heading">
+            <label htmlFor="temperature">Max. continuous temperature</label>
+            <output htmlFor="temperature">{route.maxTemperature}°C</output>
+          </div>
           <input
             id="temperature"
             type="range"
             min="80"
             max="350"
             step="5"
-            value={temperature}
-            onChange={(event) => setTemperature(Number(event.target.value))}
+            value={route.maxTemperature}
+            aria-valuetext={`${route.maxTemperature} degrees Celsius`}
+            onChange={(event) => setRoute({ ...route, maxTemperature: event.target.valueAsNumber })}
           />
+          <div className="tool-heading" aria-hidden="true"><span>80°C</span><span>350°C</span></div>
         </div>
-        <div className="field" style={{ marginTop: "1.5rem" }}>
-          <label htmlFor="application">Application</label>
-          <select
-            id="application"
-            className="select-field"
-            value={application}
-            onChange={(event) => setApplication(event.target.value)}
-          >
-            {["Automotive", "EV", "Railway", "Construction", "Trucks", "Agriculture"].map(
-              (item) => (
-                <option key={item}>{item}</option>
-              ),
-            )}
-          </select>
-        </div>
-        <fieldset className="field" style={{ marginTop: "1.5rem", border: 0, padding: 0 }}>
+        <fieldset>
           <legend>Installation stage</legend>
-          <label className="check-card">
-            <input
-              type="radio"
-              name="stage"
-              checked={installStage === "new"}
-              onChange={() => setInstallStage("new")}
-            />
-            New harness / connectors accessible
-          </label>
-          <label className="check-card">
-            <input
-              type="radio"
-              name="stage"
-              checked={installStage === "terminated"}
-              onChange={() => setInstallStage("terminated")}
-            />
-            Terminated harness / retrofit
-          </label>
+          <div className="tool-choices">
+            {(["new", "terminated"] as const).map((stage) => (
+              <label className="check-card" key={stage}>
+                <input
+                  type="radio"
+                  name="stage"
+                  checked={route.installStage === stage}
+                  onChange={() => setRoute({ ...route, installStage: stage })}
+                />
+                {stage === "new" ? "New harness / connectors accessible" : "Terminated harness / retrofit"}
+              </label>
+            ))}
+          </div>
         </fieldset>
-        <fieldset className="field" style={{ marginTop: "1.5rem", border: 0, padding: 0 }}>
+        <fieldset>
           <legend>Primary threats</legend>
-          {threatOptions.map(([value, label]) => (
-            <label className="check-card" key={value}>
-              <input
-                type="checkbox"
-                checked={threats.includes(value)}
-                onChange={() => toggleThreat(value)}
-              />
-              {label}
-            </label>
-          ))}
+          <div className="tool-choices threat-checks">
+            {threatOptions.map(([value, label]) => (
+              <label className="check-card" key={value}>
+                <input
+                  type="checkbox"
+                  checked={route.threats.includes(value)}
+                  onChange={() => toggleThreat(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
         </fieldset>
       </form>
-      <section className="results-panel" aria-live="polite">
-        <p className="eyebrow">Transparent rule-based result</p>
-        <h2>{recommendations.length} references shortlisted</h2>
-        <p className="form-help">
-          The score checks draft temperature range, application tags, installation
-          stage, and threat coverage. It does not validate diameter, chemistry,
-          electrical class, or certification scope.
-        </p>
-        <ol className="source-list">
-          {recommendations.map((item) => (
-            <li key={item.product.slug}>
-              <strong>{item.product.name}</strong> · score {item.score}
-              <br />
-              <small>{item.reasons.slice(0, 4).join(" · ")}</small>
-              <br />
-              <Link href={`/solutions/${item.product.slug}`}>Inspect reference →</Link>
-            </li>
-          ))}
-        </ol>
-        {recommendations.length > 0 && (
-          <div className="hero-actions" style={{ marginTop: "1.5rem" }}>
-            <Link className="button" href={`/compare?products=${compareQuery}`}>
-              Compare top results
-            </Link>
-            <Link
-              className="button-secondary"
-              href={`/consult?products=${compareQuery}&application=${application}`}
-            >
-              Create consultation draft
+      <section className="tool-panel tool-shortlist" aria-labelledby="shortlist-heading">
+        <div className="tool-heading">
+          <h2 id="shortlist-heading" aria-live="polite">
+            {recommendations.length} {recommendations.length === 1 ? "reference" : "references"} shortlisted
+          </h2>
+        </div>
+        <details className="score-details">
+          <summary>How the score works <ChevronDown size={15} /></summary>
+          <p>
+            Products earn 3 points for meeting the temperature requirement, 2 for the
+            application and 3 per matching threat. Retrofit selection adds 4 points
+            for self-closing sleeves and subtracts 2 for other designs.
+          </p>
+          <p>
+            The list shows up to six products. A high score can still mean a partial
+            match. Verify fit, chemical exposure, electrical class and standards separately.
+          </p>
+        </details>
+        {recommendations.length ? (
+          <>
+            <ol className="shortlist-items">
+              {recommendations.map(({ product, score, reasons }) => (
+                <li key={product.slug}>
+                  <Link href={`/solutions/${product.slug}`}>
+                    <Image unoptimized loading="eager" src={`/renders/${product.visual}.webp`} width={960} height={800} alt="" />
+                    <div>
+                      <h3>{product.name} <ArrowUpRight size={16} /></h3>
+                      <p>{reasons.join(" · ")}</p>
+                    </div>
+                    <span className="score-value">{score} {score === 1 ? "pt" : "pts"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            <div className="tool-actions">
+              <Link className="button" href={`/compare?products=${shortlist}`}>
+                <Columns2 size={17} /> Compare top results
+              </Link>
+              <Link
+                className="button-secondary"
+                href={`/consult?products=${shortlist}&application=${route.application}&temperature=${route.maxTemperature}`}
+              >
+                <FilePenLine size={17} /> Create consultation draft
+              </Link>
+            </div>
+          </>
+        ) : (
+          <div className="tool-empty">
+            <Thermometer size={36} />
+            <h3>No matches at {route.maxTemperature}°C</h3>
+            <p className="tool-hint">Check the operating range or record your requirements for review.</p>
+            <Link className="button-secondary" href={`/consult?application=${route.application}&temperature=${route.maxTemperature}`}>
+              <FilePenLine size={17} /> Create consultation draft
             </Link>
           </div>
         )}

@@ -1,4 +1,11 @@
-import { products, type Product, type ProductFamily } from "@/data/catalog";
+import { families, products, type Product, type ProductFamily } from "@/data/catalog";
+
+// Show one example of each construction before repeating a family.
+const groups = families.map(family => products.filter(product => product.family === family));
+export const catalogOrder = Array.from(
+  { length: Math.max(...groups.map(group => group.length)) },
+  (_, index) => groups.flatMap(group => group.slice(index, index + 1)),
+).flat();
 
 export interface CatalogFilters {
   query?: string;
@@ -45,7 +52,7 @@ export interface Recommendation {
 }
 
 const threatTerms: Record<string, string[]> = {
-  abrasion: ["Abrasion", "Heavy abrasion", "Bundling"],
+  abrasion: ["Abrasion", "Heavy abrasion"],
   heat: ["Heat", "Extreme heat", "Fire"],
   impact: ["Impact", "High impact", "Very high impact", "Crush"],
   emi: ["EMI"],
@@ -55,16 +62,10 @@ const threatTerms: Record<string, string[]> = {
 
 export function recommendProducts(input: SelectorInput): Recommendation[] {
   return products
+    .filter((product) => product.maxTemp >= input.maxTemperature)
     .map((product) => {
-      let score = 0;
-      const reasons: string[] = [];
-
-      if (product.maxTemp >= input.maxTemperature) {
-        score += 3;
-        reasons.push(`rated range reaches ${product.maxTemp}°C`);
-      } else {
-        score -= 8;
-      }
+      let score = 3;
+      const reasons = [`listed range reaches ${product.maxTemp}°C`];
 
       if (product.applications.includes(input.application)) {
         score += 2;

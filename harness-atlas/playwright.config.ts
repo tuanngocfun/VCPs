@@ -1,6 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const chromiumPath = process.env.CHROMIUM_PATH ?? "/usr/bin/chromium";
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3000);
+const baseURL = `http://127.0.0.1:${port}`;
+const launchOptions = {
+  executablePath: process.env.CHROMIUM_PATH,
+  args: ["--disable-dev-shm-usage", "--enable-unsafe-swiftshader"],
+};
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -9,37 +14,38 @@ export default defineConfig({
     timeout: 30_000,
   },
   fullyParallel: true,
+  workers: 4,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
   webServer: {
-    command: "npm run dev -- --webpack --hostname 127.0.0.1",
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer: !process.env.CI,
+    command: process.env.PLAYWRIGHT_STATIC
+      ? `python3 -m http.server ${port} --bind 127.0.0.1 --directory out`
+      : `pnpm ${process.env.PLAYWRIGHT_PRODUCTION ? "start" : "dev"} --hostname 127.0.0.1 --port ${port}`,
+    url: baseURL,
+    stderr: "pipe",
+    reuseExistingServer: !process.env.CI && !process.env.PLAYWRIGHT_PRODUCTION && !process.env.PLAYWRIGHT_STATIC,
     timeout: 120_000,
   },
   projects: [
     {
       name: "chromium",
-      grepInvert: /mobile/,
+      grepInvert: /@phone/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
-        launchOptions: {
-          executablePath: chromiumPath,
-          args: ["--no-sandbox", "--disable-dev-shm-usage"],
-        },
+        launchOptions,
       },
     },
     {
       name: "firefox",
-      grepInvert: /mobile/,
+      grepInvert: /@phone|@webgl/,
       use: {
         ...devices["Desktop Firefox"],
         viewport: { width: 1440, height: 900 },
@@ -47,14 +53,11 @@ export default defineConfig({
     },
     {
       name: "mobile-chromium",
-      grep: /mobile/,
+      grep: /@phone/,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },
-        launchOptions: {
-          executablePath: chromiumPath,
-          args: ["--no-sandbox", "--disable-dev-shm-usage"],
-        },
+        launchOptions,
       },
     },
   ],
