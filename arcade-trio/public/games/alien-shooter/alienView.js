@@ -276,7 +276,7 @@ export function mount(container, ctx = {}) {
   }
 
   function processEvents(state) {
-    if (mission) mission.progress(`Wave ${state.wave} · ${state.enemies.length} left`);
+    if (mission) mission.progress(`Wave ${state.wave} · ${state.enemies.length} left`, `Wave ${state.wave}`);
     for (const ev of engine.drainEvents()) {
       if (mission) {
         if (ev.type === "gameover") mission.finish(false, "The signal faded. Watch the firing lines and move between bursts.");

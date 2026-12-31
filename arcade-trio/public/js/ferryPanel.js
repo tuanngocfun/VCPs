@@ -42,6 +42,14 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
   const dialog = document.createElement("dialog");
   dialog.className = "ferry";
   dialog.setAttribute("aria-labelledby", "ferry-title");
+  const content = document.createElement("div");
+  const announcement = document.createElement("div");
+  announcement.className = "sr-only";
+  announcement.setAttribute("role", "status");
+  dialog.append(content, announcement);
+  dialog.addEventListener("focusin", event => {
+    if (event.target.matches("button")) event.target.scrollIntoView({ block: "nearest" });
+  });
   document.body.append(dialog);
   let selected;
   let active;
@@ -64,7 +72,7 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
       <button data-dismiss aria-label="${result ? "Back to arcade" : "Close story"}">×</button></header>`;
   }
 
-  function map(focus = "[data-depart]") {
+  function map(focus = "[data-dismiss]") {
     const { id, index, title, story, goal, hint, key } = selected;
     const { pace, marks } = log.state;
     const routeButtons = games.map(game => {
@@ -73,7 +81,7 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
     }).join("");
     const stops = STAGES.filter(s => s.id === id).map(s =>
       `<button data-stop="${s.index}" aria-pressed="${s.index === index}">${s.key in marks ? "✓ " : ""}Stage ${s.index + 1}</button>`).join("");
-    dialog.innerHTML = heading() + `
+    content.innerHTML = heading() + `
       <p class="ferry-intro">${log.count === TOTAL ? homecoming : intro}</p>
       <div class="ferry-body">
         <nav aria-label="Story cabinets">${routeButtons}</nav>
@@ -82,19 +90,22 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
           <h3>${title}${key in marks ? `<small>✓ ${PACES[marks[key]]}</small>` : ""}</h3>
           <p>${story}</p>
           ${key in marks ? `<p class="ferry-memory">${selected.ending}</p>` : ""}
-          <strong>${goal}</strong>
+          <strong id="ferry-goal">${goal}</strong>
           <div class="ferry-options" role="group" aria-label="Difficulty">${PACES.map((label, i) =>
             `<button data-pace="${i}" aria-pressed="${pace === i}">${label}</button>`).join("")}</div>
-          <p class="ferry-rule" aria-live="polite">${rules(selected, pace)}${pace === 0 ? ". " + hint : ""}</p>
+          <p id="ferry-rule" class="ferry-rule">${rules(selected, pace)}${pace === 0 ? ". " + hint : ""}</p>
           <div class="ferry-actions">
-            <button data-depart>${key in marks ? "Replay" : "Start"} stage ▶</button>
+            <button data-depart aria-describedby="ferry-goal ferry-rule">${key in marks ? "Replay" : "Start"} stage ▶</button>
             ${active ? '<button data-free="' + id + '">Free play</button>' : ""}
           </div>
         </section>
       </div>${broadcast(id)}`;
+    dialog.setAttribute("aria-describedby", "ferry-goal ferry-rule");
+    if (focus === "[data-dismiss]") dialog.scrollTop = 0;
     if (!dialog.open) dialog.showModal();
     const target = typeof focus === "number" ? dialog.querySelectorAll("button")[focus] : dialog.querySelector(focus);
-    target.focus({ preventScroll: true });
+    target.focus();
+    announcement.textContent = `${title}. ${goal}. ${PACES[pace]}. ${dialog.querySelector(".ferry-rule").textContent}`;
   }
 
   function showResult(won, reason) {
@@ -107,10 +118,10 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
   function renderResult(won, reason) {
     const { stage, pace } = active;
     const complete = log.count === TOTAL;
-    dialog.innerHTML = heading() + `<section data-result="${won ? "won" : "lost"}">
+    content.innerHTML = heading() + `<section data-result="${won ? "won" : "lost"}">
       <small>${stage.title} · ${PACES[pace]}</small>
-      <h3>${won ? complete ? "Home at last" : "Passage earned" : "Another crossing?"}</h3>
-      <p>${won ? stage.ending : reason}</p>
+      <h3 id="ferry-outcome">${won ? complete ? "Home at last" : "Passage earned" : "Another crossing?"}</h3>
+      <p id="ferry-detail">${won ? stage.ending : reason}</p>
       ${won ? broadcast(stage.id) : ""}
       ${won && complete ? `<p>${homecoming}</p>` : ""}
       <div class="ferry-actions">
@@ -120,6 +131,8 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
         <button data-free="${stage.id}">Free play</button>
         ${won && complete ? "" : "<button data-dismiss>Arcade</button>"}
       </div></section>`;
+    announcement.textContent = "";
+    dialog.setAttribute("aria-describedby", "ferry-outcome ferry-detail");
     if (!dialog.open) dialog.showModal();
     dialog.querySelector(".ferry-actions button").focus();
   }
@@ -183,12 +196,19 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
     start(run, host) {
       active = run;
       const { stage, pace } = run;
-      host.innerHTML = `<b>${stage.title} · ${PACES[pace]}</b> ${stage.goal} <strong class="ferry-progress"></strong>`;
+      host.setAttribute("role", "group");
+      host.setAttribute("aria-labelledby", "mission-title");
+      host.setAttribute("aria-describedby", "mission-goal mission-progress");
+      host.innerHTML = `<b id="mission-title">${stage.title} · ${PACES[pace]}</b>
+        <span id="mission-goal">${stage.goal}</span> <strong id="mission-progress" class="ferry-progress"></strong>
+        <span class="sr-only" role="status"></span>`;
       const counter = host.querySelector("strong");
+      const status = host.querySelector("[role=status]");
       return {
         ...stage, pace,
-        progress(text) {
+        progress(text, milestone = text) {
           if (counter.textContent !== text) counter.textContent = text;
+          if (status.textContent !== milestone) status.textContent = milestone;
         },
         finish(won, reason) {
           if (result || active !== run) return;

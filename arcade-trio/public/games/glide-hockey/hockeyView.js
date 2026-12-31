@@ -237,7 +237,8 @@ export function mount(container, ctx = {}) {
       engine.update(dt * (mission ? [0.75, 1, 1.18][mission.pace] : 1));
     }
     handleEvents();
-    if (mission) mission.progress(engine.score.join(" – "));
+    // The scoreboard already announces each goal.
+    if (mission) mission.progress(engine.score.join(" – "), "");
     if (dt > 0) {
       trail.push({ x: engine.puck.x, y: engine.puck.y });
       if (trail.length > 11) trail.shift();

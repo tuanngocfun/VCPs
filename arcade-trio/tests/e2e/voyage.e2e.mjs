@@ -30,6 +30,51 @@ async function result(page, status) {
 }
 
 export async function runVoyageE2E({ baseUrl, runWithErrorGuards }) {
+  for (const [width, height] of [[320, 568], [667, 375], [390, 844]]) {
+    await runWithErrorGuards(`Last Ferry: keyboard focus stays visible at ${width}×${height}`, {
+      viewport: { width, height }
+    }, async page => {
+      const visibleFocus = async () => {
+        const info = await page.evaluate(() => {
+          const dialog = document.querySelector("dialog.ferry[open]");
+          const active = document.activeElement;
+          const box = active.getBoundingClientRect();
+          const bounds = dialog.getBoundingClientRect();
+          return {
+            label: active.textContent,
+            visible: dialog.contains(active) && box.height > 0 && box.top >= bounds.top - 1 &&
+              box.bottom <= bounds.bottom + 1 && box.left >= bounds.left - 1 && box.right <= bounds.right + 1
+          };
+        });
+        assert.ok(info.visible, "offscreen focus on " + info.label);
+      };
+      await page.goto(baseUrl);
+      await page.locator("[data-story]").press("Enter");
+      await visibleFocus();
+      const status = await page.locator(".ferry [role=status]").elementHandle();
+      for (const selector of ['[data-route=tetris]', '[data-stop="0"]', '[data-pace="0"]', '[data-depart]']) {
+        for (let i = 0; i < 20 && !(await page.locator(selector + ":focus").count()); i++) {
+          await page.keyboard.press("Tab");
+          await visibleFocus();
+        }
+        assert.equal(await page.locator(selector + ":focus").count(), 1);
+        if (selector === "[data-depart]") break;
+        await page.keyboard.press("Enter");
+        await visibleFocus();
+      }
+      assert.match(await status.textContent(), /Manual drop/);
+      assert.ok(await status.evaluate(node => node.isConnected));
+      await page.keyboard.press("Enter");
+      await page.locator('[data-testid="tetris-canvas"]').waitFor();
+      await page.keyboard.press("Space");
+      await result(page, "won");
+      await visibleFocus();
+      await page.keyboard.press("Enter");
+      await visibleFocus();
+      assert.equal(await page.locator('[data-stop="1"][aria-pressed=true]').count(), 1);
+    });
+  }
+
   await runWithErrorGuards("Last Ferry: two live tabs keep the best stamps and refresh the map", DESKTOP, async (a, context) => {
     const b = await context.newPage();
     await Promise.all([a.goto(baseUrl), b.goto(baseUrl)]);

@@ -155,7 +155,8 @@ export function mount(container, ctx = {}) {
       engine.update(dt * (mission ? [0.72, 1, 1.25][mission.pace] : 1));
     }
     if (mission) {
-      mission.progress(`${Math.floor(engine.s)} m · ${engine.floats} floats`);
+      const milestone = Math.floor(engine.s / 50) * 50;
+      mission.progress(`${Math.floor(engine.s)} m · ${engine.floats} floats`, milestone ? milestone + " metres" : "");
       if (engine.status === "over") mission.finish(false, CAUSES[engine.cause] + ". " + mission.hint);
       else if (engine.s >= [110, 180, 260][mission.index]) {
         mission.finish(mission.index !== 1 || engine.floats >= 3, "Pick up three floats along the middle lane.");
