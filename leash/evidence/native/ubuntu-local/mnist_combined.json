@@ -1,0 +1,180 @@
+{
+  "plans": {
+    "direct": {
+      "work": 384160000,
+      "bytes": 0,
+      "plan_sha256": "aa2349e14e0722257b567bc7ee4b245c2293f70ac835715514ea603371451bfb",
+      "filter_ms": [
+        516.548808,
+        517.942326,
+        467.247348
+      ],
+      "median_ms": 516.548808,
+      "retrain_ms": 398.852202,
+      "stdout_sha256": "1de878a0c687e740704939aea11c27da68105ad2b0c2ea425d6050025de06a90"
+    },
+    "offset": {
+      "work": 274400000,
+      "bytes": 17,
+      "plan_sha256": "aeb185ce106c595dcd9482e444bd52b452a9f30d0bbd0068c032be89c08a643e",
+      "filter_ms": [
+        467.482596,
+        467.990136,
+        515.385644
+      ],
+      "median_ms": 467.990136,
+      "retrain_ms": 401.97632,
+      "stdout_sha256": "1de878a0c687e740704939aea11c27da68105ad2b0c2ea425d6050025de06a90"
+    },
+    "lut": {
+      "work": 164640000,
+      "bytes": 256,
+      "plan_sha256": "6e30ee88481c7c8f6ac2bd855e0cdcb3ebbaa8d36e823e8f82577446cd580cb0",
+      "filter_ms": [
+        467.913877,
+        467.380701,
+        465.188116
+      ],
+      "median_ms": 467.380701,
+      "retrain_ms": 398.966092,
+      "stdout_sha256": "1de878a0c687e740704939aea11c27da68105ad2b0c2ea425d6050025de06a90"
+    }
+  },
+  "pixels": 54880000,
+  "labels_preserved": 60000,
+  "timing_scope": "filter process from file to file, warmup excluded, rotated order, no fsync",
+  "input_sha256": "a8defe94f20cb6b8291b3ae024b9d1fb2cd09f12b74c39937e3672f65024b847",
+  "transformed_sha256": "168f808c7a46a09659ec5bbf3e49055e3e1d7222e11c3f1cbc9b4719353a4711",
+  "filter_program_sha256": "42aeae345b73d8aa0bf21b1085ddc2dc5d1239900c9ad2effc7c856a25dd8d41",
+  "test": 10000,
+  "raw_correct": 8205,
+  "filtered_correct": 8207,
+  "fixed": 17,
+  "lost": 15,
+  "different_predictions": 42,
+  "confusion_truth_rows": [
+    [
+      878,
+      0,
+      7,
+      2,
+      2,
+      58,
+      25,
+      1,
+      7,
+      0
+    ],
+    [
+      0,
+      1092,
+      10,
+      3,
+      0,
+      7,
+      3,
+      0,
+      20,
+      0
+    ],
+    [
+      19,
+      70,
+      781,
+      34,
+      32,
+      3,
+      23,
+      17,
+      50,
+      3
+    ],
+    [
+      4,
+      24,
+      25,
+      816,
+      1,
+      47,
+      8,
+      14,
+      58,
+      13
+    ],
+    [
+      1,
+      22,
+      2,
+      0,
+      813,
+      3,
+      17,
+      1,
+      9,
+      114
+    ],
+    [
+      12,
+      63,
+      2,
+      115,
+      22,
+      612,
+      27,
+      10,
+      13,
+      16
+    ],
+    [
+      18,
+      26,
+      23,
+      0,
+      32,
+      32,
+      825,
+      0,
+      2,
+      0
+    ],
+    [
+      2,
+      59,
+      21,
+      1,
+      19,
+      3,
+      0,
+      857,
+      13,
+      53
+    ],
+    [
+      14,
+      37,
+      12,
+      83,
+      13,
+      35,
+      13,
+      9,
+      720,
+      38
+    ],
+    [
+      14,
+      21,
+      7,
+      10,
+      86,
+      12,
+      1,
+      28,
+      17,
+      813
+    ]
+  ],
+  "matched_centroid_bytes": 7840,
+  "matched_predictions": 10000,
+  "tight_rejection_exit": 3
+}

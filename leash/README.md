@@ -6,6 +6,7 @@ Leash 2 is a typed programming language with a native compiler. Its programs cou
 
 | Experiment | Observed outcome | Inspect the output |
 | --- | --- | --- |
+| Shared Ubuntu 24.04.5 host · Slurm 5248 | 86/86 passed on one CPU. All five MNIST CSVs matched the hosted run byte for byte. | [Local run](evidence/native/ubuntu-local/) · [Process log](evidence/native/ubuntu-local/local.log) |
 | Native OS tests | 86 checks passed on each of Ubuntu, macOS and Windows Server | [Linux](evidence/native/portable-ubuntu-24.04/transcript.txt) · [macOS](evidence/native/portable-macos-15/transcript.txt) · [Windows](evidence/native/portable-windows-2022/transcript.txt) |
 | Train on 60,000 MNIST images and predict 10,000 digits | 8,205 correct. All predictions and 7,840 model bytes agreed with NumPy | [Training log](evidence/native/mnist/mnist.log) · [Predictions](evidence/native/mnist/mnist_predictions.csv) |
 | Boot Linux and run the same classifier as `/init` | 17,840 output bytes matched the native process | [Console](evidence/native/guest/serial.log) · [Result](evidence/native/guest/guest.json) |

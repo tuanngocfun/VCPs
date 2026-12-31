@@ -25,6 +25,9 @@ Each \href{https://docs.kernel.org/filesystems/ramfs-rootfs-initramfs.html}{init
 
 \boxtext{The first PID 1 program counted 1,229 primes through 10,000, with sum 5,736,396. Trial division confirmed both sieve results. The second PID 1 program trained the digit model on page 8. The kernel and device drivers remained Linux.}
 
+\sub{Replication on the shared machine}
+\href{\snapshot/ubuntu-local}{Slurm job 5248} used one CPU and no GPU on Ubuntu 24.04.5 with kernel 6.8.0-149-generic. All 86 cases passed. Training and prediction took a median of 399.053 ms. The five output CSVs and the budget tests matched the hosted run byte for byte. The 30-second job ran ordinary processes. Both virtual boots ran separately on GitHub.
+
 \vfill
 \note{\href{\nativejob}{Run 53007940674} \quad / \quad \href{\snapshot}{Console logs and platform transcripts} \quad / \quad \href{\repo/native/boot}{Boot scripts}}
 
@@ -85,7 +88,7 @@ Full lookup & 256 & 3 & 164,640,000 & 264.420\\
 \note{One warmup per plan. Three timed trials rotated the order. Medians cover launch, reading, filtering and writing to the filesystem cache. They exclude compilation, durable flush and classification. The step column counts only imported filter work.}
 
 \sub{Two tests of the claim}
-With 17 bytes, removing one unit from 274,400,000 forced refusal before compilation. With 256 bytes, modeled work fell by 57.1\% relative to direct arithmetic. The three medians spanned only 0.132 ms. Process and stream costs may obscure a kernel difference. These data cannot isolate the cause or justify a speedup claim.
+With 17 bytes, removing one unit from 274,400,000 forced refusal before compilation. With 256 bytes, modeled work fell by 57.1\% relative to direct arithmetic. The three hosted medians spanned only 0.132 ms. Local medians in the same row order were 516.549, 467.990 and 467.381 ms. Local direct trials ranged from 467.247 to 517.942 ms. Three trials on a shared CPU cannot separate a kernel effect from stream costs and scheduling noise.
 
 \boxtext{Every plan produced the same filtered model and predictions. Against raw input, 17 errors became correct, 15 correct answers were lost and 10 wrong predictions changed to other wrong digits. The total rose from 8,205 to 8,207. Two extra hits on one test split provide little evidence for a recognition gain.}
 

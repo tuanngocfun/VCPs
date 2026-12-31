@@ -144,7 +144,7 @@ def portability():
     corpus = (example / "wc-input.txt").read_bytes()
     expected = [corpus.count(b"\n"), len(corpus.split()), len(corpus)]
     check(list(map(int, (example / "wc-output.txt").read_text().split())) == expected, "wc count")
-    for name in ("portable-ubuntu-24.04", "portable-macos-15", "portable-windows-2022"):
+    for name in ("portable-ubuntu-24.04", "portable-macos-15", "portable-windows-2022", "ubuntu-local"):
         folder = EVIDENCE / name
         record = load(folder / "summary.json")
         cases = {row["case"]: row for row in record["checks"]}
@@ -155,10 +155,29 @@ def portability():
         if reference is None:
             reference = cases
         check(cases == reference, name + " per-case records")
-        print(f"{record['os']} {record['machine']} {len(cases)} consistent checks")
+        print(f"{name} {record['machine']} {len(cases)} consistent checks")
+
+
+def replication():
+    host = EVIDENCE / "ubuntu-local"
+    sums = (host / "csv.sha256").read_text().splitlines()
+    check(len(sums) == 5, "local table count")
+    for item, table in zip(sums, sorted(MNIST.glob("*.csv")), strict=True):
+        check(item.split() == [digest(table.read_bytes()), table.name], "local CSV " + table.name)
+    raw, other = load(host / "mnist.json"), load(MNIST / "mnist.json")
+    for key in ("stdin_sha256", "stdout_sha256", "correct", "confusion_truth_rows", "source_sha256"):
+        check(raw[key] == other[key], "local classifier " + key)
+    first, second = load(host / "mnist_combined.json"), load(MNIST / "mnist_combined.json")
+    for key in ("transformed_sha256", "fixed", "lost", "different_predictions", "filtered_correct"):
+        check(first[key] == second[key], "local comparison " + key)
+    for name, arm in first["plans"].items():
+        check(arm["stdout_sha256"] == second["plans"][name]["stdout_sha256"]
+              and median(arm["filter_ms"]) == arm["median_ms"], "local arm " + name)
+    print("Local Slurm run matches the hosted model, paired predictions and all five CSVs")
 
 
 if __name__ == "__main__":
     portability()
     guests(digits())
     boundaries()
+    replication()
