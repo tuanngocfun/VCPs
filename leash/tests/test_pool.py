@@ -78,11 +78,14 @@ class PoolTest(unittest.TestCase):
     def test_forged_results_and_framing(self):
         texts = [tone(0), tone(1)]
         good = self.compare(texts, 17, 4096)
+        # With only one shifted client, paying for the aligned prefix wins.
+        # Two shifted clients can amortize one offset table instead.
+        self.assertEqual((good["table_bytes"], good["worst_steps"]), (16, 11 * 256))
         altered = copy.deepcopy(good)
         altered["choice"][0]["ops"][0][1] = 5
         for bad in (altered, good | {"frontier": good["frontier"][1:]},
                     good | {"choice": None, "table_bytes": None, "worst_steps": None},
-                    good | {"worst_steps": True}, good | {"table_bytes": 16}):
+                    good | {"worst_steps": True}, good | {"table_bytes": good["table_bytes"] + 1}):
             with self.assertRaises(ValueError):
                 verify_pool(self.sources, 17, 4096, bad)
         with self.assertRaises(ValueError):
@@ -98,6 +101,8 @@ class PoolTest(unittest.TestCase):
         direct.update(table=17)
         with self.assertRaises(ValueError):
             verify_pool(self.sources, 17, 4096, direct)
+        three = self.compare([tone(0), tone(1), tone(2)], 17, 17 * 256)
+        self.assertEqual((three["table_bytes"], three["worst_steps"]), (17, 17 * 256))
 
     def test_random_mixed_pools(self):
         rng = random.Random(6781)

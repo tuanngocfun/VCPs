@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from check_plan import parse_source, require, unique_fields
+from check_plan import evaluate, parse_source, require, unique_fields
 from check_pool import menu, totals, verify_pool
 
 EXE = ROOT / "build/leash-pool"
@@ -73,6 +73,16 @@ def measure(paths, sources, cap, prefix):
                                       timeout=60)
         claim = json.loads(raw, object_pairs_hook=unique_fields)
         verify_pool(sources, cap, limit, claim, prefix_sharing=prefix)
+        path = paths[0].parent / "checked.json"
+        path.write_bytes(raw)
+        output = subprocess.run([EXE, *flags, "--run", path, str(cap), str(limit), *paths],
+                                input=bytes(range(256)) * len(sources),
+                                timeout=30, capture_output=True)
+        if claim["choice"] is None:
+            require(output.returncode == 3 and output.stdout == b"", "expected refusal to execute")
+        else:
+            expected = bytes(evaluate(s["ops"], x) for s in sources for x in range(256))
+            require(output.returncode == 0 and output.stdout == expected, "wrong pooled output")
         return claim
 
     # Ask for the best work at this cap before setting a tight work budget.
