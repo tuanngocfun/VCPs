@@ -27,7 +27,7 @@ study: check build/bench
 	cmp evidence/study/grid.json results/grid.json
 NATIVE_APPS := wc rle_encode rle_decode route
 native: $(addprefix build/,$(NATIVE_APPS))
-build/%: native/apps/%.lsh native/leashc.py native/backend.py native/frontend.py native/runtime.h | build
+build/%: native/apps/%.lsh native/leashc.py native/backend.py native/frontend.py native/bounds.py native/runtime.h | build
 	python3 -B native/leashc.py build $< -o $@
 native-test: native build/leash
 	python3 -B native/tests/run.py --out build/portable
@@ -35,6 +35,7 @@ native-test: native build/leash
 native-mnist: build/leash
 	python3 -B native/mnist/run.py --out build/mnist
 	python3 -B native/mnist/combined.py --out build/mnist
+	python3 -B native/tests/cost.py --out build/mnist
 native-guest: native-mnist
 	python3 -B native/boot/run.py --out build/boot
 	python3 -B native/boot/digits.py --mnist build/mnist --out build/guest

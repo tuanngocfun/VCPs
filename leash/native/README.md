@@ -26,6 +26,8 @@ The last command prints the number of LF bytes, then words, then bytes. The last
 | Command or option | Behavior |
 | --- | --- |
 | `check SOURCE` | Parse, type-check, validate capabilities and verify any imported filters. Print the function count, array bytes, work limit and filter count. |
+| `bound SOURCE` | Report conservative work, filter calls, `read()` calls and `write()` calls for the counted-loop subset. |
+| `--require-bound` | Stop before emitting or compiling if that analysis cannot establish the limits. |
 | `emit SOURCE [-o PATH]` | Perform the same checks and write a self-contained C translation unit to stdout or PATH. |
 | `build SOURCE -o PATH` | Perform the checks and build with `-std=c11 -O2 -Werror=return-type`. The output directory is created if needed. |
 | `--cc COMPILER` | Select a compiler executable. The fallback is `CC`, then `cc` on POSIX or `clang` on Windows. |
@@ -113,10 +115,25 @@ These limits count language operations and declared arrays. They exclude compile
 | --- | --- |
 | Compiler 1 | Source, import, file or native compiler error. Check stderr for the diagnostic. |
 | Compiler 2 | Invalid command-line usage. |
+| Compiler 3 | A computed upper bound exceeds a declared cap. Some inputs may still finish within budget. |
+| Compiler 4 | The program is outside the static analysis subset. |
 | Program 0–255 | The value returned by `main`. Each application defines its own success and error codes. |
 | Runtime 70 | A checked failure with a diagnostic on stderr. Look for `Leash line` to distinguish a trap from an explicit `return 70;`. |
 
 Checked failures include out-of-range indices or bytes, signed overflow, division or remainder by zero, minimum integer divided by −1 or reduced modulo −1, excessive depth, exhausted budget or filter calls, detected stream errors and status values outside 0–255.
+
+## Check a loop before execution
+
+```sh
+python3 -B native/leashc.py bound native/mnist/transform.lsh \
+  --filter tone evidence/native/mnist/mnist_offset.leash evidence/native/mnist/mnist_offset.json
+```
+
+The `bound` command uses the same typed syntax tree as the compiler. It accepts a single nonrecursive `main` with loops shaped like `let i: int = 0; while (i < 784) { ... i = i + 1; }`. The limit must be a nonnegative integer literal. No other write to the index is allowed. Loops can nest. With `--require-bound` the build fails before emitting code if the check fails. Runtime metering remains active.
+
+For each loop the analysis counts one condition per iteration and a final condition, plus at most one increment per iteration. It multiplies body counts by the number of index combinations. An `if` comparing an active index with a constant using `<` partitions that range. Other branches conservatively charge both arms. This matters when the cheaper arm changes from iteration to iteration. Both operands of short-circuit expressions count. At most one `return` statement executes, but the expressions at all return sites count. The calculated total includes per-call filter work. The two I/O counters count `read` and `write` calls only, excluding text output and runtime diagnostics.
+
+For the MNIST stream the checker derives 165,170,004 ordinary ticks and 54,880,000 filter calls. The offset implementation spends another 274,400,000 ticks, giving 439,570,004. One additional read tests for trailing data. An upper bound alone cannot establish that execution finishes, gives a correct answer, or takes a particular amount of time.
 
 ## Attach a checked Leash 1 filter
 

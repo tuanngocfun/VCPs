@@ -62,6 +62,7 @@ jobs:
           make build/leash
           python native/mnist/combined.py --out build/mnist
           python native/tests/filters.py --out build/mnist
+          python native/tests/cost.py --out build/mnist
       - uses: actions/upload-artifact@v6
         if: always()
         with:

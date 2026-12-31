@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from backend import Emitter
+from bounds import Unknown, analyze
 from frontend import Checker, Error, Parser
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,13 +39,15 @@ def load_filters(program, specs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "emit", "build"])
+    parser.add_argument("action", choices=["check", "bound", "emit", "build"])
     parser.add_argument("source", type=Path)
     parser.add_argument("-o", "--out", type=Path)
     parser.add_argument("--cc", default=os.environ.get("CC", "clang" if os.name == "nt" else "cc"))
     parser.add_argument("--filter", action="append", nargs=3, default=[],
                         metavar=("NAME", "SOURCE", "PLAN"))
     parser.add_argument("--static", action="store_true", help="request a static executable on Linux")
+    parser.add_argument("--require-bound", action="store_true",
+                        help="require a static work and filter-call bound before proceeding")
     parser.add_argument("--linux-init-stream", action="store_true",
                         help="run as Linux PID 1 with /input.u8 and hex-framed serial output")
     args = parser.parse_args()
@@ -59,6 +62,19 @@ def main():
         if args.linux_init_stream and not {"input", "output"} <= program.uses:
             raise Error("the Linux stream target requires use input and use output")
         tables = load_filters(program, args.filter)
+        if args.action == "bound" or args.require_bound:
+            try:
+                result = analyze(program, tables)
+            except Unknown as exc:
+                print(f"UNKNOWN {exc}", file=sys.stderr)
+                return 4
+            if args.action == "bound":
+                print(json.dumps(result, indent=2))
+            if not result["proven"]:
+                print("work or filter-call upper bound exceeds the declared limit", file=sys.stderr)
+                return 3
+            if args.action == "bound":
+                return 0
         if args.action == "check":
             print(f"OK {len(program.functions)} functions, {8 * sum(program.arrays.values())} array bytes,"
                   f" {program.budget} work units, {len(tables)} checked filters")
