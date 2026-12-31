@@ -9,6 +9,7 @@ const PAINT = {
   "alien-shooter":["#a6ee47", "#e5ff9c", "#193f38", [34, 20, 62, 107, 127, 85, 34]],
   chess:          ["#ffae32", "#fff1ac", "#642f38", [8, 28, 8, 62, 28, 28, 62, 127]],
   "glide-hockey": ["#fe5562", "#ffd2ad", "#6b173d", [0, 28, 62, 127, 127, 65, 62, 0]],
+  "skyline-shift": ["#ff883d", "#ffdb88", "#712d27", [8, 62, 42, 62, 42, 62, 42, 127]],
   "quarter-turn": ["#b67cff", "#eed4ff", "#3e2372", [30, 19, 3, 23, 31, 16, 24, 15]]
 };
 
@@ -378,7 +379,7 @@ function machine(g, camera, cab, title, button) {
   canvas.style.top = -top + "px";
 }
 
-// Scenery only changes on resize. The seven displays and avatar are live layers.
+// Scenery only changes on resize. The displays and avatar are live layers.
 export function drawRoom(canvas, camera, games, buttons) {
   const g = canvas.getContext("2d");
   g.lineJoin = "round";

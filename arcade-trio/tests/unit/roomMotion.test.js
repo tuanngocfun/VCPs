@@ -69,7 +69,7 @@ test("diagonals are normalized, tilt controls pace, and sprint is faster", () =>
   assert.ok(!running.moving && !running.running);
 });
 
-test("keyboard can tour all seven by sliding along the row and never walks through it", () => {
+test("keyboard can tour all eight by sliding along the row and never walks through it", () => {
   for (const x of [-1, 1]) {
     const walker = createWalker();
     const seen = new Set();
@@ -82,7 +82,7 @@ test("keyboard can tour all seven by sliding along the row and never walks throu
       }
       assert.equal(walker.moving, false, "no running in place at the wall");
     }
-    const row = x < 0 ? ["tetris", "tidewall", "signwright"] : ["chess", "glide-hockey", "quarter-turn"];
+    const row = x < 0 ? ["skyline-shift", "tetris", "tidewall", "signwright"] : ["chess", "glide-hockey", "quarter-turn"];
     assert.deepEqual([...seen], ["alien-shooter", ...row]);
     assert.equal(nearby(walker).id, row.at(-1));
   }

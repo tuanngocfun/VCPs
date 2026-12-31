@@ -191,7 +191,7 @@ export async function runPuzzlesE2E({ baseUrl, runWithErrorGuards }) {
       requestAnimationFrame(probe);
     }));
     await page.locator('[data-launch="tidewall"]').click();
-    for (const id of ["glide-hockey", "signwright", "quarter-turn", "tidewall", "signwright"]) {
+    for (const id of ["glide-hockey", "signwright", "quarter-turn", "skyline-shift", "tidewall", "signwright"]) {
       await page.locator(`[data-switch="${id}"]`).click();
       await page.waitForFunction((game) => document.querySelector("[data-active-game]").dataset.activeGame === game && document.querySelector(".stage-canvas"), id);
       assert.ok(await loops() <= 1.2, `${id} must run a single loop`);

@@ -4,7 +4,7 @@ Everything you hear is made from the sources in this folder. `build.py` renders 
 
 | File | What |
 |---|---|
-| `songs/*.music.js` | Eight original loops in [Walzer](https://github.com/DominikScholz/walzer) code: the menu and one per game |
+| `songs/*.music.js` | Eight original loops in [Walzer](https://github.com/DominikScholz/walzer) code: seven game themes and the menu loop shared with Skyline Shift |
 | `effects.py` | Sixty effects (counting each game's own version of a sound), written as synthesis layers with no recordings; with their variants, 106 files |
 | `build.py` | Renders, levels, checks for clipping, encodes, and writes the manifest and a listening page |
 

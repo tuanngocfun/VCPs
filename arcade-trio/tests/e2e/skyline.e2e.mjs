@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { spyOnEngine } from "./engine-spy.mjs";
+
+const desktop = { viewport: { width: 1280, height: 800 } };
+const canvas = "[data-testid=skyline-canvas]";
+const value = (page, role) => page.locator(".skyline-view [data-role=" + role + "]").textContent();
+
+// Hold browser time between inputs so a slow CI host never changes the release
+// point. The observer reads the arrow, never writes game state or calls drop.
+async function start(page, baseUrl) {
+  const time = new Date("2026-01-01T12:00:00Z");
+  await page.clock.install({ time });
+  await page.clock.pauseAt(new Date(time.getTime() + 1000));
+  await page.goto(baseUrl + "/play/skyline-shift");
+  await page.locator(canvas).waitFor();
+  await spyOnEngine(page, "/games/skyline-shift/skylineEngine.js", "SkylineEngine", ["update"]);
+  await page.clock.runFor(32);
+}
+
+async function lineUp(page) {
+  for (let i = 0; i < 120; i++) {
+    const offset = await page.evaluate(() => {
+      const game = window.__engine;
+      return Math.abs(game.load.landing - game.top);
+    });
+    if (offset < 10) return;
+    await page.clock.runFor(offset > 50 ? 80 : 32);
+  }
+  assert.fail("the crane never reached the gold strip");
+}
+
+export async function runSkylineE2E({ baseUrl, runWithErrorGuards }) {
+  await runWithErrorGuards("Skyline: keyboard plays through all districts, earns tokens and saves a live run", desktop, async page => {
+    await start(page, baseUrl);
+    await page.keyboard.press("b");
+    await page.clock.runFor(32);
+    assert.equal(await value(page, "brakes"), "on");
+    for (let floor = 1; floor <= 20; floor++) {
+      await lineUp(page);
+      await page.keyboard.press(floor % 2 ? "Space" : "ArrowDown");
+      await page.keyboard.press("Space");
+      await page.clock.runFor(1104);
+      assert.equal(await value(page, "height"), String(floor));
+      assert.equal(await value(page, "brakes"), "×2");
+      assert.equal(await value(page, "district"), floor < 5 ? "Old Port" : floor < 12 ? "High Line" : floor < 20 ? "Cloudbank" : "Star Pier");
+    }
+    assert.equal(await value(page, "score"), "6500");
+    await page.reload();
+    await page.locator(canvas).waitFor();
+    await page.clock.runFor(32);
+    assert.equal(await value(page, "record"), "20");
+    assert.equal(await value(page, "best"), "6500");
+    assert.equal(await value(page, "height"), "0");
+    await page.locator('[data-action="back-hub"]').click();
+    await page.locator('[data-action="games"]').click();
+    assert.match(await page.locator('[data-stats-for="skyline-shift"]').textContent(), /20 floors/);
+    const earned = await page.locator(".token.is-earned").allTextContents();
+    assert.deepEqual(earned.map(text => text.trim().split(/\s+/)[0]), ["5F", "×3", "20F"]);
+  });
+
+  await runWithErrorGuards("Skyline: pause freezes a flight, three misses end the shift and retry restores lives", desktop, async page => {
+    await start(page, baseUrl);
+    await page.locator(canvas).click();
+    await page.clock.runFor(160);
+    await page.keyboard.press("p");
+    const photo = () => page.locator(canvas).evaluate(el => el.toDataURL());
+    const before = await photo();
+    await page.keyboard.press("Space");
+    await page.clock.runFor(1600);
+    assert.equal(await photo(), before);
+    await page.keyboard.press("p");
+    await page.clock.runFor(880);
+    assert.equal(await value(page, "lives"), "2 lives");
+    for (const lives of ["1 life", "0 lives"]) {
+      const drop = page.locator(".stage-panel [data-action=drop]");
+      await drop.focus();
+      await page.keyboard.press("Enter");
+      await page.clock.runFor(1056);
+      assert.equal(await value(page, "lives"), lives);
+      if (lives === "1 life") assert.equal(await drop.evaluate(el => el === document.activeElement), true);
+    }
+    const result = page.locator("[data-testid=skyline-result]");
+    await result.waitFor();
+    await result.getByText("Build again").click();
+    await page.clock.runFor(32);
+    assert.equal(await result.isVisible(), false);
+    assert.equal(await value(page, "lives"), "3 lives");
+    await page.keyboard.press("b");
+    await page.keyboard.press("r");
+    await page.clock.runFor(32);
+    assert.equal(await value(page, "brakes"), "×2");
+  });
+
+  await runWithErrorGuards("Skyline: shortcut 8, settings and the seven story routes stay separate", desktop, async page => {
+    await page.goto(baseUrl);
+    await page.locator("[data-room][data-ready]").waitFor();
+    await page.keyboard.press("8");
+    await page.locator(canvas).waitFor();
+    await page.locator("[data-story]").click();
+    const dialog = page.locator("dialog.ferry[open]");
+    assert.equal(await dialog.locator("[data-route]").count(), 7);
+    assert.equal(await dialog.locator('[data-route="skyline-shift"]').count(), 0);
+    await dialog.locator("[data-dismiss]").click();
+    await page.locator("[data-testid=skyline-paused]").waitFor();
+    await page.keyboard.press("p");
+    await page.locator("[data-action=open-settings]").click();
+    await page.keyboard.press("b");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Escape");
+    await page.locator("[data-testid=skyline-paused]").waitFor();
+    assert.equal(await value(page, "brakes"), "×2");
+    assert.equal(await value(page, "lives"), "3 lives");
+  });
+
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+    const phone = { viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: "reduce" };
+    await runWithErrorGuards("Skyline: touch and controls at " + width + "×" + height, phone, async page => {
+      await start(page, baseUrl);
+      for (const element of [canvas, ".skyline-view .stage-buttons", "[data-switch=skyline-shift]"]) {
+        const box = await page.locator(element).boundingBox();
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
+          element + " off screen " + JSON.stringify(box));
+      }
+      await page.locator(".stage-panel [data-action=brake]").tap();
+      await page.clock.runFor(32);
+      assert.equal(await value(page, "brakes"), "on");
+      await lineUp(page);
+      await page.locator(canvas).tap();
+      await page.clock.runFor(1168);
+      assert.equal(await value(page, "score"), "150");
+      assert.equal(await value(page, "height"), "1");
+    });
+  }
+}

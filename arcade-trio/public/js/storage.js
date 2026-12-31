@@ -8,6 +8,7 @@ function defaultStats() {
     tidewall: { bestDistance: 0, bestFloats: 0 },
     hockey: { wins: 0, losses: 0 },
     signwright: {},
+    skyline: { highScore: 0, bestHeight: 0 },
     quarterTurn: {}
   };
 }
@@ -60,6 +61,10 @@ function normalizeStats(raw) {
     hockey: {
       wins: toNonNegInt(raw.hockey?.wins),
       losses: toNonNegInt(raw.hockey?.losses)
+    },
+    skyline: {
+      highScore: toNonNegInt(raw.skyline?.highScore),
+      bestHeight: toNonNegInt(raw.skyline?.bestHeight)
     },
     signwright: solvedLevels(raw.signwright),
     quarterTurn: solvedLevels(raw.quarterTurn)
@@ -146,6 +151,12 @@ export function createStorage() {
       const stats = read();
       stats.tidewall.bestDistance = Math.max(stats.tidewall.bestDistance, toNonNegInt(distance));
       stats.tidewall.bestFloats = Math.max(stats.tidewall.bestFloats, toNonNegInt(floats));
+      return write(stats);
+    },
+    recordSkyline(score, height) {
+      const stats = read();
+      stats.skyline.highScore = Math.max(stats.skyline.highScore, toNonNegInt(score));
+      stats.skyline.bestHeight = Math.max(stats.skyline.bestHeight, toNonNegInt(height));
       return write(stats);
     },
     recordHockey(won) {

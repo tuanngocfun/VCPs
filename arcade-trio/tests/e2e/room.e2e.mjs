@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const ROOM = "[data-room][data-ready]";
 const PLAY = '[data-action="play-nearby"]';
-const GAMES = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn"];
+const GAMES = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn", "skyline-shift"];
 const cabinet = (page, game) => page.locator(`[data-cabinet="${game}"]`);
 
 async function enter(page, baseUrl) {
@@ -76,7 +76,7 @@ export async function runRoomE2E({ baseUrl, runWithErrorGuards }) {
     await playing(page, "alien-shooter");
   });
 
-  await runWithErrorGuards("Room: approach and play all seven machines with the mouse", DESKTOP, async (page) => {
+  await runWithErrorGuards("Room: approach and play all eight machines with the mouse", DESKTOP, async (page) => {
     await enter(page, baseUrl);
     await checkCabinets(page);
     for (const game of GAMES) {

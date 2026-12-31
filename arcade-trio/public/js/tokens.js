@@ -27,7 +27,10 @@ export const TOKENS = Object.freeze([
   { id: "sign-self", game: "signwright", stamp: "I", name: "Self Made", goal: "Become the bulb yourself", secret: true },
   { id: "quarter-first", game: "quarter-turn", stamp: "¼", name: "First Lamp", goal: "Finish a Quarter Turn building" },
   { id: "quarter-par", game: "quarter-turn", stamp: "PAR", name: "No Wasted Turns", goal: "Finish building 4 or later in the fewest turns" },
-  { id: "quarter-all", game: "quarter-turn", stamp: "8", name: "City of Lamps", goal: "Finish all eight buildings" }
+  { id: "quarter-all", game: "quarter-turn", stamp: "8", name: "City of Lamps", goal: "Finish all eight buildings" },
+  { id: "sky-port", game: "skyline-shift", stamp: "5F", name: "Above the Docks", goal: "Build five floors in Skyline Shift" },
+  { id: "sky-chain", game: "skyline-shift", stamp: "×3", name: "Plumb Line", goal: "Chain three perfect rooftop landings" },
+  { id: "sky-pier", game: "skyline-shift", stamp: "20F", name: "Star Pier", goal: "Build twenty floors in Skyline Shift" }
 ].map(Object.freeze));
 
 const TOKEN_IDS = new Set(TOKENS.map((token) => token.id));

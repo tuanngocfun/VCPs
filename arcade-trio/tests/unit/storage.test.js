@@ -15,6 +15,22 @@ function withMockLocalStorage(t, mock) {
   });
 }
 
+test("Skyline records upgrade old saves and retain independent score and height maxima", (t) => {
+  let saved = JSON.stringify({ chess: { wins: 3 } });
+  withMockLocalStorage(t, {
+    getItem() { return saved; },
+    setItem(_key, value) { saved = value; }
+  });
+  const storage = createStorage();
+  assert.deepEqual(storage.getStats().skyline, { highScore: 0, bestHeight: 0 });
+  storage.recordSkyline(800, 4);
+  storage.recordSkyline(610, 6);
+  storage.recordSkyline(NaN, -3);
+  const stats = createStorage().getStats();
+  assert.deepEqual(stats.skyline, { highScore: 800, bestHeight: 6 });
+  assert.equal(stats.chess.wins, 3);
+});
+
 test("failed storage writes cannot replace current stats with a stale persisted record", (t) => {
   let persisted = JSON.stringify({ tetris: { highScore: 10, bestLines: 2 } });
   let writable = false;
@@ -60,6 +76,7 @@ test("storage safely handles throwing getItem and recovers in memory", (t) => {
     tidewall: { bestDistance: 0, bestFloats: 0 },
     hockey: { wins: 0, losses: 0 },
     signwright: {},
+    skyline: { highScore: 0, bestHeight: 0 },
     quarterTurn: {}
   });
   storage.recordChess("draw");

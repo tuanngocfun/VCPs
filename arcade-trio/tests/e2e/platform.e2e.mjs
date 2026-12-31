@@ -3,7 +3,7 @@ import { spyTetris } from "./engine-spy.mjs";
 
 const STATS_STORAGE_KEY = "arcade-trio:stats:v1";
 const MUTE_STORAGE_KEY = "arcade-trio:muted";
-const EXPECTED_GAME_IDS = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn"];
+const EXPECTED_GAME_IDS = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn", "skyline-shift"];
 const XSS_PAYLOAD = "<img src=x onerror='window.__xss=1'>Boom";
 
 function sleep(ms) {
@@ -719,13 +719,13 @@ export async function runPlatformE2E({ baseUrl, runWithErrorGuards }) {
       });
     });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.waitForFunction(() => window.__demoMounts === 7);
+    await page.waitForFunction(() => window.__demoMounts === 8);
     await page.locator('[data-action="open-settings"]').click();
     await page.locator('[data-setting="musicVolume"]').fill("20");
     await page.locator('[data-setting="blockSymbols"]').check();
     await sleep(150);
-    assert.equal(await page.evaluate(() => window.__demoMounts), 7, "Unrelated settings must leave the demos running");
+    assert.equal(await page.evaluate(() => window.__demoMounts), 8, "Unrelated settings must leave the demos running");
     await page.locator('[data-setting="reduceMotion"]').check();
-    await page.waitForFunction(() => window.__demoMounts === 14);
+    await page.waitForFunction(() => window.__demoMounts === 16);
   });
 }

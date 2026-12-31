@@ -1,15 +1,15 @@
 # After Hours Arcade
 
-Seven browser games — **Tetris**, **Alien Shooter**, **Chess**, **Tidewall**, **Glide Hockey**, **Signwright** and **Quarter Turn** — unified in a single retro-modern arcade hub and served from a lightweight **Cloudflare Worker** with static asset hosting.
+Eight browser games — **Tetris**, **Alien Shooter**, **Chess**, **Tidewall**, **Glide Hockey**, **Signwright**, **Quarter Turn** and **Skyline Shift** — unified in a single retro-modern arcade hub and served from a lightweight **Cloudflare Worker** with static asset hosting.
 
 The project began as *Arcade Trio*. The folder, Worker name, web address, health-check name and saved-data keys keep that name so existing links and records still work.
 
 - Zero frontend build step (native ES modules, HTML5 Canvas, and CSS)
-- A walkable 3D arcade with seven live cabinet demos, a playable robot and the 20-second Spark Rush challenge
+- A walkable 3D arcade with eight live cabinet demos, a playable robot and the 20-second Spark Rush challenge
 - The Last Ferry, an optional 21-stage story with three difficulty settings and seven radio messages
-- Eight original songs, one for the menu and one per game, six of them with a second layer that joins as the game gets tense; a designed set of sound effects per game; a persistent mute toggle (see [`audio/README.md`](audio/README.md))
+- Eight original songs, six with a dynamic second layer. Skyline Shift shares the menu theme. The mute setting persists (see [`audio/README.md`](audio/README.md))
 - Saved settings: music, effects and screen-shake levels, softer flashes, less motion, Tetris symbols, scanlines and control hints
-- 24 tokens to earn across the seven games
+- 27 tokens to earn across the eight games
 - Automatic high-score and match-record persistence via `localStorage` on the current browser and origin (not accounts, cloud sync, or a shared leaderboard)
 - SPA deep-linking (`/`, `/play/<game>`) with security headers and JSON API endpoints (`/api/health`, `/api/games`)
 - Responsive desktop and mobile layouts
@@ -39,13 +39,13 @@ Walk the robot up to a cabinet. An arrow marks the machine in reach, and the Pla
 | Play after arriving | E, or activate the focused cabinet again | Select Play or the same machine again |
 | Cancel the walk | Escape | Choose another destination |
 
-Choose **Games** for the original menu, or press **1–7** from the hub to launch a game directly. The star coin opens the token tray. **Less motion** in Settings freezes the demos and idle animations while keeping the robot controllable.
+Choose **Games** for the original menu, or press **1–8** from the hub to launch a game directly. The star coin opens the token tray. **Less motion** in Settings freezes the demos and idle animations while keeping the robot controllable.
 
 **Spark Rush** turns the room into a 20-second chase. Run through each gold bolt or tap it to send the robot sprinting. The next bolt appears across the floor as soon as you collect one. Settings, a hidden tab or loss of window focus pause the timer. Finish the round to save your personal best in this browser. Escape or **End rush** cancels the round.
 
 ## The Last Ferry
 
-Your father’s ferry vanished in a storm. A crate at the docks carries his customs stamp, dated tomorrow. The seven cabinets hold clues to what happened.
+Your father’s ferry vanished in a storm. A crate at the docks carries his customs stamp, dated tomorrow. Seven cabinets hold clues to what happened. Skyline Shift is a standalone game. Opening Story there takes you to the campaign map.
 
 Walk up to a machine and select **Story** to open its first unfinished stage. You can also start from the middle of the room, the games menu or a game’s top bar. All 21 stages are open from the start. Choose any cabinet, stage and difficulty, then select **Start stage**. The bar above the game tracks the objective.
 
@@ -137,13 +137,22 @@ A lamplighter crosses impossible buildings. If two paths look joined, they are j
 
 Tidewall, Glide Hockey, Signwright and Quarter Turn are original games in familiar genres, with their own rules text, levels, characters, art and music.
 
+### 8. Skyline Shift (`/play/skyline-shift`)
+
+Build a neighbourhood above the harbour, one suspended apartment at a time. The crane gets faster and the landing strip narrows as you reach High Line at five floors, Cloudbank at twelve and Star Pier at twenty. Keep climbing for a new record.
+
+- Tap the playfield or press **Space** or **↓** to release. The arrow predicts where the load will land, including sideways drift. Aim for the mint strip. Three misses end the shift.
+- Press **B** or **Brake** to slow the current load. You start with two charges. Hit the gold centre to align the floor perfectly and recover one charge.
+- Each floor scores 100 points. Consecutive perfect drops add 50 points per streak step, up to a 250-point bonus. A regular landing or a miss breaks the streak.
+- Press **P** to pause and **R** to restart. Your highest score and tallest tower are saved independently after each record landing.
+
 ### Accessibility limits
 
-All seven games can be played from the keyboard. Chess, Signwright and Quarter Turn have no clock, and the buttons in the two puzzle games are at least 44 px on touch screens. The playfields of the four newer games are drawn on a canvas: Signwright announces its rules and Quarter Turn shows its lamp and turn counts as text, but where things stand on the board is not available to screen readers.
+All eight games can be played from the keyboard. Chess, Signwright and Quarter Turn have no clock, and the buttons in the two puzzle games are at least 44 px on touch screens. Signwright announces its rules and Quarter Turn shows its lamp and turn counts as text. Skyline Shift announces landings and misses. Board positions and the moving crane guide are visual.
 
 Each machine in the room is a keyboard-accessible button. The room announces the game in reach. Spark Rush has a keyboard-accessible pickup button, but the positions of the robot and sparks are visual.
 
-Use the top bar inside any game to switch titles, toggle sound, open settings, or return to the hub. Opening settings pauses Tetris, Alien Shooter, Tidewall and Glide Hockey. Chess and the two puzzle games have no clock, so they carry on.
+Use the top bar inside any game to switch titles, toggle sound, open settings, or return to the hub. Opening settings pauses Tetris, Alien Shooter, Tidewall, Glide Hockey and Skyline Shift. Chess and the two puzzle games have no clock, so they carry on.
 
 ## Architecture
 
@@ -179,6 +188,7 @@ arcade-trio/
 │       ├── tidewall/           # tidewallEngine.js, tidewallView.js, tidewallArt.js, tidewall.css
 │       ├── glide-hockey/       # hockeyEngine.js, hockeyView.js, hockeyArt.js, hockey.css
 │       ├── signwright/         # signwrightEngine.js, signwrightLevels.js, signwrightView.js, signwrightArt.js
+│       ├── skyline-shift/      # skylineEngine.js, skylineArt.js, skylineView.js, skyline.css
 │       └── quarter-turn/       # quarterEngine.js, quarterLevels.js, quarterView.js, quarterArt.js
 ├── audio/                      # Sources of the music and effects, and the script that renders them
 ├── src/
@@ -188,7 +198,7 @@ arcade-trio/
 │   ├── worker.test.js          # 11 Worker route & security-header tests
 │   ├── e2e.mjs                 # Modular Playwright Chromium E2E runner against live wrangler dev
 │   └── e2e/                    # platform.e2e.mjs, room.e2e.mjs, voyage.e2e.mjs, tetris.e2e.mjs, alien.e2e.mjs, chess.e2e.mjs,
-│                               # action.e2e.mjs, puzzles.e2e.mjs, audio.e2e.mjs, regressions.e2e.mjs
+│                               # action.e2e.mjs, puzzles.e2e.mjs, skyline.e2e.mjs, audio.e2e.mjs, regressions.e2e.mjs
 ├── wrangler.jsonc              # Cloudflare Workers config
 └── package.json
 ```
@@ -205,7 +215,7 @@ The room uses a fixed perspective camera. Canvas draws the scenery from 3D coord
 | `/api/games` | `GET`, `HEAD` | Returns `200` JSON array of the 7 game metadata objects |
 | `/api/*` | Any | Returns `404` JSON `{ error: "Not Found" }` |
 | Static assets | `GET`, `HEAD` | Served directly from `public/` by Workers Static Assets, with headers set via `public/_headers` |
-| `/`, `/play`, the seven named game routes (with optional trailing slash) | `GET`, `HEAD` | Serves the SPA shell with `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` |
+| `/`, `/play`, the eight named game routes (with optional trailing slash) | `GET`, `HEAD` | Serves the SPA shell with `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` |
 | Unknown page or missing asset | `GET`, `HEAD` | Returns `404` instead of the HTML shell |
 | Non-API routes | Other (`POST`, etc.) | Returns `405 Method Not Allowed` with `Allow: GET, HEAD` |
 
@@ -227,9 +237,10 @@ Open `http://127.0.0.1:8787`.
 
 ```bash
 cd arcade-trio
-npm run test:unit     # 160 unit/mock tests
+npm run test:unit     # 169 unit/mock tests
 npm run test:worker   # 11 Worker route & security-header tests
-npm run test:e2e      # 82 Playwright Chromium E2E scenarios against live wrangler dev
+npm run test:e2e      # 88 Playwright Chromium E2E scenarios against live wrangler dev
+node tests/e2e.mjs skyline      # Crane timing, records, tokens, retries and touch controls
 node tests/e2e.mjs voyage       # Two tabs, storage recovery, compact keyboard navigation and all 21 stages
 node tests/e2e.mjs room action  # Focus on the arcade, Spark Rush, Tidewall and Glide Hockey
 npm test              # Runs unit, worker, and E2E suites sequentially

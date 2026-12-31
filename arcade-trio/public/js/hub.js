@@ -9,6 +9,7 @@ const DECKS = {
   tidewall: '<i class="stick"></i><i class="btn-dot"></i>',
   "glide-hockey": '<i class="trackball"></i><i class="btn-dot"></i>',
   signwright: '<i class="stick"></i><i class="btn-dot"></i>',
+  "skyline-shift": '<i class="btn-dot"></i><i class="btn-dot"></i>',
   "quarter-turn": '<i class="btn-dot"></i><i class="trackball"></i><i class="btn-dot"></i>'
 };
 
@@ -30,6 +31,9 @@ export function formatStatsBadge(id, stats) {
     return `Best <strong>${stats.tidewall.bestDistance.toLocaleString()} m</strong> · ${stats.tidewall.bestFloats} floats`;
   }
   if (id === "glide-hockey") return `<strong>${stats.hockey.wins}W</strong> / ${stats.hockey.losses}L vs AI`;
+  if (id === "skyline-shift") {
+    return `Best <strong>${stats.skyline.highScore.toLocaleString()}</strong> · ${stats.skyline.bestHeight} floors`;
+  }
   if (id in LEVEL_SETS) {
     // Saved data may still name levels that no longer exist; count only current ones.
     const { record, levels, noun } = LEVEL_SETS[id];
@@ -100,7 +104,7 @@ export function renderHubHtml({ games, stats, tokens, muteButton, settingsButton
       <header class="hub-header">
         <div>
           <h1 class="hub-title">After Hours Arcade</h1>
-          <p class="hub-tagline">Seven machines, lights low, no coins needed.</p>
+          <p class="hub-tagline">Eight machines, lights low, no coins needed.</p>
         </div>
         <div class="hub-header-actions"><button class="bar-btn" data-action="room" type="button">← Room</button>${muteButton}${settingsButton}</div>
       </header>

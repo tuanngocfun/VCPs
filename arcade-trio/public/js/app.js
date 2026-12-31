@@ -87,6 +87,17 @@ const GAME_CATALOG = [
     description: "Turn the building until the paths join up.",
     demoLabel: "Quarter Turn playing itself on the cabinet screen",
     ctaLabel: "Play Quarter Turn"
+  },
+  {
+    id: "skyline-shift",
+    key: "8",
+    title: "Skyline Shift",
+    route: "/play/skyline-shift",
+    modulePath: "/games/skyline-shift/skylineView.js",
+    music: "hub",
+    description: "Drop rooftop homes. Chain perfect landings to refuel your brakes.",
+    demoLabel: "Skyline Shift stacking houses above the harbour",
+    ctaLabel: "Play Skyline Shift"
   }
 ];
 
@@ -437,7 +448,7 @@ function createApp() {
     if (pushState && window.location.pathname !== "/") {
       window.history.pushState({ screen: "hub" }, "", "/");
     }
-    document.title = "After Hours Arcade — seven browser games";
+    document.title = "After Hours Arcade — eight browser games";
     renderHub();
   }
 

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/worker.js";
 
-const GAME_IDS = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn"];
+const GAME_IDS = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn", "skyline-shift"];
 
 function createMockEnv(requestedUrls = []) {
   return {
@@ -76,7 +76,7 @@ test("GET /api/does-not-exist returns 404 JSON Not Found", async () => {
 
 test("GET game routes fall back to /index.html with security headers", async () => {
   for (const route of ["/", "/play", "/play/", "/play/tetris", "/play/alien-shooter", "/play/chess", "/play/chess/",
-    "/play/tidewall", "/play/glide-hockey", "/play/signwright", "/play/quarter-turn"]) {
+    "/play/tidewall", "/play/glide-hockey", "/play/signwright", "/play/quarter-turn", "/play/skyline-shift"]) {
     const requestedUrls = [];
     const env = createMockEnv(requestedUrls);
     const res = await worker.fetch(new Request(`https://example.com${route}`), env);
