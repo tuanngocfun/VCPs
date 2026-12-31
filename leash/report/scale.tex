@@ -1,0 +1,71 @@
+\pdfbookmark[1]{More ways to write a digit}{scale}
+\eyebrow{11 \enspace / \enspace SCALING THE LANGUAGE AND MODEL}
+\headline{What buys 955 more correct answers?}
+\deck{One average image can blur several ways of writing a digit. A Leash program learned 16 templates per digit and got 9,160 of 10,000 right.}
+
+\sub{Control for extra passes}
+The original program computes one mean per class. A new six-function program takes the first $K$ training images per class as seeds. Twice, it assigns each of the same 60,000 training images to its closest same-class template and recomputes integer means. Empty slots keep their previous template. At test time the closest of all $10K$ templates wins. The program sees only test pixels. A separate NumPy implementation checked every model byte and prediction.
+
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+Templates & Correct & Array bytes & Median ms & Ticks in billions\\
+ & of 10,000 & & & observed / bound\\
+\midrule
+10, one pass & 8,205 & 69,072 & 236.8 & 0.589 / 0.590\\
+10, three passes & 8,205 & 131,872 & 655.6 & 1.722 / 1.864\\
+40, three passes & 8,745 & 508,432 & 1,338.5 & 3.799 / 3.942\\
+160, three passes & 9,160 & 2,014,672 & 4,059.5 & 12.106 / 12.253\\
+\bottomrule
+\end{tabular*}
+\note{First hosted run. One warmup and four timed launches per program in rotating order. Times include process startup, input, training, prediction, output and metering. Arrays exclude the stack and libraries.}
+
+\boxtext{With one template per class, extra passes changed none of the 17,840 output bytes. With 16, the model fixed 1,204 errors and lost 249 correct answers. Median time grew by a factor of 17.1 over the original. The same test split and seed order were used throughout.}
+
+\sub{Count calls without expanding them}
+Each comparison scans $P=784$ pixels. Two updates on $N$ images and prediction on $M$ images cost $(2N+10M)KP$ pixel comparisons. At $K=16$ that is 3,520,000 calls and 2,759,680,000 pixel pairs. The static checker summarizes each reachable body once. Starting with one call to main, it adds each caller's visit count times its local call count to the callee. For an acyclic graph, propagation takes $O(V+E)$ arithmetic operations after local analysis, excluding integer bit costs. Reachable recursion gives an unknown result.
+
+In a separate test each function called its predecessor twice. With 17 functions, the meter and checker agreed on 131,071 ticks. At 40, the checker inferred $2^{40}-1$ calls in a median 0.325 ms on a typed tree. The program exceeded its trillion-tick cap and was never run.
+
+\vfill
+\note{\href{https://github.com/tuanngocfun/VCPs/actions/runs/53055652606}{First run} \quad / \quad \href{\repo/evidence/scale}{Trial logs and paired predictions} \quad / \quad \href{\repo/native/scale}{Training source and reference}}
+
+\newpage
+\pdfbookmark[1]{A budget and a counterexample}{limit}
+\eyebrow{12 \enspace / \enspace A CONTROLLED CHANGE OF INPUT}
+\headline{One pixel left 328 predictions missing}
+\deck{An optimization reduced work by 44.6\% on MNIST. Its upper bound rose by 4.8\%. Could a different input really make the program run out of work?}
+
+\sub{An exact way to stop early}
+After each row, stop comparing a candidate if the partial squared distance reaches the best score so far. The remaining terms are nonnegative and ties keep the earlier candidate. A partial score can therefore decide this comparison. It cannot substitute for a full distance elsewhere. Scanning outward from the middle visits rows $13,14,12,15,\ldots,0,27$.
+
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+160 templates & Complete & Top down & Middle first & Time saved$^*$\\
+\midrule
+Hosted 2, ms & 2,820.5 & 2,248.2 & 2,031.9 & 28.0\%\\
+Hosted 3, ms & 4,637.4 & 3,706.2 & 3,299.8 & 28.8\%\\
+Hosted 4, ms & 4,088.0 & 3,911.3 & 3,246.2 & 20.6\%\\
+\bottomrule
+\end{tabular*}
+\note{$^*$Middle first against complete within each run. One warmup per program, then medians of three rotated launches. All 135,440 bytes agreed. Only the original classifier ran as Linux PID 1.}
+
+\sub{Move one coordinate, hold the budget fixed}
+I chose 12.5 billion ticks between the measured programs' static bounds. Two synthetic streams use the same 60,000 training records and 10,000 test inputs except for the position of the only varying pixel. Each digit gets 16 dark seeds and 5,984 bright images. Every test image has intensity 128 there. All classes learn identical sets of templates, so the tie rule predicts zero. These are tests of control flow.
+
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+Billions of ticks & Bound & MNIST & Row 13 & Row 27\\
+\midrule
+Complete & 12.253 & 12.106 & 12.105 & 12.105\\
+Top down & 12.844 & 8.386 & 7.082 & Exit 70\\
+Middle first & 12.844 & 6.712 & 1.889 & Exit 70\\
+Middle, four at once & 9.395 & 5.036 & 1.643 & 9.229\\
+\bottomrule
+\end{tabular*}
+
+\boxtext{Strict builds refused both single-pixel row loops. With runtime checks alone, each emitted 135,112 bytes on row 27 and stopped. Grouping four columns per iteration kept every comparison in order and reduced loop overhead. That version passed the strict build and completed all three inputs.}
+
+The grouped loop replaces $28\times4$ ticks per row with $7\times11$ plus unchanged fixed costs. A lower statement count alone gives no timing guarantee. The grouped test measured completion once per input.
+
+\vfill
+\note{\href{https://github.com/tuanngocfun/VCPs/actions/runs/53056803909}{Run 53056803909} \quad / \quad \href{\repo/evidence/scale/hosted-4/budget.log}{Twelve outcomes} \quad / \quad \href{\repo/native/limits}{Input construction} \quad / \quad \texttt{python3 -B tools/replay\_scale.py}}

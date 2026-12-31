@@ -105,7 +105,7 @@ From \texttt{leash/}, run \texttt{python3 -B tools/replay\_native.py} to reconst
 \deck{Six runs produced the same 54,940,000 bytes. Three succeeded. Three exhausted their work budgets on the final return.}
 
 \sub{What did the compiler count?}
-The first experiment capped a filter. This one caps its entire calling program. The optional \texttt{bound} pass handles a single nonrecursive main function. It recognizes an index initialized to zero, tested against a literal upper limit and incremented by one as the last statement. A second write to the index or an input-dependent loop makes the answer unknown. A checked build with \texttt{--require-bound} stops on either an unknown result or an upper bound above a declared limit.
+The first experiment capped a filter. This one caps its entire calling program. The original \texttt{bound} pass handled one main function. It recognizes an index initialized to zero, tested against a literal upper limit and incremented by one as the last statement. A second write to the index or an input-dependent loop makes the answer unknown. A checked build with \texttt{--require-bound} stops on either an unknown result or an upper bound above a declared limit.
 
 For $N$ iterations, the condition runs at most $N+1$ times and the increment at most $N$ times. Nested loops multiply the number of visits. An index test such as \texttt{row < 60000} partitions that domain exactly. Other conditions charge both arms. Short-circuit operators charge both operands. All return expressions are counted at their possible sites, but at most one return statement executes. By induction on this restricted syntax, early exits and skipped operations can only reduce the total. This argument assumes the emitted runtime follows the stated charging rules.
 
@@ -128,7 +128,7 @@ Full lookup & 3 & 329,810,004 & 0 & 70\\
 
 \boxtext{Each strict build at $B-1$ was refused before native compilation. With runtime checks alone, the program wrote the complete stream and then failed. A consumer must check the producer's exit status before accepting its bytes.}
 
-An upper bound can be loose for other programs. The six executions establish tightness on this input. The analysis covers neither the full classifier nor physical time.
+These six executions establish tightness on this input. The next experiment extends the analysis to the full classifier. Physical time remains a separate measurement.
 
 \vfill
 \note{\href{https://github.com/tuanngocfun/VCPs/actions/runs/53009713910}{Recorded follow-up run} \quad / \quad \href{\repo/native/tests/cost.py}{Boundary harness} \quad / \quad \href{\snapshot/bounds}{Output digests and diagnostics}}

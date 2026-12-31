@@ -34,6 +34,41 @@ The [analyzer](../../native/bounds.py) follows an acyclic call graph and counts 
 
 A separate [graph experiment](../../native/scale/graphs.py) uses two calls to the preceding function at each level. At 17 functions it inferred 131,071 calls and the native meter observed 131,071. At 40 functions it inferred 1,099,511,627,775 calls in a median 0.325 ms on an already typed program. That exceeded the declared trillion-tick budget. The four largest cases were analyzed only. The expected count follows directly from the binary tree formula.
 
+## What if we stop as soon as a template cannot win?
+
+All remaining squared differences are nonnegative. Since ties go to the first template, a partial sum at least as large as the winning score eliminates a candidate. Two variants perform that test after every row. The middle variant reads rows in order 13, 14, 12, 15, …, 0, 27. Every launch in this comparison reproduced all 125,440 model bytes and 10,000 predictions from the complete search.
+
+| Host run | Complete scan | Top to bottom | Middle first | Reduction vs complete | Raw numbers |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [53056000771](https://github.com/tuanngocfun/VCPs/actions/runs/53056000771) | 2,820.531 ms | 2,248.224 ms | 2,031.910 ms | 28.0% | [12 trials](hosted-2/pruning.log) · [bounds](hosted-2/pruning.json) · [model runs](hosted-2/trials.log) |
+| [53056412969](https://github.com/tuanngocfun/VCPs/actions/runs/53056412969) | 4,637.412 ms | 3,706.159 ms | 3,299.810 ms | 28.8% | [12 trials](hosted-3/pruning.log) · [bounds](hosted-3/pruning.json) · [model runs](hosted-3/trials.log) |
+| [53056803909](https://github.com/tuanngocfun/VCPs/actions/runs/53056803909) | 4,087.968 ms | 3,911.301 ms | 3,246.158 ms | 20.6% | [12 trials](hosted-4/pruning.log) · [bounds](hosted-4/pruning.json) · [model runs](hosted-4/trials.log) |
+
+Compare medians within each row. Each comparison rebuilt its own complete scan, warmed each program once and measured three rotated rounds. All three also repeated the original four-model experiment. All four hosted prediction CSVs matched byte for byte. Run 53056000771 passed the scaling experiment and failed a separate guest serial check when Linux interrupted a PID marker. [The console fix](../../native/boot/test_serial.py) and both guest boots passed in run 53056412969.
+
+| Distance calculation | Metered ticks | Compiler upper bound |
+| --- | ---: | ---: |
+| Complete | 12,105,765,909 | 12,252,854,391 |
+| Top to bottom | 8,386,194,499 | 12,844,214,391 |
+| Middle first | 6,711,699,333 | 12,844,214,391 |
+
+The middle scan used 44.6% fewer ticks on MNIST. The worst-case upper bound increased by 4.8% because the compiler must allow every row check to run. The measured reduction depends on how soon the pixels distinguish a losing template.
+
+## One coordinate changes the outcome
+
+The [last experiment](../../native/limits/) used the same 12.5-billion-tick cap for every program. This value was chosen between the bounds above. The two artificial streams differ only in the position of one varying pixel. MNIST is the original three-pass stream. Each cell gives actual ticks on success or the exit status and output size on failure.
+
+| Program | Strict build | MNIST | Row 13 | Row 27 |
+| --- | --- | ---: | ---: | ---: |
+| Complete | Accepted | 12,105,765,909 | 12,104,864,311 | 12,104,864,311 |
+| Top to bottom | Refused | 8,386,194,499 | 7,082,311,191 | Exit 70 at 135,112 bytes |
+| Middle first | Refused | 6,711,699,333 | 1,889,414,391 | Exit 70 at 135,112 bytes |
+| Middle first, groups of four | Accepted | 5,035,626,788 | 1,643,213,191 | 9,229,446,391 |
+
+Every complete output had 135,440 expected bytes. After a strict refusal the experiment built the same code with runtime enforcement alone. Both refusals had a concrete example of exhaustion. The output stopped 328 predictions short. Grouping four consecutive columns in the inner loop lowered the conservative bound to 9,394,614,391 ticks and completed all three inputs. The grouped version has only one trial per case here. Its timing is a diagnostic.
+
+[All 12 outcomes](hosted-4/budget.log) · [Output sizes, digests, durations and diagnostics](hosted-4/budget.json) · [Four-column loop](../../native/limits/four.lsh.in)
+
 ## Inspect without retraining
 
 From `leash/` run `python3 -B tools/replay_scale.py` to recompute the archived comparisons. Use `make native-scale` to generate fresh results in `build/scale/`. The original hosted ZIP for the first comparison had SHA-256 `ab7901e2b719389d1945ea39a603fc0e5ffd611d528dca1ecb1870e0ea480a1d`.

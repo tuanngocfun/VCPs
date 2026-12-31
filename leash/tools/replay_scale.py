@@ -223,6 +223,70 @@ def check_pruning(folder, baseline):
     return [arms[k]["measured_work"] for k in order]
 
 
+def synthetic(row):
+    """Reconstruct test digests directly from the single nonzero pixel."""
+    def image(value):
+        data = bytearray(784)
+        data[28 * row + 27] = value
+        return bytes(data)
+
+    stream = hashlib.sha256()
+    for _ in range(3):
+        for count, value in ((16, 0), (5984, 255)):
+            digit_block = b"".join(bytes([d]) + image(value) for d in range(10))
+            for _ in range(count):
+                stream.update(digit_block)
+    for _ in range(TEST):
+        stream.update(image(128))
+    expected = (image(255) + bytes(15 * PIXELS)) * 10 + bytes(TEST)
+    return stream.hexdigest(), expected
+
+
+def check_budget(folder, summary):
+    study = json.loads((folder / "budget.json").read_bytes())
+    base = summary["programs"]["k16"]
+    cap = 12_500_000_000
+    arms = study["programs"]
+    require(study["cap"] == cap and set(arms) == {"full", "rows", "middle", "four"},
+            "wrong budget experiment")
+    reports = json.loads((folder / "pruning.json").read_bytes())
+    # The grouped loop replaces 28 iterations costing four ticks each with
+    # seven costing eleven each. The outer test and early return are unchanged.
+    savings = (28 * 4 - 7 * 11) * 28 * 3_520_000
+    expected_log = []
+    for case, row in (("mnist", None), ("first", 13), ("last", 27)):
+        if row is None:
+            sha, output = summary["streams_sha256"]["3"], base["stdout_sha256"]
+        else:
+            sha, raw = synthetic(row)
+            output = hashlib.sha256(raw).hexdigest()
+        check_fields(study["inputs"][case], case, sha256=sha, expected_sha256=output)
+        for name in ("full", "rows", "middle", "four"):
+            arm = arms[name]
+            key = "middle" if name == "four" else name
+            bound = reports[key]["bound"]["work_bound"] - (savings if name == "four" else 0)
+            check_fields(arm, name, bound=bound, strict_exit=3 if bound > cap else 0)
+            trial = arm["runs"][case]
+            require(math.isfinite(trial["ms"]) and trial["ms"] > 0, "invalid duration")
+            if case == "last" and name in ("rows", "middle"):
+                require(0 < trial["bytes"] < len(raw) and "work budget exhausted" in trial["stderr"],
+                        "expected incomplete output")
+                check_fields(trial, name, exit=70, ticks=None,
+                             sha256=hashlib.sha256(raw[:trial["bytes"]]).hexdigest())
+            else:
+                ticks = trial["ticks"]
+                require(0 < ticks <= min(cap, bound), "meter outside bound")
+                check_fields(trial, name, exit=0, bytes=135440, sha256=output,
+                             stderr=f"LEASH_WORK={ticks}")
+                if case == "mnist" and name in reports:
+                    require(ticks == reports[name]["measured_work"], "different MNIST work")
+            expected_log.append(f"{case:5} {name:6} bound={bound} strict={arm['strict_exit']} "
+                                f"exit={trial['exit']} bytes={trial['bytes']} {trial['stderr']}")
+    require((folder / "budget.log").read_text().splitlines() == expected_log, "budget log mismatch")
+    print(folder.name, "10 complete outputs and 2 expected work-limit exits at 12.5B ticks.")
+    return expected_log
+
+
 def verify(folder, scores, prior, prior_sha):
     report = json.loads((folder / "summary.json").read_bytes())
     check_fields(report, folder.name, schema="leash-scale-1", train=TRAIN, test=TEST,
@@ -258,11 +322,16 @@ def replay():
     scores = {name: score(data, index) for index, name in enumerate(ARMS, 1)}
     report = verify(EVIDENCE, scores, prior, digest)
     ticks = None
-    for name in ("hosted-2", "hosted-3", "local"):
-        folder = EVIDENCE / name
-        if name == "local" and not folder.exists():
+    budget_log = None
+    for run in ("hosted-2", "hosted-3", "hosted-4", "local"):
+        folder = EVIDENCE / run
+        if run == "local" and not folder.exists():
             continue
         other = verify(folder, scores, prior, digest)
+        if run in ("hosted-4", "local"):
+            log = check_budget(folder, other)
+            require(budget_log is None or log == budget_log, "budget outcomes disagree")
+            budget_log = log
         require(other["streams_sha256"] == report["streams_sha256"], "stream mismatch")
         counts = check_pruning(folder, other["programs"]["k16"])
         require(ticks is None or ticks == counts, "pruning work differs across runs")

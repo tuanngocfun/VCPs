@@ -1,0 +1,12 @@
+mnist full   bound=12252854391 strict=0 exit=0 bytes=135440 LEASH_WORK=12105765909
+mnist rows   bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=8386194499
+mnist middle bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=6711699333
+mnist four   bound=9394614391 strict=0 exit=0 bytes=135440 LEASH_WORK=5035626788
+first full   bound=12252854391 strict=0 exit=0 bytes=135440 LEASH_WORK=12104864311
+first rows   bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=7082311191
+first middle bound=12844214391 strict=3 exit=0 bytes=135440 LEASH_WORK=1889414391
+first four   bound=9394614391 strict=0 exit=0 bytes=135440 LEASH_WORK=1643213191
+last  full   bound=12252854391 strict=0 exit=0 bytes=135440 LEASH_WORK=12104864311
+last  rows   bound=12844214391 strict=3 exit=70 bytes=135112 Leash line 67: work budget exhausted
+last  middle bound=12844214391 strict=3 exit=70 bytes=135112 Leash line 67: work budget exhausted
+last  four   bound=9394614391 strict=0 exit=0 bytes=135440 LEASH_WORK=9229446391
