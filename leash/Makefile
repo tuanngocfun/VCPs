@@ -35,6 +35,7 @@ native-test: native build/leash
 	python3 -B native/tests/filters.py --out build/mnist
 native-scale:
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -u native/scale/experiment.py
+	python3 -B -u native/scale/prune.py
 native-mnist: build/leash
 	python3 -B native/mnist/run.py --out build/mnist
 	python3 -B native/mnist/combined.py --out build/mnist

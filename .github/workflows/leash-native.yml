@@ -69,6 +69,7 @@ jobs:
             leash/build/scale/trials.log
             leash/build/scale/summary.json
             leash/build/scale/predictions.csv
+            leash/build/scale/pruning.json
           retention-days: 14
   digits:
     runs-on: ubuntu-24.04

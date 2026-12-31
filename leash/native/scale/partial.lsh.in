@@ -1,0 +1,20 @@
+// An incomplete distance may be returned only once the candidate cannot win.
+fn candidateDistance(id: int, incumbent: int) -> int {
+    let base: int = id * 784;
+    let distance: int = 0;
+    let row: int = 0;
+    while (row < 28) {
+        let first: int = @ROW@ * 28;
+        let col: int = 0;
+        while (col < 28) {
+            let delta: int = image[first + col] - centers[base + first + col];
+            distance = distance + delta * delta;
+            col = col + 1;
+        }
+        if (distance >= incumbent) {
+            return distance;
+        }
+        row = row + 1;
+    }
+    return distance;
+}
