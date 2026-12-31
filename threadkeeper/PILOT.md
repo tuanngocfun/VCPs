@@ -1,5 +1,7 @@
 # A test for recovering an intended idea
 
+**Design note** · The current schedule balances prompts and positions separately but leaves 12 of 36 prompt-by-position cells without an excerpt in each of 100 checked seeds. This timed design needs revision and a matching scorer before data collection. See the separate [A/B/C rehearsal](abc/README.md) for a different question.
+
 **Status** — Proposed feasibility study. The examples are fictional. No participants, outcomes or endorsements are represented here.
 
 ## The unresolved question

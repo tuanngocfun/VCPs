@@ -1,5 +1,7 @@
 # Threadkeeper
 
+**New study proposal** · [Vietnamese A/B/C rehearsal](abc/README.md) compares no displayed cue, a fixed AI suggestion and the speaker’s own mark. It has its own allocation and export format.
+
 **Can six of your own words bring back the thought you hadn’t said yet?**
 
 A student is explaining a seed library. Someone interrupts. The student remembers the topic, but loses the idea that borrowers could return seeds from their first harvest. A suggestion about building a rooftop garden might keep the conversation moving while displacing the student’s original idea.

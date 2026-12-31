@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src __CSS__; script-src __JS__; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Threadkeeper · Giữ mạch suy nghĩ</title>
+<style>__STYLE__</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true">
+<rect width="44" height="44" rx="14" fill="#194c43"/><path d="M7 29Q13 29 14 22C16 5 31 11 25 20C19 29 15 12 25 14C34 15 26 28 37 28" fill="none" stroke="#f4eeac" stroke-width="3.2" stroke-linecap="round"/></svg>Threadkeeper</div>
+<button type="button" id="erase" class="quiet" hidden>Xóa phiên</button></header>
+<main>
+<div class="status"><span id="tag">Bản thử tại bàn</span><span id="count">3 lượt</span></div>
+<section id="setup">
+<h1 tabindex="-1">Mình đang nói đến đâu nhỉ?</h1>
+<p class="lead">Chọn một ý riêng. Nghỉ một lát. Khi quay lại, bạn có còn muốn nói đúng điều mình định nói?</p>
+<ol class="steps"><li>Chuẩn bị giấy và bút. Chỉ dùng chuyện giả định.</li><li>Giữ kín ý định trên giấy. Ứng dụng chỉ nhận một dấu nhắc ngắn.</li><li>Bạn có thể đổi ý, bỏ qua câu hỏi hoặc xóa cả phiên bất kỳ lúc nào.</li></ol>
+<div class="pair"><div><label for="design">Cách thử</label><select id="design">
+<option value="practice">Tập thử A/B/C</option>
+<option value="parallel">Ba nhóm riêng</option></select></div>
+<div><label for="order">Số thẻ đã rút</label><select id="order"></select></div></div>
+<p id="plan" class="hint"></p>
+<button id="begin">Bắt đầu thử</button>
+</section>
+<section id="prepare" hidden>
+<h1 tabindex="-1">Bạn định nói tiếp điều gì?</h1>
+<blockquote id="prompt"></blockquote>
+<p>Viết lên giấy một ý tiếp theo thật cụ thể và che lại. Giữ kín ý đó cho đến lúc đối chiếu.</p>
+<label for="selfcue">Dấu nhắc riêng</label>
+<input type="text" id="selfcue" dir="auto" autocomplete="off" autocapitalize="off" maxlength="40" spellcheck="false" aria-describedby="inputHelp">
+<p class="hint" id="inputHelp">Một từ hoặc ký hiệu, tối đa 40 ký tự. Không viết nguyên câu, tên thật hay thông tin riêng tư. Dấu nhắc có thể sẽ không hiện lại.</p>
+<button id="pause" disabled>Tạm ngắt mạch suy nghĩ</button>
+</section>
+<section id="breaktime" hidden>
+<h1 tabindex="-1">Chọn số lớn hơn</h1>
+<p class="lead" id="time" role="timer"></p>
+<p>Tiếp tục theo nhịp của bạn cho đến lúc hết giờ. Không tính điểm.</p>
+<div class="pair numbers"><button id="left"></button><button id="right"></button></div>
+<button id="practiceSkip" class="quiet">Bỏ qua khi tập thử</button>
+<p class="hint">Nếu bỏ qua, phiên này sẽ được đánh dấu là tập thử.</p>
+</section>
+<section id="ready" hidden>
+<h1 tabindex="-1">Quay lại câu chuyện</h1>
+<p>Giữ giấy úp xuống. Sau khi bấm nút, hãy nói một ý trọn vẹn theo cách của bạn. Khi nói xong, bấm “Đã nói xong”. Không có giới hạn thời gian.</p>
+<button id="resume">Sẵn sàng nói tiếp</button>
+</section>
+<section id="return" hidden>
+<h1 tabindex="-1">Mời bạn nói tiếp</h1>
+<p class="eyebrow" id="condition"></p>
+<blockquote id="reminder" dir="auto"></blockquote>
+<p>Bạn có thể giữ ý cũ hoặc tự chọn hướng khác. Chưa mở giấy lúc này.</p>
+<div class="actions"><button id="finish">Đã nói xong</button><button id="lost" class="quiet">Chưa nhớ ra</button></div>
+</section>
+<section id="review" hidden>
+<h1 tabindex="-1">Đối chiếu với ý ban đầu</h1>
+<p>Bây giờ bạn có thể mở giấy. Chỉ bạn cần biết nội dung.</p>
+<label for="match">Bạn vừa nói được điều mình định nói chứ?</label>
+<select id="match">
+<option value="">Chọn một câu trả lời</option>
+<option value="same">Đúng ý ban đầu</option><option value="partial">Đúng một phần</option>
+<option value="different">Lệch ý ngoài ý muốn</option><option value="changed">Tôi chủ động đổi ý</option>
+<option value="unsure">Tôi không chắc</option><option value="pass">Tôi không muốn trả lời</option>
+<option value="missing" disabled>Chưa nhớ ra</option>
+</select>
+<label for="agency">Bạn cảm thấy mình làm chủ hướng suy nghĩ đến mức nào?</label>
+<select id="agency"><option value="">Chọn một mức</option>
+<option value="1">1 · Hoàn toàn không</option><option value="2">2 · Ít</option><option value="3">3 · Vừa phải</option><option value="4">4 · Nhiều</option><option value="5">5 · Hoàn toàn</option><option value="pass">Tôi không muốn trả lời</option></select>
+<button id="next" disabled>Tiếp tục</button>
+</section>
+<section id="done" hidden>
+<h1 tabindex="-1">Bạn đã hoàn thành ba lượt</h1>
+<p id="note" class="hint"></p>
+<ol id="results"></ol>
+<p>Ba lượt không đủ để kết luận cách nào tốt hơn. Thời gian tính từ khi mở màn hình nói tiếp đến lúc bấm nút, gồm cả đọc và nói.</p>
+<button id="export">Tải số liệu về máy</button>
+<p class="hint">Tệp JSON chỉ gồm mã thẻ, điều kiện, chủ đề, thời gian, trạng thái tập thử và các lựa chọn. Xóa phiên không xóa tệp đã tải.</p>
+</section>
+</main>
+<footer>Chạy ngoại tuyến · Không thu âm · Không gửi dữ liệu<br>Đây là bản thử kỹ thuật. Không dùng khi lái xe.</footer>
+<script>__SCRIPT__</script>
+</body></html>

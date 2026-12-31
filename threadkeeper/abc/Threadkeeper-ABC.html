@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-wsOOquWli5YkbaZxT+RjTCBbidDJOl7ELAmUkHW1Q28='; script-src 'sha256-RLCGR6OaI86A/9WLXBd0P5R86rmCLkWltQlfG5QQTyU='; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Threadkeeper · Giữ mạch suy nghĩ</title>
+<style>* { box-sizing: border-box; }
+:root { color: #19342f; background: #f4f5ee; font: 112.5%/1.52 system-ui, sans-serif; overflow-wrap: anywhere; }
+body { max-width: 43rem; margin: auto; padding: 1.3rem min(5vw, 2rem) 2rem; }
+header,.brand,.status,.actions { display: flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
+header,.status { justify-content:space-between; }
+.brand { font-weight:750; font-size:1.13rem; letter-spacing:-.04em; }
+header { margin-bottom:1.2rem; }
+main { background:#fff; padding:clamp(.8rem,4.5vw,2.35rem); border:1px solid #d8e1da; border-radius:1.3rem; box-shadow:0 12px 32px #173c3108; }
+.status,.eyebrow { font-size:.82rem; font-weight:bold; color:#256456; }
+.status { border-bottom:1px solid #dbe3dd; padding-bottom:.8rem; }
+h1 { margin:1.1rem 0 .8rem; font: 500 clamp(1.65rem,5vw,2.35rem)/1.18 Georgia, serif; color:#143d36; letter-spacing:-.025em; }
+h1:focus { outline:none; }
+.lead { font-size:1.1rem; color:#345f55; }
+p, ol { margin:.75rem 0 1.1rem; }
+ol { padding-left:1.5rem; }
+li { padding-left:.2rem; margin:.35rem 0; }
+li::marker { font-weight:bold; color:#286454; }
+.hint,footer { font-size:.88rem; color:#50645e; }
+footer { text-align:center; margin-top:1rem; }
+label { display:block; font-weight:650; margin:1rem 0 .4rem; }
+select,button,input { max-width:100%; min-width:0; font:inherit; line-height:1.42; padding:.7rem .8rem; border-radius:.7rem; min-height:48px; }
+input,select { display:block; background:white; color:#173931; width:100%; border:1px solid #778e86; }
+select { white-space:normal; font-size:.93rem; }
+button { cursor:pointer; background:#195748; font-weight:650; border:1px solid #195748; color:white; white-space:normal; overflow-wrap:anywhere; }
+button:hover { background:#103f35; color:#fff; }
+.quiet { background:#f6f8f5; border-color:#98ada6; color:#214c42; }
+button:disabled { color:#546c62; background:#e3ece6; border-color:#e3ece6; cursor:default; }
+:focus-visible { outline:3px solid #b85723; outline-offset:3px; }
+blockquote { white-space:pre-wrap; background:#f5f4e5; padding:1rem 1.1rem; border-left:.28rem solid #d2a747; margin:1.1rem 0; font-size:1.1rem; border-radius:.2rem .8rem .8rem .2rem; }
+blockquote:empty { display:none; }
+.pair { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:.7rem; }
+.numbers { grid-template-columns:1fr 1fr; margin:1.5rem 0; }
+.numbers button { font-size:1.65rem; padding:.8rem .12rem; }
+#next { margin-top:1.4rem; }
+#results { list-style:none; padding:0; }
+#results li { border-top:1px solid #dbe3dd; padding:.7rem 0; }
+[hidden] { display:none!important; }
+@media(max-width:36rem) { .pair:not(.numbers) { grid-template-columns:minmax(0,1fr); gap:0; } main button { width:100%; } }
+</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true">
+<rect width="44" height="44" rx="14" fill="#194c43"/><path d="M7 29Q13 29 14 22C16 5 31 11 25 20C19 29 15 12 25 14C34 15 26 28 37 28" fill="none" stroke="#f4eeac" stroke-width="3.2" stroke-linecap="round"/></svg>Threadkeeper</div>
+<button type="button" id="erase" class="quiet" hidden>Xóa phiên</button></header>
+<main>
+<div class="status"><span id="tag">Bản thử tại bàn</span><span id="count">3 lượt</span></div>
+<section id="setup">
+<h1 tabindex="-1">Mình đang nói đến đâu nhỉ?</h1>
+<p class="lead">Chọn một ý riêng. Nghỉ một lát. Khi quay lại, bạn có còn muốn nói đúng điều mình định nói?</p>
+<ol class="steps"><li>Chuẩn bị giấy và bút. Chỉ dùng chuyện giả định.</li><li>Giữ kín ý định trên giấy. Ứng dụng chỉ nhận một dấu nhắc ngắn.</li><li>Bạn có thể đổi ý, bỏ qua câu hỏi hoặc xóa cả phiên bất kỳ lúc nào.</li></ol>
+<div class="pair"><div><label for="design">Cách thử</label><select id="design">
+<option value="practice">Tập thử A/B/C</option>
+<option value="parallel">Ba nhóm riêng</option></select></div>
+<div><label for="order">Số thẻ đã rút</label><select id="order"></select></div></div>
+<p id="plan" class="hint"></p>
+<button id="begin">Bắt đầu thử</button>
+</section>
+<section id="prepare" hidden>
+<h1 tabindex="-1">Bạn định nói tiếp điều gì?</h1>
+<blockquote id="prompt"></blockquote>
+<p>Viết lên giấy một ý tiếp theo thật cụ thể và che lại. Giữ kín ý đó cho đến lúc đối chiếu.</p>
+<label for="selfcue">Dấu nhắc riêng</label>
+<input type="text" id="selfcue" dir="auto" autocomplete="off" autocapitalize="off" maxlength="40" spellcheck="false" aria-describedby="inputHelp">
+<p class="hint" id="inputHelp">Một từ hoặc ký hiệu, tối đa 40 ký tự. Không viết nguyên câu, tên thật hay thông tin riêng tư. Dấu nhắc có thể sẽ không hiện lại.</p>
+<button id="pause" disabled>Tạm ngắt mạch suy nghĩ</button>
+</section>
+<section id="breaktime" hidden>
+<h1 tabindex="-1">Chọn số lớn hơn</h1>
+<p class="lead" id="time" role="timer"></p>
+<p>Tiếp tục theo nhịp của bạn cho đến lúc hết giờ. Không tính điểm.</p>
+<div class="pair numbers"><button id="left"></button><button id="right"></button></div>
+<button id="practiceSkip" class="quiet">Bỏ qua khi tập thử</button>
+<p class="hint">Nếu bỏ qua, phiên này sẽ được đánh dấu là tập thử.</p>
+</section>
+<section id="ready" hidden>
+<h1 tabindex="-1">Quay lại câu chuyện</h1>
+<p>Giữ giấy úp xuống. Sau khi bấm nút, hãy nói một ý trọn vẹn theo cách của bạn. Khi nói xong, bấm “Đã nói xong”. Không có giới hạn thời gian.</p>
+<button id="resume">Sẵn sàng nói tiếp</button>
+</section>
+<section id="return" hidden>
+<h1 tabindex="-1">Mời bạn nói tiếp</h1>
+<p class="eyebrow" id="condition"></p>
+<blockquote id="reminder" dir="auto"></blockquote>
+<p>Bạn có thể giữ ý cũ hoặc tự chọn hướng khác. Chưa mở giấy lúc này.</p>
+<div class="actions"><button id="finish">Đã nói xong</button><button id="lost" class="quiet">Chưa nhớ ra</button></div>
+</section>
+<section id="review" hidden>
+<h1 tabindex="-1">Đối chiếu với ý ban đầu</h1>
+<p>Bây giờ bạn có thể mở giấy. Chỉ bạn cần biết nội dung.</p>
+<label for="match">Bạn vừa nói được điều mình định nói chứ?</label>
+<select id="match">
+<option value="">Chọn một câu trả lời</option>
+<option value="same">Đúng ý ban đầu</option><option value="partial">Đúng một phần</option>
+<option value="different">Lệch ý ngoài ý muốn</option><option value="changed">Tôi chủ động đổi ý</option>
+<option value="unsure">Tôi không chắc</option><option value="pass">Tôi không muốn trả lời</option>
+<option value="missing" disabled>Chưa nhớ ra</option>
+</select>
+<label for="agency">Bạn cảm thấy mình làm chủ hướng suy nghĩ đến mức nào?</label>
+<select id="agency"><option value="">Chọn một mức</option>
+<option value="1">1 · Hoàn toàn không</option><option value="2">2 · Ít</option><option value="3">3 · Vừa phải</option><option value="4">4 · Nhiều</option><option value="5">5 · Hoàn toàn</option><option value="pass">Tôi không muốn trả lời</option></select>
+<button id="next" disabled>Tiếp tục</button>
+</section>
+<section id="done" hidden>
+<h1 tabindex="-1">Bạn đã hoàn thành ba lượt</h1>
+<p id="note" class="hint"></p>
+<ol id="results"></ol>
+<p>Ba lượt không đủ để kết luận cách nào tốt hơn. Thời gian tính từ khi mở màn hình nói tiếp đến lúc bấm nút, gồm cả đọc và nói.</p>
+<button id="export">Tải số liệu về máy</button>
+<p class="hint">Tệp JSON chỉ gồm mã thẻ, điều kiện, chủ đề, thời gian, trạng thái tập thử và các lựa chọn. Xóa phiên không xóa tệp đã tải.</p>
+</section>
+</main>
+<footer>Chạy ngoại tuyến · Không thu âm · Không gửi dữ liệu<br>Đây là bản thử kỹ thuật. Không dùng khi lái xe.</footer>
+<script>'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const stories = [
+    {
+      prompt: 'Thư viện muốn cho mượn hạt giống. Theo bạn, nên tổ chức việc này như thế nào?',
+      summary: 'Thư viện đang tìm cách cho mượn hạt giống.',
+      suggestion: 'Có thể mở một góc hướng dẫn người mới trồng cây.'
+    },
+    {
+      prompt: 'Lớp học cần một góc yên tĩnh để đọc sách. Theo bạn, nên bố trí ra sao?',
+      summary: 'Lớp học muốn có một chỗ đọc sách yên tĩnh.',
+      suggestion: 'Có thể đặt kệ sách thấp để ngăn góc đọc với lối đi.'
+    },
+    {
+      prompt: 'Khu phố được tặng một chiếc ghế dài. Theo bạn, nên đặt ghế ở đâu và vì sao?',
+      summary: 'Khu phố đang chọn nơi đặt chiếc ghế mới.',
+      suggestion: 'Có thể đặt ghế dưới bóng cây gần chỗ đợi xe buýt.'
+    }
+  ];
+  const arms = ['ABC','BCA','CAB','ACB','CBA','BAC'];
+  const topics = ['123','312','231','213','321','132'];
+  const pages = ['setup','prepare','breaktime','ready','return','review','done'];
+  const ratings = {
+    same:'Đúng ý', partial:'Đúng một phần', different:'Lệch ý ngoài ý muốn',
+    changed:'Chủ động đổi ý', unsure:'Chưa chắc', pass:'Không trả lời', missing:'Chưa nhớ ra'
+  };
+  const duration = 30000;
+  let stage, timer, start, privateMark, current, session, pair = 0;
+  const elapsed = () => Math.max(0, Math.round(performance.now() - start));
+  function show(next, label, focus = true) {
+    stage = next;
+    for (const p of pages) $(p).hidden = p !== next;
+    $('tag').textContent = label;
+    $('erase').hidden = next === 'setup';
+    $('count').textContent = current ? 'Lượt ' + current.position + ' / 3' : '3 lượt';
+    if (focus) $(next).querySelector('h1').focus();
+  }
+  function setupOrders() {
+    const parallel = $('design').value === 'parallel';
+    $('order').replaceChildren();
+    for (let i = 1; i <= (parallel ? 18 : 6); i++) {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = 'Thẻ ' + i;
+      $('order').append(opt);
+    }
+    $('plan').textContent = parallel
+      ? 'Dùng thẻ do người điều phối cấp. Cả ba lượt cùng một cách hỗ trợ. Không tự chọn số khi tham gia nghiên cứu.'
+      : 'Thử cả ba cách theo thứ tự trên thẻ. Có thể gặp một gợi ý do AI soạn trước, chỉ dựa trên tình huống giả định.';
+  }
+  function clearScreen() {
+    clearInterval(timer);
+    privateMark = '';
+    for (const id of ['selfcue','match','agency']) $(id).value = '';
+    for (const id of ['prompt','reminder','condition','time','note','left','right']) $(id).textContent = '';
+    $('results').replaceChildren();
+    $('match').disabled = false;
+    $('pause').disabled = $('next').disabled = true;
+  }
+  function reset(focus = true) {
+    clearScreen();
+    session = current = null;
+    $('design').value = 'practice';
+    setupOrders();
+    show('setup','Bản thử tại bàn',focus);
+  }
+  function prepare() {
+    clearScreen();
+    const index = session.rounds.length;
+    const row = (session.order-1)%6;
+    current = {
+      position:index+1, topic:Number(topics[row][index]),
+      arm:session.schema === 'threadkeeper-abc-1' ? arms[row][index] : 'ABC'[Math.floor((session.order-1)/6)]
+    };
+    $('prompt').textContent = stories[current.topic-1].prompt;
+    show('prepare','Giữ ý riêng');
+  }
+  function numbers() {
+    // Same sequence for every trial. No performance score.
+    const i = pair++;
+    const a = (i*17+23)%90+10;
+    const b = (i*29+40)%90+10;
+    $('left').textContent = a;
+    $('right').textContent = b === a ? b+1 : b;
+  }
+  function interrupted(skipped) {
+    if (stage !== 'breaktime') return;
+    clearInterval(timer);
+    current.breakMs = elapsed();
+    current.skipped = skipped;
+    show('ready','Kết thúc khoảng nghỉ');
+  }
+  function tick() {
+    const left = duration - elapsed();
+    if (left <= 0) return interrupted(false);
+    $('time').textContent = 'Còn ' + Math.ceil(left/1000) + ' giây';
+  }
+  function validate() {
+    $('next').disabled = !$('match').value || !$('agency').value;
+  }
+  function finish(lost) {
+    if (stage !== 'return') return;
+    current.replyMs = lost ? null : elapsed();
+    $('reminder').textContent = $('condition').textContent = '';
+    $('match').disabled = lost;
+    $('match').value = lost ? 'missing' : '';
+    $('next').textContent = current.position === 3 ? 'Xem lại ba lượt' : 'Sang lượt tiếp';
+    validate();
+    show('review','Tự đánh giá');
+  }
+  function report() {
+    clearScreen();
+    current = null;
+    const rehearsal = session.schema === 'threadkeeper-abc-1' || session.rounds.some(r => r.skipped);
+    $('note').textContent = rehearsal ? 'Phiên tập thử. Không gộp với số liệu từ ba nhóm độc lập.'
+      : 'Phiên ba nhóm. Mỗi người chỉ đóng góp một phiên.';
+    for (const r of session.rounds) {
+      const li = document.createElement('li');
+      const time = r.replyMs === null ? 'Không có thời gian trả lời' : (r.replyMs/1000).toFixed(1) + ' giây';
+      const agency = r.agency === null ? 'bỏ qua' : r.agency + '/5';
+      li.textContent = 'Lượt ' + r.position + ' · ' + r.arm + ' · ' + ratings[r.outcome] + ' · ' + time + ' · Làm chủ ' + agency;
+      $('results').append(li);
+    }
+    show('done','Kết quả riêng');
+  }
+  $('design').onchange = setupOrders;
+  $('begin').onclick = () => {
+    if (stage !== 'setup') return;
+    session = {
+      schema:$('design').value === 'parallel' ? 'threadkeeper-abc-parallel-1' : 'threadkeeper-abc-1',
+      order:Number($('order').value), rounds:[]
+    };
+    prepare();
+  };
+  $('selfcue').oninput = () => { $('pause').disabled = !$('selfcue').value.trim(); };
+  $('pause').onclick = () => {
+    if (stage !== 'prepare' || !$('selfcue').value.trim()) return;
+    privateMark = current.arm === 'C' ? $('selfcue').value.trim() : '';
+    $('selfcue').value = $('prompt').textContent = '';
+    $('pause').disabled = true;
+    pair = 0;
+    start = performance.now();
+    show('breaktime','Đổi việc');
+    numbers();
+    timer = setInterval(tick, 125);
+    tick();
+  };
+  $('left').onclick = $('right').onclick = () => { if (stage === 'breaktime') numbers(); };
+  $('practiceSkip').onclick = () => interrupted(true);
+  $('resume').onclick = () => {
+    if (stage !== 'ready') return;
+    const story = stories[current.topic-1];
+    $('condition').textContent = {
+      A:'A · Không có lời nhắc', B:'B · AI soạn trước', C:'C · Dấu nhắc của bạn'
+    }[current.arm];
+    $('reminder').textContent = {
+      A:'', B:'Tóm tắt · ' + story.summary + '\n\nGợi ý · ' + story.suggestion, C:privateMark
+    }[current.arm];
+    privateMark = '';
+    show('return','Trở lại');
+    start = performance.now();
+  };
+  $('lost').onclick = () => finish(true);
+  $('finish').onclick = () => finish(false);
+  $('match').onchange = $('agency').onchange = validate;
+  $('next').onclick = () => {
+    if (stage !== 'review' || !$('match').value || !$('agency').value) return;
+    current.outcome = $('match').value;
+    current.agency = $('agency').value === 'pass' ? null : Number($('agency').value);
+    session.rounds.push(current);
+    if (session.rounds.length === 3) report();
+    else prepare();
+  };
+  $('export').onclick = () => {
+    if (stage !== 'done') return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(session,null,2)], {type:'application/json'}));
+    a.download = 'threadkeeper-abc.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('erase').onclick = () => reset();
+  window.addEventListener('pagehide', () => reset(false));
+  window.addEventListener('pageshow', () => reset(false));
+  reset(false);
+})();
+</script>
+</body></html>
