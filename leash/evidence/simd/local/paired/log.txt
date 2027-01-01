@@ -1,0 +1,47 @@
+{"cpu": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz", "kernel": "6.8.0-149-generic", "arch": "x86_64", "affinity_count": 1, "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0", "python": "3.12.3", "libc": ["glibc", "2.39"]}
+64 edge checks matched
+matched wc/tiny bytes=12 ticks=8202
+matched wc/medium bytes=21 ticks=8388618
+matched wc/large bytes=23 ticks=67108874
+matched rle/long bytes=17408 ticks=6326275
+matched rle/alternating bytes=4194304 ticks=14680067
+matched rle/random bytes=4177828 ticks=14647115
+matched hist/zeros bytes=518 ticks=12583685
+matched hist/uniform bytes=1536 ticks=12583685
+matched matmul/dense bytes=196608 ticks=51643658
+matched stencil/smooth bytes=65536 ticks=17385800
+matched chase/l1 bytes=13 ticks=16795661
+matched chase/blocked bytes=16 ticks=26217484
+matched chase/wide bytes=16 ticks=26217484
+matched fib/26 bytes=7 ticks=785674
+matched fib/33 bytes=8 ticks=22811550
+matched sort/ordered bytes=524288 ticks=42467436
+matched sort/random bytes=524288 ticks=42467436
+matched sort/few bytes=524288 ticks=42467436
+matched centroid/train-test bytes=17840 ticks=589418965
+matched classify/predict bytes=1000 ticks=215852368
+wc/tiny              before=0.672ms after=0.686ms speedup=0.979x wins=3/8 unclear
+wc/medium            before=5.497ms after=5.474ms speedup=1.004x wins=7/8 unclear
+wc/large             before=39.703ms after=39.558ms speedup=1.004x wins=7/8 unclear
+rle/long             before=7.133ms after=7.223ms speedup=0.988x wins=4/8 unclear
+rle/alternating      before=20.517ms after=20.312ms speedup=1.010x wins=4/8 unclear
+rle/random           before=20.039ms after=20.091ms speedup=0.997x wins=3/8 unclear
+hist/zeros           before=13.685ms after=13.712ms speedup=0.998x wins=1/8 unclear
+hist/uniform         before=13.528ms after=13.523ms speedup=1.000x wins=4/8 unclear
+matmul/dense         before=14.185ms after=4.685ms speedup=3.028x wins=8/8 faster
+stencil/smooth       before=12.465ms after=11.737ms speedup=1.062x wins=8/8 faster
+chase/l1             before=8.450ms after=8.425ms speedup=1.003x wins=5/8 unclear
+chase/blocked        before=31.757ms after=23.101ms speedup=1.375x wins=8/8 faster
+chase/wide           before=140.625ms after=98.853ms speedup=1.423x wins=8/8 faster
+fib/26               before=1.954ms after=1.942ms speedup=1.007x wins=4/8 unclear
+fib/33               before=36.479ms after=36.398ms speedup=1.002x wins=5/8 unclear
+sort/ordered         before=22.110ms after=19.739ms speedup=1.120x wins=7/8 faster
+sort/random          before=42.337ms after=39.879ms speedup=1.062x wins=8/8 faster
+sort/few             before=27.592ms after=25.294ms speedup=1.091x wins=8/8 faster
+centroid/train-test  before=203.022ms after=160.683ms speedup=1.263x wins=8/8 faster
+classify/predict     before=61.429ms after=23.883ms speedup=2.572x wins=8/8 faster
+Program-balanced speedup 1.3041x, {'faster': 9, 'slower': 0, 'unclear': 11}
+Locked versus default I/O using the new compiler
+wc/large             locked=55.544ms after=39.829ms speedup=1.395x wins=8/8 faster
+rle/alternating      locked=26.902ms after=20.160ms speedup=1.334x wins=8/8 faster
+centroid/train-test  locked=236.208ms after=162.235ms speedup=1.456x wins=8/8 faster

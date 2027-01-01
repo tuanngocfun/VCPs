@@ -16,7 +16,7 @@ def exercise(page, folder):
     for host in ("local", "hosted"):
         page.locator("#host").select_option(host)
         assert page.locator("#rows > tr").count() == 20
-        root = Path("evidence/fast") / host
+        root = Path("evidence/simd") / host
         page.locator("#peer").select_option("before")
         button.click()
         with (root / "paired" / "trials.csv").open() as f:
@@ -24,6 +24,11 @@ def exercise(page, folder):
         for i, lang in enumerate(("before", "after")):
             values = [f'{int(r["wall_ns"])/1e6:,.3f}' for r in paired if r["language"] == lang]
             assert page.locator(".raw tbody tr").nth(i).locator("td").all_text_contents()[1:] == values
+        with (root.parent / "controls.csv").open() as f:
+            controls = [r for r in csv.DictReader(f) if r["host"] == host and r["case"] == key]
+        assert len(controls) == 4
+        assert page.locator(".variant b").all_text_contents() == [
+            f'{float(r["median_ms"]):,.3f} ms' for r in controls]
         if host == "local":
             page.screenshot(path=folder / "speedup.png", full_page=True)
         button.click()
@@ -54,6 +59,12 @@ def exercise(page, folder):
             assert page.locator(".raw tbody tr").count() == 4
             first.click()
     page.set_viewport_size({"width": 390, "height": 844})
+    page.locator("#peer").select_option("before")
+    button.click()
+    assert page.locator(".variant").count() == 4
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=folder / "speedup-mobile.png", full_page=True)
+    button.click()
     page.locator("#peer").select_option("lua")
     page.locator("#rows button").first.click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

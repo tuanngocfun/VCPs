@@ -1,0 +1,23 @@
+{"cpu": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz", "kernel": "6.8.0-149-generic", "arch": "x86_64", "affinity_count": 1, "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0", "python": "3.12.3", "libc": ["glibc", "2.39"], "cpu_features": {"sse2": true, "sse4_1": true, "avx": true, "avx2": true, "avx512f": true}, "objdump": "GNU objdump (GNU Binutils for Ubuntu) 2.42", "size": "GNU size (GNU Binutils for Ubuntu) 2.42"}
+matched matmul/dense bytes=196608 ticks=51643658
+matched stencil/smooth bytes=65536 ticks=17385800
+matched centroid/train-test bytes=17840 ticks=589418965
+matched classify/predict bytes=1000 ticks=215852368
+Wall medians in ms, static BSS bytes and selected packed instructions in the executable
+Speedup = control median / default median. Wins compare default against control.
+matmul/dense         plain     16.976ms BSS=1572944 packed=0 speedup=2.709x wins=8/8 faster
+matmul/dense         simd      16.679ms BSS=1572944 packed=0 speedup=2.662x wins=8/8 faster
+matmul/dense         compact    4.903ms BSS=524368 packed=4 speedup=0.782x wins=3/8 unclear
+matmul/dense         default    6.266ms BSS=524368 packed=4
+stencil/smooth       plain     13.536ms BSS=1065104 packed=0 speedup=1.074x wins=8/8 faster
+stencil/smooth       simd      13.421ms BSS=1065104 packed=0 speedup=1.065x wins=8/8 faster
+stencil/smooth       compact   12.797ms BSS=266360 packed=30 speedup=1.015x wins=5/8 unclear
+stencil/smooth       default   12.606ms BSS=266360 packed=30
+centroid/train-test  plain    207.004ms BSS=69152 packed=6 speedup=1.297x wins=8/8 faster
+centroid/train-test  simd     178.483ms BSS=69184 packed=12 speedup=1.118x wins=7/8 faster
+centroid/train-test  compact  227.856ms BSS=64448 packed=10 speedup=1.427x wins=8/8 faster
+centroid/train-test  default  159.631ms BSS=64480 packed=16
+classify/predict     plain     59.192ms BSS=1009872 packed=0 speedup=2.568x wins=8/8 faster
+classify/predict     simd      35.495ms BSS=1009904 packed=8 speedup=1.540x wins=8/8 faster
+classify/predict     compact   64.110ms BSS=252528 packed=0 speedup=2.782x wins=8/8 faster
+classify/predict     default   23.045ms BSS=252528 packed=8

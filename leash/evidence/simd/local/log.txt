@@ -1,0 +1,32 @@
+{"cpu": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz", "kernel": "6.8.0-149-generic", "arch": "x86_64", "affinity_count": 1, "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0", "rust": "rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)", "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio", "python": "3.12.3", "libc": ["glibc", "2.39"], "flags": {"c": ["gcc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror"], "rust": ["rustc", "--edition=2021", "-Copt-level=2", "-Cdebuginfo=0", "-Ccodegen-units=1"], "lua": ["lua5.4", "SOURCE"], "leash": ["python3", "-B", "native/leashc.py", "build", "SOURCE", "-o", "OUTPUT"]}}
+built wc on all four, static bound=None
+built rle on all four, static bound=None
+built hist on all four, static bound=None
+built matmul on all four, static bound=51643658
+built stencil on all four, static bound=17385800
+built chase on all four, static bound=26235920
+built fib on all four, static bound=None
+built sort on all four, static bound=None
+built centroid on all four, static bound=589552733
+built classify on all four, static bound=534957206
+128 edge checks matched output and exit status
+wc/tiny            leash=0.678ms c=0.736ms rust=0.902ms lua=1.175ms  matched=12 bytes ticks=8202
+wc/medium          leash=5.553ms c=2.708ms rust=3.469ms lua=59.136ms  matched=21 bytes ticks=8388618
+wc/large           leash=39.686ms c=17.194ms rust=21.921ms lua=467.139ms  matched=23 bytes ticks=67108874
+rle/long           leash=7.145ms c=2.371ms rust=2.979ms lua=101.965ms  matched=17408 bytes ticks=6326275
+rle/alternating    leash=20.231ms c=5.679ms rust=20.200ms lua=283.650ms  matched=4194304 bytes ticks=14680067
+rle/random         leash=20.243ms c=5.695ms rust=20.129ms lua=302.608ms  matched=4177828 bytes ticks=14647115
+hist/zeros         leash=14.053ms c=11.599ms rust=11.587ms lua=220.435ms  matched=518 bytes ticks=12583685
+hist/uniform       leash=13.571ms c=3.510ms rust=3.639ms lua=187.369ms  matched=1536 bytes ticks=12583685
+matmul/dense       leash=4.738ms c=14.498ms rust=12.303ms lua=350.864ms  matched=196608 bytes ticks=51643658
+stencil/smooth     leash=11.750ms c=8.034ms rust=14.579ms lua=256.097ms  matched=65536 bytes ticks=17385800
+chase/l1           leash=8.465ms c=8.404ms rust=8.620ms lua=76.929ms  matched=13 bytes ticks=16795661
+chase/blocked      leash=22.767ms c=20.354ms rust=21.593ms lua=218.669ms  matched=16 bytes ticks=26217484
+chase/wide         leash=98.714ms c=116.153ms rust=117.978ms lua=324.636ms  matched=16 bytes ticks=26217484
+fib/26             leash=1.951ms c=0.987ms rust=1.316ms lua=10.697ms  matched=7 bytes ticks=785674
+fib/33             leash=36.704ms c=8.827ms rust=12.462ms lua=279.413ms  matched=8 bytes ticks=22811550
+sort/ordered       leash=19.762ms c=11.224ms rust=13.116ms lua=233.503ms  matched=524288 bytes ticks=42467436
+sort/random        leash=39.319ms c=32.767ms rust=34.190ms lua=287.087ms  matched=524288 bytes ticks=42467436
+sort/few           leash=25.000ms c=18.293ms rust=19.968ms lua=247.778ms  matched=524288 bytes ticks=42467436
+centroid/train-test leash=157.161ms c=79.531ms rust=71.889ms lua=2439.863ms  matched=17840 bytes ticks=589418965
+classify/predict   leash=22.968ms c=46.062ms rust=36.425ms lua=1384.153ms  matched=1000 bytes ticks=215852368

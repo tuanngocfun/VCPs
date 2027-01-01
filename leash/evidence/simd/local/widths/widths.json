@@ -1,0 +1,73 @@
+{
+  "environment": {
+    "cpu": "Intel(R) Xeon(R) Silver 4316 CPU @ 2.30GHz",
+    "kernel": "6.8.0-149-generic",
+    "arch": "x86_64",
+    "affinity_count": 1,
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust": "rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)",
+    "lua": "Lua 5.4.6  Copyright (C) 1994-2023 Lua.org, PUC-Rio",
+    "python": "3.12.3",
+    "libc": [
+      "glibc",
+      "2.39"
+    ],
+    "flags": {
+      "c": [
+        "gcc",
+        "-std=c11",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror"
+      ],
+      "rust": [
+        "rustc",
+        "--edition=2021",
+        "-Copt-level=2",
+        "-Cdebuginfo=0",
+        "-Ccodegen-units=1"
+      ],
+      "lua": [
+        "lua5.4",
+        "SOURCE"
+      ],
+      "leash": [
+        "python3",
+        "-B",
+        "native/leashc.py",
+        "build",
+        "SOURCE",
+        "-o",
+        "OUTPUT"
+      ]
+    }
+  },
+  "compiler": {
+    "native/backend.py": "ca9e580017ab38f4408c52e03691bc84326cf7b2f3948ab7fc1c60dca018d53b",
+    "native/bounds.py": "209197626ed2d673a444e4734029d6924f92d6cdae9ae0424697f712c68151c9",
+    "native/counted.py": "463449aad474d7880df63abb34d9c56c07b8bb0c9d942de982746778a6b8d825",
+    "native/distance.py": "d5d381b7ac91d5cc10235b2b226362354f093a1104556302001d617817370d93",
+    "native/frontend.py": "5aaa3b5cad325f3549bd58b9d945d241b8782d8f54e3474be63f640cd66cadc9",
+    "native/indices.py": "d1f31d4c4d04de6011eb585ffeaa659de1ca66982f5e6eb5d42180c7c5972f8a",
+    "native/leashc.py": "a1e30c491d8bda3108dccfedf99cf5e3950599cb94add74d80dc6390729582cc",
+    "native/ranges.py": "7a0d7c2a128ea24b7274e018b99fff01b4527f2432c78e6fa503843c611b718c",
+    "native/runtime.h": "f0a41cde70e4cec1414a86190a2c72f8cb0cc88a67dd52cadf4637807714b5a6",
+    "native/simd.h": "9aabbcf1bf6501bff4d4f7674c2f6331a1019db1fdf1945b2cdf5b6c1875f61f",
+    "tools/check_plan.py": "d0f40c5b99270acc836104a329b5a51915738831d0dbaabc2417368d4d0bf253"
+  },
+  "sources": {
+    "matmul_leash64": "a50d4e947c19baad6e1b85ec7a5f58d9b084fda409eefb755ab612c3a29df24d",
+    "matmul_c64": "ffc1db2cf820d5cd8e36815ea478aacb589d655acc1642700acb5d6f8f328fea",
+    "matmul_rust64": "1587fb53eba7bbbee26df662fe8041914d21743369cd8b1f0e500c150e2eb556",
+    "matmul_leash": "a50d4e947c19baad6e1b85ec7a5f58d9b084fda409eefb755ab612c3a29df24d",
+    "matmul_c": "6daa2c5712fce4dad661f9f7289a81fc29e05199e3a4a212ad676892027ca066",
+    "matmul_rust": "77d0f143571a16899e2e32cac9ad53ae17d0088b4beb31c99ab24c5ae773829a",
+    "chase_leash64": "5d9cbe23df557f30ec3d5edf67cb09a3e6ca8ab731194df6eac8327bd0593973",
+    "chase_c64": "b013f6700bc6e69130aed616cd8ed9cecaccb6725694de06dc78f441c0e024fa",
+    "chase_rust64": "e36c3917acb90cbd93a8e10b13612e5ac3a73cd3eb4e9fbab0bc211c42bacfa8",
+    "chase_leash": "5d9cbe23df557f30ec3d5edf67cb09a3e6ca8ab731194df6eac8327bd0593973",
+    "chase_c": "00b9f0f58fa64144f0729b06a4e6aeba301b07dfa2481f9ccd02d1ce1012543c",
+    "chase_rust": "c3b42018fa2f0ca56553b539e0286b6a9503230cb5666e4b32a8b04ad3f4d1bb"
+  }
+}

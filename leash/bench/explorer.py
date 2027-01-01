@@ -44,6 +44,11 @@ td:first-child,th:first-child{text-align:left}#matrix td:nth-child(2){font-weigh
 .digest{font:12px/1.6 monospace;overflow-wrap:anywhere;color:var(--slate)}
 #matrix .details>td{background:#fafbf7;padding:18px;border-bottom:1px solid #aec3b6}
 .caption{display:block;color:#4d626a;margin:4px 0 9px;font-size:13px}
+.variants{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:8px 0}
+.variant{padding:10px;background:#e9efea;border-radius:6px;color:#3e5958}
+.variant b{display:block;font-size:17px;font-weight:650;color:var(--ink)}
+.variant:last-child{background:#daefcf}
+@media(max-width:650px){.variants{grid-template-columns:repeat(2,minmax(0,1fr))}.variant b{font-size:14px}}
 .raw{font-size:13px;margin:10px 0;color:#314e54}.raw th,.raw td{padding:5px 7px}
 #matrix .raw td:nth-child(2){background:transparent;font-weight:400;color:var(--slate)}
 .runbar{border-radius:3px;height:7px;background:#087364;min-width:2px}
@@ -64,10 +69,10 @@ header{letter-spacing:.5px;font-size:10px}h1{margin-top:22px}.controls{gap:8px}n
 <body><main>
 <header><span>LEASH &nbsp; / &nbsp; BENCHMARKS</span><span>LINUX &nbsp; · &nbsp; 1 CPU</span></header>
 <h1>How much faster is Leash?</h1>
-<p>Compare the same twenty inputs before and after the compiler update. Open a row for all eight rounds or select another language to see the separate four-language experiment.</p>
+<p>Compare the previous compiler (8e23e3c) with compact arrays and SIMD (f742196). Open a row for all eight rounds. Matrix, stencil and MNIST rows also show what each optimization contributed.</p>
 <noscript>Enable JavaScript to read the samples stored inside this page.</noscript>
 <div class="controls"><label>Machine <select id="host"><option value="local">Local Ubuntu · Slurm</option><option value="hosted">GitHub · Ubuntu</option></select></label>
-<label>Compare Leash with <select id="peer"><option value="before">Original Leash</option><option value="c">C</option><option value="rust">Rust</option><option value="lua">Lua 5.4</option></select></label></div>
+<label>Compare Leash with <select id="peer"><option value="before">Previous Leash</option><option value="c">C</option><option value="rust">Rust</option><option value="lua">Lua 5.4</option></select></label></div>
 <div id="hardware"></div>
 <section class="summary" aria-live="polite">
 <div><span id="headline"></span><strong id="ratio"></strong><span id="weight">Equal weight for each of the ten programs</span></div>
@@ -83,7 +88,7 @@ header{letter-spacing:.5px;font-size:10px}h1{margin-top:22px}.controls{gap:8px}n
 <script>
 "use strict";
 const hosts=__DATA__;
-const langs=["leash","c","rust","lua"], labels={leash:"Leash",c:"C",rust:"Rust",lua:"Lua",before:"Original",after:"Optimized"};
+const langs=["leash","c","rust","lua"], labels={leash:"Leash",c:"C",rust:"Rust",lua:"Lua",before:"Previous",after:"Optimized"};
 const $=key=>document.getElementById(key);
 const number=(v,n=0)=>v.toLocaleString("en-US",{minimumFractionDigits:n,maximumFractionDigits:n});
 const ms=t=>number(t/1e6,3);
@@ -115,6 +120,22 @@ function details(cell,key,item,program,values,isBuild,peer){
   bar.style.width=val===null?"0%":(val/maximum*100)+"%";
   add(row,"span",fmt(val)+" "+modes[mode][1]);
  }
+ const layout=program.layout;
+ if(layout.logical_bytes){
+  add(cell,"span","Array storage · "+number(layout.logical_bytes)+" → "+number(layout.storage_bytes)+" bytes. All arithmetic retains 64-bit semantics.","caption");
+ }
+ if(paired&&item.controls){
+  add(cell,"strong","Separate experiment · compact arrays and explicit SIMD");
+  const cards=add(cell,"div",undefined,"variants");
+  for(const [code,label] of [["plain","Both off"],["simd","SIMD only"],["compact","Compact only"],["default","Both on"]]){
+   const v=item.controls[code], card=add(cards,"div",label,"variant");
+   add(card,"b",ms(v.median_ns)+" ms");
+   add(card,"span",number(v.bss_bytes/1024,1)+" KiB BSS");
+  }
+  const same=item.controls.compact.sha256===item.controls.default.sha256;
+  add(cell,"span","BSS measures zero-initialized static storage. GCC can vectorize any build. "+
+    (same?"The compact-only and default binaries are identical here. Timing differences between them reflect run variation.":"The SIMD switch enables hand-written vector instructions for eligible distance loops."),"caption");
+ }
  if(!isBuild){
   const t=paired?item.matched:item.comparisons[peer],p=labels[peer];
   const bound=program.bound?number(program.bound):"unknown";
@@ -140,9 +161,9 @@ function render(){
  const data=hosts[$("host").value],peer=$("peer").value,env=data.environment,ratio=data.pairs[peer].ratio,counts=data.pairs[peer].counts;
  $("hardware").textContent=env.cpu+" · GCC "+env.gcc.split(" ").at(-1)+" · Rust "+env.rust.split(" ")[1]+" · "+env.lua.split("  ")[0];
  const paired=mode==="speed";
- $("headline").textContent=paired?"Original time ÷ optimized time":"Leash wall time ÷ "+labels[peer]+" wall time";
+ $("headline").textContent=paired?"Previous time ÷ optimized time":"Leash wall time ÷ "+labels[peer]+" wall time";
  $("ratio").textContent=(paired?1/ratio:ratio).toFixed(3)+"×";
- const headings=paired?["Original","Latest","Speedup","Wins"]:langs.map(k=>labels[k]);
+ const headings=paired?["Previous","Latest","Speedup","Wins"]:langs.map(k=>labels[k]);
  headings.forEach((t,i)=>$("matrix").tHead.rows[0].cells[i+1].textContent=t);
  $("bands").replaceChildren();$("counts").replaceChildren();
  const titles={faster:paired?"Optimized faster":"Leash faster",unclear:"Unclear",slower:labels[peer]+" faster"};

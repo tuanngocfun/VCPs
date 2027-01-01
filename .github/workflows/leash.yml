@@ -39,10 +39,15 @@ jobs:
           for table in metrics.csv build-metrics.csv sensitivity.csv; do
             cmp "build/original/$table" "evidence/bench/$table"
           done
+          python3 -B bench/performance.py build/first-update
+          python3 -B bench/widths.py --replay evidence/simd/local/widths
+          for table in metrics.csv build-metrics.csv sensitivity.csv speedups.csv; do
+            cmp "build/first-update/$table" "evidence/fast/$table"
+          done
           python3 -B bench/explorer.py results | tee results/bench-summary.txt
           cmp results/benchmarks.html benchmarks.html
-          for table in metrics.csv build-metrics.csv sensitivity.csv speedups.csv; do
-            cmp "results/$table" "evidence/fast/$table"
+          for table in metrics.csv build-metrics.csv sensitivity.csv speedups.csv controls.csv layouts.json; do
+            cmp "results/$table" "evidence/simd/$table"
           done
           python3 -B tools/show_optimizer.py evidence/optimizer results/optimizer.html | tee results/optimizer-check.txt
           cmp results/optimizer.html optimizer.html

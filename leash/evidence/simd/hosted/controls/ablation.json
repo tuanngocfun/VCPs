@@ -1,0 +1,269 @@
+{
+  "schema": "leash-ablation-1",
+  "environment": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "kernel": "7.0.0-1020-azure",
+    "arch": "x86_64",
+    "affinity_count": 1,
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "python": "3.12.16",
+    "libc": [
+      "glibc",
+      "2.39"
+    ],
+    "cpu_features": {
+      "sse2": true,
+      "sse4_1": true,
+      "avx": true,
+      "avx2": true,
+      "avx512f": true
+    },
+    "objdump": "GNU objdump (GNU Binutils for Ubuntu) 2.42",
+    "size": "GNU size (GNU Binutils for Ubuntu) 2.42"
+  },
+  "rounds": 8,
+  "configurations": {
+    "plain": [
+      "--no-compact",
+      "--no-simd"
+    ],
+    "simd": [
+      "--no-compact"
+    ],
+    "compact": [
+      "--no-simd"
+    ],
+    "default": []
+  },
+  "compiler": {
+    "native/backend.py": "ca9e580017ab38f4408c52e03691bc84326cf7b2f3948ab7fc1c60dca018d53b",
+    "native/bounds.py": "209197626ed2d673a444e4734029d6924f92d6cdae9ae0424697f712c68151c9",
+    "native/counted.py": "463449aad474d7880df63abb34d9c56c07b8bb0c9d942de982746778a6b8d825",
+    "native/distance.py": "d5d381b7ac91d5cc10235b2b226362354f093a1104556302001d617817370d93",
+    "native/frontend.py": "5aaa3b5cad325f3549bd58b9d945d241b8782d8f54e3474be63f640cd66cadc9",
+    "native/indices.py": "d1f31d4c4d04de6011eb585ffeaa659de1ca66982f5e6eb5d42180c7c5972f8a",
+    "native/leashc.py": "a1e30c491d8bda3108dccfedf99cf5e3950599cb94add74d80dc6390729582cc",
+    "native/ranges.py": "7a0d7c2a128ea24b7274e018b99fff01b4527f2432c78e6fa503843c611b718c",
+    "native/runtime.h": "f0a41cde70e4cec1414a86190a2c72f8cb0cc88a67dd52cadf4637807714b5a6",
+    "native/simd.h": "9aabbcf1bf6501bff4d4f7674c2f6331a1019db1fdf1945b2cdf5b6c1875f61f",
+    "tools/check_plan.py": "d0f40c5b99270acc836104a329b5a51915738831d0dbaabc2417368d4d0bf253"
+  },
+  "cases": {
+    "matmul/dense": {
+      "input_sha256": "c8a591a768154646b187d2459d3c4a890afcaf6041677126602d5a619534134c",
+      "output_sha256": "ac3c4803c5c139f786abfbeb5191fb01ba23dab5efeab90b8e116e47a6207277",
+      "builds": {
+        "plain": {
+          "text_bytes": 4367,
+          "data_bytes": 640,
+          "bss_bytes": 1572944,
+          "packed": {},
+          "sha256": "17ddd9052e250b31f15c6bcb56254ff9bbfc6857935325c871467b23272a0f53",
+          "leash_ticks": 51643658,
+          "median_ns": 10205447.0
+        },
+        "simd": {
+          "text_bytes": 4367,
+          "data_bytes": 640,
+          "bss_bytes": 1572944,
+          "packed": {},
+          "sha256": "17ddd9052e250b31f15c6bcb56254ff9bbfc6857935325c871467b23272a0f53",
+          "leash_ticks": 51643658,
+          "median_ns": 10226136.5
+        },
+        "compact": {
+          "text_bytes": 4415,
+          "data_bytes": 640,
+          "bss_bytes": 524368,
+          "packed": {
+            "paddd": 2,
+            "pmulhw": 1,
+            "pmullw": 1
+          },
+          "sha256": "4e85216b1b5275d4b74ec411b3c75266ebf1ab36f5130fd2584fbfa0c56b7c42",
+          "leash_ticks": 51643658,
+          "median_ns": 3514485.0
+        },
+        "default": {
+          "text_bytes": 4415,
+          "data_bytes": 640,
+          "bss_bytes": 524368,
+          "packed": {
+            "paddd": 2,
+            "pmulhw": 1,
+            "pmullw": 1
+          },
+          "sha256": "4e85216b1b5275d4b74ec411b3c75266ebf1ab36f5130fd2584fbfa0c56b7c42",
+          "leash_ticks": 51643658,
+          "median_ns": 3499489.5
+        }
+      }
+    },
+    "stencil/smooth": {
+      "input_sha256": "788fc051507af80fdefc115ba5cd3e3fedc68fa67d84290d90801f23b30679e6",
+      "output_sha256": "e07445719a6d33fa6d4a4b98fc491a2f80b62603ef6feeca3f4b053464a638eb",
+      "builds": {
+        "plain": {
+          "text_bytes": 5096,
+          "data_bytes": 640,
+          "bss_bytes": 1065104,
+          "packed": {},
+          "sha256": "01586695d08c76687a13395370f777d3e2645e4e5a9bdffa976e592798c236da",
+          "leash_ticks": 17385800,
+          "median_ns": 10050485.0
+        },
+        "simd": {
+          "text_bytes": 5096,
+          "data_bytes": 640,
+          "bss_bytes": 1065104,
+          "packed": {},
+          "sha256": "01586695d08c76687a13395370f777d3e2645e4e5a9bdffa976e592798c236da",
+          "leash_ticks": 17385800,
+          "median_ns": 10043563.0
+        },
+        "compact": {
+          "text_bytes": 5531,
+          "data_bytes": 640,
+          "bss_bytes": 266360,
+          "packed": {
+            "paddd": 8,
+            "paddq": 8,
+            "pmuludq": 12,
+            "psubd": 2
+          },
+          "sha256": "ba3dc4749d5f2a2f186ec6a8bd965f6cde15eaa895f7e645443aaa8850dc4710",
+          "leash_ticks": 17385800,
+          "median_ns": 10121329.5
+        },
+        "default": {
+          "text_bytes": 5531,
+          "data_bytes": 640,
+          "bss_bytes": 266360,
+          "packed": {
+            "paddd": 8,
+            "paddq": 8,
+            "pmuludq": 12,
+            "psubd": 2
+          },
+          "sha256": "ba3dc4749d5f2a2f186ec6a8bd965f6cde15eaa895f7e645443aaa8850dc4710",
+          "leash_ticks": 17385800,
+          "median_ns": 10099451.0
+        }
+      }
+    },
+    "centroid/train-test": {
+      "input_sha256": "a8defe94f20cb6b8291b3ae024b9d1fb2cd09f12b74c39937e3672f65024b847",
+      "output_sha256": "bd12651339e6da74d13eeb04553d366ff30c1e243f94536ab08937dddcc1e97d",
+      "builds": {
+        "plain": {
+          "text_bytes": 5915,
+          "data_bytes": 640,
+          "bss_bytes": 69152,
+          "packed": {
+            "paddd": 3,
+            "pmuludq": 2,
+            "psubd": 1
+          },
+          "sha256": "1050fef5ba0211e17b1695da24cc1d0853a6eb522f1f2daea1945e76d3fd64b3",
+          "leash_ticks": 589418965,
+          "median_ns": 121212800.0
+        },
+        "simd": {
+          "text_bytes": 11830,
+          "data_bytes": 656,
+          "bss_bytes": 69184,
+          "packed": {
+            "paddd": 3,
+            "pmuludq": 2,
+            "psubd": 1,
+            "vpaddd": 4,
+            "vpmaddwd": 1,
+            "vpsubw": 1
+          },
+          "sha256": "50c78cb1e7195810453df29b378e6c0cf04c97e2d4ca87c303e5d3fffc42bc1d",
+          "leash_ticks": 589418965,
+          "median_ns": 104446433.5
+        },
+        "compact": {
+          "text_bytes": 6107,
+          "data_bytes": 640,
+          "bss_bytes": 64448,
+          "packed": {
+            "paddd": 4,
+            "pmuludq": 4,
+            "psubd": 2
+          },
+          "sha256": "e20e027d73850293422fd886972e35dd2c96322ebf66b148fa220a2c701654fa",
+          "leash_ticks": 589418965,
+          "median_ns": 130227390.0
+        },
+        "default": {
+          "text_bytes": 11967,
+          "data_bytes": 656,
+          "bss_bytes": 64480,
+          "packed": {
+            "paddd": 4,
+            "pmuludq": 4,
+            "psubd": 2,
+            "vpaddd": 4,
+            "vpmaddwd": 1,
+            "vpsubw": 1
+          },
+          "sha256": "ff1f1e1e4aa6735e229649a2e8a96eb4afc9e1a5b6acc6f8c47a994c9e4535f5",
+          "leash_ticks": 589418965,
+          "median_ns": 110498365.0
+        }
+      }
+    },
+    "classify/predict": {
+      "input_sha256": "fb23caa7da9cad06bc3b9bcfa16bc19886a56849a0675d3414cac6adb091e0b4",
+      "output_sha256": "cee0ead4cc47077f9c33d30a0ccd22a5778ab82c6cc75e49f62b809b1a7d8a4a",
+      "builds": {
+        "plain": {
+          "text_bytes": 5495,
+          "data_bytes": 640,
+          "bss_bytes": 1009872,
+          "packed": {},
+          "sha256": "803e8f6fde15bbddc66723e5421178fc9cbc0bcc01919f0ec9671b5aa25d409a",
+          "leash_ticks": 215852368,
+          "median_ns": 43611699.5
+        },
+        "simd": {
+          "text_bytes": 11288,
+          "data_bytes": 656,
+          "bss_bytes": 1009904,
+          "packed": {
+            "vpaddd": 5,
+            "vpmaddwd": 2,
+            "vpsubw": 1
+          },
+          "sha256": "490a6e4c2ea5b5bb865924033303b58d87f3411af477340ebef045353db66877",
+          "leash_ticks": 215852368,
+          "median_ns": 24422082.5
+        },
+        "compact": {
+          "text_bytes": 5495,
+          "data_bytes": 640,
+          "bss_bytes": 252528,
+          "packed": {},
+          "sha256": "6018f81cf50c77c3e127977b1733fa5faf7d7af2b699cd89d20bfbb811a6fc19",
+          "leash_ticks": 215852368,
+          "median_ns": 44649305.5
+        },
+        "default": {
+          "text_bytes": 5623,
+          "data_bytes": 640,
+          "bss_bytes": 252528,
+          "packed": {
+            "paddd": 4,
+            "pmaddwd": 2,
+            "psubw": 2
+          },
+          "sha256": "52cb4bfc3dae6673e880c7f973f1a2319aa5c9ccd2cc2408897e1abc14cdb26c",
+          "leash_ticks": 215852368,
+          "median_ns": 16368315.0
+        }
+      }
+    }
+  }
+}

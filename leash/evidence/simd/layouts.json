@@ -1,0 +1,182 @@
+{
+  "wc": {
+    "logical_bytes": 0,
+    "storage_bytes": 0,
+    "arrays": {}
+  },
+  "rle": {
+    "logical_bytes": 0,
+    "storage_bytes": 0,
+    "arrays": {}
+  },
+  "hist": {
+    "logical_bytes": 2048,
+    "storage_bytes": 1024,
+    "arrays": {
+      "bins": {
+        "elements": 256,
+        "storage": "int32_t",
+        "bytes": 1024,
+        "interval": [
+          -1000000000,
+          1000000000
+        ]
+      }
+    }
+  },
+  "matmul": {
+    "logical_bytes": 1572864,
+    "storage_bytes": 524288,
+    "arrays": {
+      "a": {
+        "elements": 65536,
+        "storage": "int16_t",
+        "bytes": 131072,
+        "interval": [
+          -1,
+          255
+        ]
+      },
+      "b": {
+        "elements": 65536,
+        "storage": "int16_t",
+        "bytes": 131072,
+        "interval": [
+          -1,
+          255
+        ]
+      },
+      "product": {
+        "elements": 65536,
+        "storage": "int32_t",
+        "bytes": 262144,
+        "interval": [
+          -16646400,
+          16646400
+        ]
+      }
+    }
+  },
+  "stencil": {
+    "logical_bytes": 1065024,
+    "storage_bytes": 266256,
+    "arrays": {
+      "a": {
+        "elements": 66564,
+        "storage": "int16_t",
+        "bytes": 133128,
+        "interval": [
+          -1,
+          255
+        ]
+      },
+      "b": {
+        "elements": 66564,
+        "storage": "int16_t",
+        "bytes": 133128,
+        "interval": [
+          -1,
+          255
+        ]
+      }
+    }
+  },
+  "chase": {
+    "logical_bytes": 8388608,
+    "storage_bytes": 4194304,
+    "arrays": {
+      "links": {
+        "elements": 1048576,
+        "storage": "int32_t",
+        "bytes": 4194304,
+        "interval": [
+          -2147483648,
+          2147483647
+        ]
+      }
+    }
+  },
+  "fib": {
+    "logical_bytes": 0,
+    "storage_bytes": 0,
+    "arrays": {}
+  },
+  "sort": {
+    "logical_bytes": 4194304,
+    "storage_bytes": 2097152,
+    "arrays": {
+      "keys": {
+        "elements": 262144,
+        "storage": "int32_t",
+        "bytes": 1048576,
+        "interval": [
+          -2147483648,
+          2147483647
+        ]
+      },
+      "scratch": {
+        "elements": 262144,
+        "storage": "int32_t",
+        "bytes": 1048576,
+        "interval": [
+          -2147483648,
+          2147483647
+        ]
+      }
+    }
+  },
+  "centroid": {
+    "logical_bytes": 69072,
+    "storage_bytes": 64368,
+    "arrays": {
+      "counts": {
+        "elements": 10,
+        "storage": "Word",
+        "bytes": 80,
+        "interval": [
+          -3000000000,
+          3000000000
+        ]
+      },
+      "centers": {
+        "elements": 7840,
+        "storage": "Word",
+        "bytes": 62720,
+        "interval": null
+      },
+      "image": {
+        "elements": 784,
+        "storage": "int16_t",
+        "bytes": 1568,
+        "interval": [
+          -1,
+          255
+        ]
+      }
+    }
+  },
+  "classify": {
+    "logical_bytes": 1009792,
+    "storage_bytes": 252448,
+    "arrays": {
+      "centers": {
+        "elements": 125440,
+        "storage": "int16_t",
+        "bytes": 250880,
+        "interval": [
+          -1,
+          255
+        ]
+      },
+      "image": {
+        "elements": 784,
+        "storage": "int16_t",
+        "bytes": 1568,
+        "interval": [
+          -1,
+          255
+        ]
+      }
+    }
+  }
+}
