@@ -32,6 +32,8 @@ jobs:
           set -o pipefail
           python3 -B tools/replay_native.py | tee results/native-check.txt
           python3 -B tools/replay_scale.py | tee results/scale-check.txt
+          python3 -B bench/replay.py | tee results/bench-check.txt
+          python3 -B bench/explorer.py results | tee results/bench-summary.txt
           python3 -B tools/show_optimizer.py evidence/optimizer results/optimizer.html | tee results/optimizer-check.txt
           cmp results/optimizer.html optimizer.html
           python3 -B tools/show_scale.py evidence/scale results/scale.html
@@ -45,6 +47,7 @@ jobs:
           build/browser/bin/python tests/browser_digits.py results
           build/browser/bin/python tests/browser_scale.py results
           build/browser/bin/python tests/browser_optimizer.py results
+          build/browser/bin/python tests/browser_bench.py results
       - name: Build the technical report
         if: ${{ always() && hashFiles('leash/report/leash.tex') != '' }}
         run: |
