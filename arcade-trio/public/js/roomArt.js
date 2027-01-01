@@ -249,6 +249,26 @@ function floor(g, camera, base) {
   }
 }
 
+// Monotone chain around the two projected side profiles. The surrounding
+// rectangle includes empty corners that can lie over a neighbour's screen.
+function silhouette(vertices) {
+  const points = [...vertices].sort(([x, y], [u, v]) => x - u || y - v);
+  function half(list) {
+    const hull = [];
+    for (const [x, y] of list) {
+      while (hull.length >= 2) {
+        const [a, b] = hull.at(-2), [u, v] = hull.at(-1);
+        if ((u - a) * (y - b) > (v - b) * (x - a)) break;
+        hull.pop();
+      }
+      hull.push([x, y]);
+    }
+    hull.pop();
+    return hull;
+  }
+  return [...half(points), ...half(points.reverse())];
+}
+
 function machine(g, camera, cab, title, button) {
   const p = camera.cabinet(cab);
   const [paint, light, dark, icon] = PAINT[cab.id];
@@ -369,6 +389,8 @@ function machine(g, camera, cab, title, button) {
   Object.assign(button.style, {
     left: left + "px", top: top + "px", width: Math.max(...xs)-left + "px", height: Math.max(...ys)-top + "px"
   });
+  const outline = silhouette(vertices).map(([x, y]) => (x - left) + "px " + (y - top) + "px");
+  button.querySelector(".room-hit").style.clipPath = "polygon(" + outline.join(", ") + ")";
   button.style.setProperty("--light", paint);
   // Stick handles project in front of the glass, on top of the live canvas.
   const [jx, jy] = p(-0.45,1.68,0.72);
