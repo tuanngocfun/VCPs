@@ -153,6 +153,14 @@ function crane(g, x, attached, braking) {
   disc(g, x, 72, 4, ink);
 }
 
+// The first four landings move the roof up one floor on their own.
+// After that the camera follows, so ease only the newly scrolled distance.
+export function renderRoof(game, calm) {
+  const scroll = game.phase === "settle" && game.feedback?.type !== "miss" && game.height > 4;
+  const remaining = scroll && !calm ? Math.max(0, 1 - game.elapsed / 0.32) : 0;
+  return game.roof - FLOOR * remaining ** 2;
+}
+
 export function createSkylineArt() {
   let cachedZone, sky;
   return function draw(g, game, calm = false) {
@@ -167,8 +175,7 @@ export function createSkylineArt() {
     const aiming = phase === "aim";
     const settling = phase === "settle";
     const missed = feedback?.type === "miss";
-    const pan = settling && !missed && !calm ? FLOOR * (1 - Math.min(1, elapsed / 0.32)) ** 2 : 0;
-    const y = roof - pan;
+    const y = renderRoof(game, calm);
     const base = y + height * FLOOR;
     if (base < 600) {
       box(g, -84, base, 168, 100, ink);

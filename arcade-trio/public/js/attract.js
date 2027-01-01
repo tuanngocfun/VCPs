@@ -406,13 +406,15 @@ function quarterDemo() {
   return { update, draw };
 }
 
-function skylineDemo() {
+export function skylineDemo() {
   const render = createSkylineArt();
   let game = new SkylineEngine();
   function update(dt) {
     game.update(dt);
+    if (game.phase === "over" || (game.phase === "aim" && game.height >= 24)) {
+      game = new SkylineEngine();
+    }
     if (game.phase !== "aim") return;
-    if (game.height >= 24) game = new SkylineEngine();
     const aim = 24 * Math.sin(game.height * 0.8);
     if (Math.abs(game.load.landing - aim) < 15) game.drop();
   }

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { skylineDemo } from "../../public/js/attract.js";
+import { renderRoof } from "../../public/games/skyline-shift/skylineArt.js";
 import { FLOOR, SkylineEngine } from "../../public/games/skyline-shift/skylineEngine.js";
 
 // Play through public controls. Aiming samples the same arrow the player sees.
@@ -141,4 +143,45 @@ test("slow frames and high refresh produce the same landings, pause and invalid 
   });
   assert.equal(results[0][1], 100);
   for (const result of results) assert.deepEqual(result, results[0]);
+});
+
+test("the cabinet demo keeps stacking through 20 FPS losses and varied frame rates", t => {
+  const tracker = t.mock.method(SkylineEngine.prototype, "update");
+  for (const frames of [[0.05], [1 / 60, 0.05, 0.037, 1 / 30], [1 / 30]]) {
+    const demo = skylineDemo();
+    let runs = 0;
+    let highest = 0;
+    let last = 0;
+    for (let i = 0; i < 20500; i++) {
+      demo.update(frames[i % frames.length]);
+      const { height } = tracker.mock.calls.at(-1).this;
+      tracker.mock.resetCalls();
+      if (height < last) runs++;
+      highest = Math.max(highest, height);
+      last = height;
+    }
+    assert.ok(runs > 8, "demo stopped restarting at " + frames);
+    assert.ok(highest >= 12 && highest <= 24);
+    if (frames[0] === 1 / 30) assert.equal(highest, 24);
+  }
+});
+
+test("a new apartment starts at contact and scrolls only when the camera follows", () => {
+  const game = new SkylineEngine();
+  for (let n = 1; n <= 6; n++) {
+    aim(game);
+    const contact = game.roof;
+    game.drop();
+    game.update(game.flight.time);
+    assert.equal(renderRoof(game, false) + FLOOR, contact);
+    assert.equal(renderRoof(game, true), game.roof);
+    game.update(0.16);
+    assert.equal(renderRoof(game, false), game.roof - (n > 4 ? FLOOR / 4 : 0));
+    assert.equal(renderRoof(game, true), game.roof);
+    game.update(0.32);
+    assert.equal(renderRoof(game, false), game.roof);
+  }
+  game.drop();
+  assert.equal(game.update(game.flight.time).type, "miss");
+  assert.equal(renderRoof(game, false), game.roof);
 });
