@@ -119,6 +119,41 @@ export async function runSkylineE2E({ baseUrl, runWithErrorGuards }) {
     assert.equal(await value(page, "lives"), "2 lives");
   });
 
+  await runWithErrorGuards("Skyline: retry a blocked save alongside another tab and refresh the live HUD", desktop, async page => {
+    await start(page, baseUrl);
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (window.blockSaves) throw new DOMException("Full", "QuotaExceededError");
+        write.call(this, key, value);
+      };
+      window.blockSaves = true;
+    });
+    await lineUp(page);
+    await page.keyboard.press("Space");
+    await page.clock.runFor(1104);
+    const notice = page.locator(".save-notice");
+    assert.ok(await notice.isVisible());
+    assert.equal(await value(page, "best"), "150");
+    const other = await page.context().newPage();
+    await other.goto(baseUrl + "/api/health");
+    await other.evaluate(async () => {
+      const { createStorage } = await import("/js/storage.js");
+      createStorage().recordSkyline(3000, 15);
+    });
+    for (let i = 0; i < 30 && await value(page, "best") !== "3000"; i++) {
+      await page.clock.runFor(64);
+    }
+    assert.equal(await value(page, "best"), "3000");
+    assert.equal(await value(page, "record"), "15");
+    assert.ok(await notice.isVisible());
+    await page.evaluate(() => { window.blockSaves = false; });
+    await notice.getByText("Retry save").click();
+    assert.ok(await notice.isHidden());
+    const saved = await other.evaluate(async () => (await import("/js/storage.js")).createStorage().getStats().skyline);
+    assert.deepEqual(saved, { highScore: 3000, bestHeight: 15 });
+  });
+
   await runWithErrorGuards("Skyline: shortcut 8, settings and the seven story routes stay separate", desktop, async page => {
     await page.goto(baseUrl);
     await page.locator("[data-room][data-ready]").waitFor();

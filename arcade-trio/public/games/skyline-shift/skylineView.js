@@ -84,6 +84,9 @@ export function mount(container, { storage, tokens, sound, settings }) {
     }
   }
 
+  const refreshBest = () => { best = storage.getStats().skyline; };
+  stage.listen(window, "focus", refreshBest);
+  stage.listen(window, "storage", refreshBest);
   stage.listen(stage.canvas, "pointerdown", event => {
     if (event.isPrimary && event.button === 0) drop();
   });

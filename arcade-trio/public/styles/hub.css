@@ -1086,3 +1086,18 @@ kbd.key {
   animation: none !important;
   transition: none !important;
 }
+
+.save-notice {
+  position: fixed;
+  z-index: 100;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98vw;
+  background: var(--room-raised);
+  color: var(--cream);
+  padding: 4px 10px;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+}

@@ -1,4 +1,4 @@
-import { createSlot } from "./persist.js";
+import { createProgressSlot } from "./persist.js";
 
 const TOKENS_KEY = "arcade-trio:tokens:v1";
 
@@ -45,9 +45,14 @@ function normalizeTokens(raw) {
   return { schemaVersion: 1, earned };
 }
 
-export function createTokens({ onAward } = {}) {
-  const slot = createSlot(TOKENS_KEY, normalizeTokens);
+function combineTokens(saved, delta) {
+  return { schemaVersion: 1, earned: { ...delta.earned, ...saved.earned } };
+}
+
+export function createTokens({ onAward, onPending } = {}) {
+  const slot = createProgressSlot(TOKENS_KEY, normalizeTokens, combineTokens, onPending);
   return {
+    retry: slot.retry,
     has(id) {
       return id in slot.read().earned;
     },
@@ -57,7 +62,7 @@ export function createTokens({ onAward } = {}) {
     award(id) {
       const state = slot.read();
       if (!TOKEN_IDS.has(id) || id in state.earned) return false;
-      slot.write({ earned: { ...state.earned, [id]: Date.now() } });
+      slot.update({ earned: { [id]: Date.now() } });
       onAward?.(TOKENS.find((token) => token.id === id));
       return true;
     }
