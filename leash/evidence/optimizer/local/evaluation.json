@@ -1,0 +1,208 @@
+{
+  "winner": "middle-14",
+  "input_sha256": "053787ba123f59904e93e76842a393b8147c16e0c5b21736e784717d3e61177a",
+  "trials": {
+    "full-1": [
+      {
+        "round": 1,
+        "ns": 7496338515,
+        "ticks": 12105765909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 2,
+        "ns": 7202610238,
+        "ticks": 12105765909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 3,
+        "ns": 7379657444,
+        "ticks": 12105765909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      }
+    ],
+    "full-4": [
+      {
+        "round": 1,
+        "ns": 5118936556,
+        "ticks": 8656165909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 2,
+        "ns": 5081608157,
+        "ticks": 8656165909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 3,
+        "ns": 4971372023,
+        "ticks": 8656165909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      }
+    ],
+    "full-14": [
+      {
+        "round": 1,
+        "ns": 4720267075,
+        "ticks": 7177765909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 2,
+        "ns": 4592897172,
+        "ticks": 7177765909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 3,
+        "ns": 4592211751,
+        "ticks": 7177765909,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      }
+    ],
+    "rows-4": [
+      {
+        "round": 1,
+        "ns": 3658539390,
+        "ticks": 6213449659,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 2,
+        "ns": 3695053263,
+        "ticks": 6213449659,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 3,
+        "ns": 3626979607,
+        "ticks": 6213449659,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      }
+    ],
+    "rows-14": [
+      {
+        "round": 1,
+        "ns": 3531149834,
+        "ticks": 5282273299,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 2,
+        "ns": 3559579411,
+        "ticks": 5282273299,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 3,
+        "ns": 3536651060,
+        "ticks": 5282273299,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      }
+    ],
+    "middle-4": [
+      {
+        "round": 1,
+        "ns": 3325821084,
+        "ticks": 5035626788,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 2,
+        "ns": 3425568856,
+        "ticks": 5035626788,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 3,
+        "ns": 3278766863,
+        "ticks": 5035626788,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      }
+    ],
+    "middle-14": [
+      {
+        "round": 1,
+        "ns": 3153825601,
+        "ticks": 4317309983,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 2,
+        "ns": 3269063496,
+        "ticks": 4317309983,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      },
+      {
+        "round": 3,
+        "ns": 3194287728,
+        "ticks": 4317309983,
+        "stdout_sha256": "2843d9dceac3d5cbdd05cd046f454f26b395c3d0adb368ccce96f5d7e74e1102",
+        "exit": 0,
+        "bytes": 135440
+      }
+    ]
+  },
+  "stress": {
+    "first": {
+      "input_sha256": "f1bc88e84c4f36b1776bdde14d43b9421f68023420e65efadbdb46d5fbc58f20",
+      "round": 1,
+      "ns": 1157225564,
+      "ticks": 1537698391,
+      "stdout_sha256": "38d0f74b686dc21123f0752a57045e075e2217f20d246687ed1802cba5f61056",
+      "exit": 0,
+      "bytes": 135440
+    },
+    "last": {
+      "input_sha256": "1185562d5d2047199d6253aef87b17abf36695d3cbb3ff7370b2057ba6341a17",
+      "round": 1,
+      "ns": 5654124694,
+      "ticks": 7752925591,
+      "stdout_sha256": "31b43aaf7a00b89fac3c66d375c622949da1f7ebca212c79326172c319380a58",
+      "exit": 0,
+      "bytes": 135440
+    }
+  }
+}

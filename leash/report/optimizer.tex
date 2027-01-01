@@ -1,0 +1,67 @@
+\pdfbookmark[1]{Automatic optimization}{opt}
+\eyebrow{13 \enspace / \enspace AUTOMATIC OPTIMIZATION}
+\headline{Which rewrite should the compiler use?}
+\deck{A programmer supplies one classifier, a budget and calibration data. Leash generates nine programs. It must decide which to run before seeing the evaluation queries.}
+
+\sub{Keep the decision rule fixed}
+The optimizer recognizes the three-pass classifier on page 11 with $K=1,\dots,16$ templates per digit. The experiment fixes $K=16$. A schedule combines a complete, top-down or middle-first scan with a group size of 1, 4 or 14 pixels. The two row scans keep the early return on page 12. All schedules preserve candidate order. The program's work limit remains 12.5 billion ticks.
+
+\sub{Validate the program that was actually generated}
+An independent pass checks the original against a pinned template and parses both programs with the Leash frontend. It checks all code outside the distance calculation, allowing only the two prescribed call-site changes. It consumes each operation of the proposed loop. Image and template indices must agree. Enumerating the traversal without early exits must give a permutation of $0,\ldots,783$.
+
+A byte difference has magnitude at most 255. A squared distance is at most $784\cdot255^2=50{,}979{,}600$. Rounded means and retained empty centers stay in byte range. No order can overflow signed 64-bit accumulation. Both callers update only on strict improvement. Once the partial sum reaches the incumbent, the remaining terms cannot change the winner. The same slots win each assignment, so induction over the two updates preserves the learned model and final predictions.
+
+\boxtext{The checker also derives a work bound from loop counts and compares it with the compiler's call-graph analysis. This argument covers the recognized Leash sources. Native lowering, C compilation, metering and host behavior remain trusted.}
+
+\sub{Separate eligibility from speed}
+For $w>1$, a group costs $3+2w$ ticks including index computation, loop test and increment. Grouping 14 terms saves $784\cdot4-56\cdot31=1{,}400$ ticks per full traversal. Across 3,520,000 calls the bound falls by 4,928,000,000 ticks. Both scalar row scans exceed the cap. They are never compiled by the optimizer.
+
+\begin{tabular*}{\linewidth}{@{}lr@{\extracolsep{\fill}}rr@{}}
+\toprule
+Bound in ticks & Width 1 & Width 4 & Width 14\\
+\midrule
+Complete & 12,252,854,391 & 8,803,254,391 & 7,324,854,391\\
+Either row order & 12,844,214,391 & 9,394,614,391 & 7,916,214,391\\
+\bottomrule
+\end{tabular*}
+
+The lowest bound admits a complete scan. Spending another 591,360,000 ticks of allowance admits both grouped row orders. Whether that buys time is an empirical question.
+
+\vfill
+\note{\href{\repo/native/optimizer/generate.py}{Schedule generator} \quad / \quad \href{\repo/native/optimizer/validate.py}{Source checker} \quad / \quad \href{\repo/native/tests/optimizer.py}{Mutation and limit tests} \quad / \quad \href{\repo/native/optimizer/search.py}{Selection code}}
+
+\newpage
+\pdfbookmark[1]{Selection and reuse}{reuse}
+\eyebrow{14 \enspace / \enspace EXPERIMENTAL RESULTS}
+\headline{When does the search pay for itself?}
+\deck{Two Ubuntu machines chose the same program using training data alone. It also had the lowest measured test median on both machines. Reuse determines whether the search was worth doing.}
+
+\sub{Choose first, then test}
+Each host retrained on all 60,000 images in every launch. For calibration the first 10,000 training images served as unlabeled queries. Seven eligible programs each ran once to warm up and three times for timing. Every byte had to match NumPy. The lowest median won, with ties resolved by bound and then name. A separate process finished selection before evaluation began.
+
+Next, all seven ran three times on the actual test queries in reversed, rotating order. The 125,440 learned bytes and 10,000 predictions matched the archived reference on all 42 test launches. Accuracy remained 91.60\%. Both winners also completed the two synthetic inputs from page 12. Their meter counts were 1,537,698,391 and 7,752,925,591 ticks.
+
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Slurm 5356, ms} & \multicolumn{2}{c}{Hosted, ms}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Order and width & Calibrate & Test & Calibrate & Test\\
+\midrule
+Complete 1 & 7,125.2 & 7,379.7 & 3,937.3 & 3,845.2\\
+Complete 4 & 5,111.3 & 5,081.6 & 2,938.6 & 2,993.6\\
+Complete 14 & 4,692.5 & 4,592.9 & 2,628.6 & 2,690.6\\
+Top down 4 & 3,644.3 & 3,658.5 & 2,127.0 & 2,142.4\\
+Top down 14 & 3,479.5 & 3,536.7 & 2,012.7 & 1,997.6\\
+Middle first 4 & 3,269.0 & 3,325.8 & 2,062.0 & 1,958.8\\
+\textbf{Middle first 14} & \textbf{3,058.3} & \textbf{3,194.3} & \textbf{1,854.1} & \textbf{1,792.3}\\
+\bottomrule
+\end{tabular*}
+
+\sub{Choose a fair baseline}
+The local search took 125.52 seconds including compilation. Divide that cost by the median time saved per use and round up. Against the complete scalar scan, the estimate is 30 uses. Against the previous middle-first loop of width four, the saving is only 132 ms per use and the estimate rises to 955. The hosted search took 72.85 seconds, giving 36 and 438 uses respectively.
+
+\boxtext{The local winner cut median time by 56.7\% over the original and 4.0\% over the earlier optimization. If the four-pixel loop is available and reuse is low, keep it. These estimates assume stable timings and exclude preparation of the calibration input and reference.}
+
+\note{These are three-round medians with rotating start positions. Both phases repeat training. The test split informed earlier design work. Neither the timing rank nor the accuracy is guaranteed on new workloads.}
+\vfill
+\note{\href{\repo/evidence/optimizer/local}{Slurm trials} \quad / \quad \href{https://github.com/tuanngocfun/VCPs/actions/runs/53058755637}{Hosted run} \quad / \quad \href{\repo/docs/OPTIMIZER.md}{Reproduction guide} \quad / \quad \href{\repo/tools/replay_optimizer.py}{Offline verifier}}

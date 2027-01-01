@@ -1,0 +1,68 @@
+full-1     admitted     bound=12252854391 cap=12500000000
+full-4     admitted     bound=8803254391 cap=12500000000
+full-14    admitted     bound=7324854391 cap=12500000000
+rows-1     over-budget  bound=12844214391 cap=12500000000
+rows-4     admitted     bound=9394614391 cap=12500000000
+rows-14    admitted     bound=7916214391 cap=12500000000
+middle-1   over-budget  bound=12844214391 cap=12500000000
+middle-4   admitted     bound=9394614391 cap=12500000000
+middle-14  admitted     bound=7916214391 cap=12500000000
+calibrate full-1     round=0 ns=7161286308 ticks=12105766203 exit=0 bytes=135440 match
+calibrate full-4     round=0 ns=5178154823 ticks=8656166203 exit=0 bytes=135440 match
+calibrate full-14    round=0 ns=5060248822 ticks=7177766203 exit=0 bytes=135440 match
+calibrate rows-4     round=0 ns=3821386526 ticks=6208972148 exit=0 bytes=135440 match
+calibrate rows-14    round=0 ns=3469557809 ticks=5278605083 exit=0 bytes=135440 match
+calibrate middle-4   round=0 ns=3292817754 ticks=5027849446 exit=0 bytes=135440 match
+calibrate middle-14  round=0 ns=3145553625 ticks=4310938291 exit=0 bytes=135440 match
+calibrate full-1     round=1 ns=7125246558 ticks=12105766203 exit=0 bytes=135440 match
+calibrate full-4     round=1 ns=5184126153 ticks=8656166203 exit=0 bytes=135440 match
+calibrate full-14    round=1 ns=4692520675 ticks=7177766203 exit=0 bytes=135440 match
+calibrate rows-4     round=1 ns=3712856123 ticks=6208972148 exit=0 bytes=135440 match
+calibrate rows-14    round=1 ns=3479534762 ticks=5278605083 exit=0 bytes=135440 match
+calibrate middle-4   round=1 ns=3257471031 ticks=5027849446 exit=0 bytes=135440 match
+calibrate middle-14  round=1 ns=3058324910 ticks=4310938291 exit=0 bytes=135440 match
+calibrate full-14    round=2 ns=4616735277 ticks=7177766203 exit=0 bytes=135440 match
+calibrate rows-4     round=2 ns=3588665031 ticks=6208972148 exit=0 bytes=135440 match
+calibrate rows-14    round=2 ns=3478378616 ticks=5278605083 exit=0 bytes=135440 match
+calibrate middle-4   round=2 ns=3269047377 ticks=5027849446 exit=0 bytes=135440 match
+calibrate middle-14  round=2 ns=3048613902 ticks=4310938291 exit=0 bytes=135440 match
+calibrate full-1     round=2 ns=7149498035 ticks=12105766203 exit=0 bytes=135440 match
+calibrate full-4     round=2 ns=5111257613 ticks=8656166203 exit=0 bytes=135440 match
+calibrate rows-14    round=3 ns=3558993036 ticks=5278605083 exit=0 bytes=135440 match
+calibrate middle-4   round=3 ns=3288987114 ticks=5027849446 exit=0 bytes=135440 match
+calibrate middle-14  round=3 ns=3072201553 ticks=4310938291 exit=0 bytes=135440 match
+calibrate full-1     round=3 ns=7093792092 ticks=12105766203 exit=0 bytes=135440 match
+calibrate full-4     round=3 ns=5045059449 ticks=8656166203 exit=0 bytes=135440 match
+calibrate full-14    round=3 ns=4707222788 ticks=7177766203 exit=0 bytes=135440 match
+calibrate rows-4     round=3 ns=3644307678 ticks=6208972148 exit=0 bytes=135440 match
+selected middle-14
+evaluate middle-14  round=1 ns=3153825601 ticks=4317309983 exit=0 bytes=135440 match
+evaluate middle-4   round=1 ns=3325821084 ticks=5035626788 exit=0 bytes=135440 match
+evaluate rows-14    round=1 ns=3531149834 ticks=5282273299 exit=0 bytes=135440 match
+evaluate rows-4     round=1 ns=3658539390 ticks=6213449659 exit=0 bytes=135440 match
+evaluate full-14    round=1 ns=4720267075 ticks=7177765909 exit=0 bytes=135440 match
+evaluate full-4     round=1 ns=5118936556 ticks=8656165909 exit=0 bytes=135440 match
+evaluate full-1     round=1 ns=7496338515 ticks=12105765909 exit=0 bytes=135440 match
+evaluate rows-14    round=2 ns=3559579411 ticks=5282273299 exit=0 bytes=135440 match
+evaluate rows-4     round=2 ns=3695053263 ticks=6213449659 exit=0 bytes=135440 match
+evaluate full-14    round=2 ns=4592897172 ticks=7177765909 exit=0 bytes=135440 match
+evaluate full-4     round=2 ns=5081608157 ticks=8656165909 exit=0 bytes=135440 match
+evaluate full-1     round=2 ns=7202610238 ticks=12105765909 exit=0 bytes=135440 match
+evaluate middle-14  round=2 ns=3269063496 ticks=4317309983 exit=0 bytes=135440 match
+evaluate middle-4   round=2 ns=3425568856 ticks=5035626788 exit=0 bytes=135440 match
+evaluate full-14    round=3 ns=4592211751 ticks=7177765909 exit=0 bytes=135440 match
+evaluate full-4     round=3 ns=4971372023 ticks=8656165909 exit=0 bytes=135440 match
+evaluate full-1     round=3 ns=7379657444 ticks=12105765909 exit=0 bytes=135440 match
+evaluate middle-14  round=3 ns=3194287728 ticks=4317309983 exit=0 bytes=135440 match
+evaluate middle-4   round=3 ns=3278766863 ticks=5035626788 exit=0 bytes=135440 match
+evaluate rows-14    round=3 ns=3536651060 ticks=5282273299 exit=0 bytes=135440 match
+evaluate rows-4     round=3 ns=3626979607 ticks=6213449659 exit=0 bytes=135440 match
+stress first ticks=1537698391 exit=0 bytes=135440 match
+stress last ticks=7752925591 exit=0 bytes=135440 match
+full-1     calibration_ns=7125246558 evaluation_ns=7379657444
+full-4     calibration_ns=5111257613 evaluation_ns=5081608157
+full-14    calibration_ns=4692520675 evaluation_ns=4592897172
+rows-4     calibration_ns=3644307678 evaluation_ns=3658539390
+rows-14    calibration_ns=3479534762 evaluation_ns=3536651060
+middle-4   calibration_ns=3269047377 evaluation_ns=3325821084
+middle-14  calibration_ns=3058324910 evaluation_ns=3194287728
