@@ -2,6 +2,9 @@
 from pathlib import Path
 
 from frontend import BUILTINS, symbol
+from counted import emit_counted
+from distance import emit_distance
+from ranges import infer
 
 
 def signature(fn):
@@ -51,9 +54,12 @@ def embed_filter(name, plan):
 
 
 class Emitter:
-    def __init__(self, program, imports):
+    def __init__(self, program, imports, optimize=True):
         self.p = program
         self.imports = imports
+        self.optimize = optimize
+        self.ranges = infer(program) if optimize else {}
+        self.batch = None
         self.output = []
         self.indent = 0
         self.counter = 0
@@ -70,6 +76,9 @@ class Emitter:
     def element(self, e):
         name = e.token.text
         i = self.expr(e.args[0])
+        bounds = self.ranges.get(id(e.args[0]))
+        if bounds and 0 <= bounds[0] <= bounds[1] < self.p.arrays[name]:
+            return f"array_{name}[{i}]"
         valid = self.temp(f"ls_index({i}, {self.p.arrays[name]}, {e.token.line})")
         return f"array_{name}[{valid}]"
 
@@ -109,6 +118,8 @@ class Emitter:
             self.line("}")
             return value
         y = self.expr(e.args[1])
+        if id(e) in self.ranges:
+            return self.temp(f"{x} {op} {y}")
         if op in ("+", "-", "*"):
             name = {"+": "add", "-": "sub", "*": "mul"}[op]
             return self.temp(f"ls_{name}({x}, {y}, {line})")
@@ -121,9 +132,13 @@ class Emitter:
         for s in body:
             a, line = s.parts, s.token.line
             if s.tag == "while":
+                guarded = self.optimize and (emit_distance(self, s) or emit_counted(self, s))
+                if guarded:
+                    self.indent += 1
                 self.line("for (;;) {")
                 self.indent += 1
-            self.line(f"ls_tick(1, {line});")
+            if self.batch is None:
+                self.line(f"ls_tick(1, {line});")
             if s.tag == "let":
                 value = self.expr(a[1])
                 self.line(f"Word {s.binding} = {value};")
@@ -133,6 +148,8 @@ class Emitter:
                 self.line(f"{lhs} = {value};")
             elif s.tag == "return":
                 value = self.expr(a[0])
+                if self.batch is not None:
+                    self.line(f"ls_budget -= {self.batch[id(s)]};")
                 self.line("--ls_depth;")
                 self.line(f"return {value};")
             elif s.tag == "call":
@@ -151,9 +168,14 @@ class Emitter:
                 self.block(a[1])
                 self.indent -= 1
                 self.line("}")
+                if guarded:
+                    self.indent -= 1
+                    self.line("}")
         self.indent -= 1
 
     def source(self):
+        if not self.optimize:
+            self.line("#define LEASH_LOCKED_IO 1")
         self.line(Path(__file__).with_name("runtime.h").read_text(encoding="ascii"))
         for name, size in self.p.arrays.items():
             self.line(f"static Word array_{name}[{size}];")

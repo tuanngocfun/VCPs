@@ -359,7 +359,8 @@ def replay():
             for line in (folder / "inputs.sha256").read_text().splitlines():
                 sha, source = line.split()
                 path = Path(source)
-                saved = folder / "leashc.py.txt" if source == "native/leashc.py" else ROOT / path
+                archived = {"native/leashc.py", "native/backend.py", "native/runtime.h"}
+                saved = folder / (path.name + ".txt") if source in archived else ROOT / path
                 require(path.parts[0] == "native" and ".." not in path.parts and
                         hashlib.sha256(saved.read_bytes()).hexdigest() == sha,
                         f"local source differs at {source}")

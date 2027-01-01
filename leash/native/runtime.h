@@ -1,5 +1,13 @@
 /* Leash 2 runtime, included directly in each generated C translation unit.
    Compilation targets GCC or Clang with 64-bit checked arithmetic builtins. */
+/* The standalone runtime owns its standard streams and has no threads.
+   Keep stdio buffering and EOF/error semantics while avoiding per-byte locks. */
+#if defined(__linux__) && !defined(LEASH_LOCKED_IO)
+# ifndef _POSIX_C_SOURCE
+#  define _POSIX_C_SOURCE 200809L
+# endif
+# define LS_FAST_IO 1
+#endif
 #include <stdint.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -51,7 +59,11 @@ static inline Word ls_divrem(Word x, Word y, int line, int remainder) {
 }
 
 static Word ls_read(int line) {
+#ifdef LS_FAST_IO
+    int c = getchar_unlocked();
+#else
     int c = getchar();
+#endif
     if (c == EOF && ferror(stdin)) ls_fail(line, "input failed");
     return c == EOF ? -1 : c;
 }
@@ -60,6 +72,8 @@ static Word ls_write(int line, Word value) {
     if (value < 0 || value > 255) ls_fail(line, "expected output byte");
 #ifdef LEASH_INIT_STREAM
     if (printf("%02x", (unsigned)value) < 0) ls_fail(line, "serial output failed");
+#elif defined(LS_FAST_IO)
+    if (putchar_unlocked((int)value) == EOF) ls_fail(line, "output failed");
 #else
     if (putchar((int)value) == EOF) ls_fail(line, "output failed");
 #endif

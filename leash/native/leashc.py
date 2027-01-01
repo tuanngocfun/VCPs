@@ -51,11 +51,15 @@ def main():
     parser.add_argument("--static", action="store_true", help="request a static executable on Linux")
     parser.add_argument("--meter", action="store_true",
                         help="report consumed work on stderr after a normal return")
+    parser.add_argument("--reference", action="store_true",
+                        help="use original statement-by-statement lowering for build or emit")
     parser.add_argument("--require-bound", action="store_true",
                         help="require a static work and filter-call bound before proceeding")
     parser.add_argument("--linux-init-stream", action="store_true",
                         help="run as Linux PID 1 with /input.u8 and hex-framed serial output")
     args = parser.parse_args()
+    if args.reference and args.action not in ("build", "emit"):
+        parser.error("--reference requires build or emit")
     if args.action == "optimize":
         from optimizer.search import tune
         if not args.out:
@@ -101,7 +105,7 @@ def main():
             print(f"OK {len(program.functions)} functions, {8 * sum(program.arrays.values())} array bytes,"
                   f" {program.budget} work units, {len(tables)} checked filters")
             return 0
-        c = Emitter(program, tables).source()
+        c = Emitter(program, tables, optimize=not args.reference).source()
         if args.meter:
             c = f"#define LEASH_METER_BUDGET {program.budget}\n" + c
         if args.linux_init_stream:

@@ -7,6 +7,9 @@ on:
       - "leash/bench/programs/**"
       - "leash/bench/measure.c"
       - "leash/bench/study.py"
+      - "leash/bench/paired.py"
+      - "leash/native/*.py"
+      - "leash/native/runtime.h"
       - "leash/bench/compute.py"
       - "leash/bench/fixtures.py"
       - "leash/bench/streams.py"
@@ -24,6 +27,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 67387c70377297315be22d36bddcb1fe8f809fcd
+          path: baseline
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -32,6 +40,19 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends rustc lua5.4
           python3 -m pip install numpy==2.2.6
+      - name: Interleave old and new native builds and isolate stream locking
+        run: |
+          set -o pipefail
+          mkdir -p build/comparison
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+          python3 -B -u bench/paired.py --baseline ../baseline/leash --out build/paired | tee build/comparison/log.txt
+          cp build/paired/{paired.json,trials.csv,io.csv} build/comparison/
+          python3 -B bench/paired.py --replay build/comparison
+      - uses: actions/upload-artifact@v6
+        with:
+          name: paired
+          path: leash/build/comparison/
+          retention-days: 14
       - name: Run a single-core comparison
         run: |
           set -o pipefail
@@ -40,7 +61,7 @@ jobs:
           export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
           PATH="/usr/bin:$PATH" "$py" -B -u bench/study.py | tee build/archive/log.txt
           cp build/bench/{bench.json,trials.csv,builds.csv} build/archive/
-          "$py" -B bench/replay.py build/archive
+          "$py" -B bench/replay.py build/archive evidence/bench/local
       - uses: actions/upload-artifact@v6
         if: always()
         with:
