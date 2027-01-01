@@ -1,9 +1,36 @@
 """Exercise both archives offline and compare displayed rounds with the raw CSV."""
 import csv
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 import sys
 
 from playwright.sync_api import sync_playwright
+
+
+def milliseconds(value):
+    """Match en-US Intl.NumberFormat, including half-microsecond ties."""
+    return format(Decimal(value).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP), ",.3f")
+
+
+def check_rounds(page, path, languages, selected):
+    expected = {}
+    with path.open() as f:
+        for r in csv.DictReader(f):
+            row = expected.setdefault(r["case"], {}).setdefault(r["language"], [])
+            assert int(r["round"]) == len(row)
+            row.append(milliseconds(Decimal(r["wall_ns"]) / 1_000_000))
+    assert len(expected) == 20
+    for key, records in expected.items():
+        button = page.locator(f'#rows button[data-key="{key}"]')
+        button.click()
+        rows = page.locator(".raw tbody tr")
+        assert rows.count() == len(languages)
+        for i, lang in enumerate(languages):
+            actual = rows.nth(i).locator("td").all_text_contents()[1:]
+            assert len(records[lang]) == 9 and actual == records[lang], (
+                path, key, lang, actual, records[lang])
+        button.click()
+    page.locator(f'#rows button[data-key="{selected}"]').click()
 
 
 def exercise(page, folder):
@@ -18,17 +45,12 @@ def exercise(page, folder):
         assert page.locator("#rows > tr").count() == 20
         root = Path("evidence/simd") / host
         page.locator("#peer").select_option("before")
-        button.click()
-        with (root / "paired" / "trials.csv").open() as f:
-            paired = [r for r in csv.DictReader(f) if r["case"] == key]
-        for i, lang in enumerate(("before", "after")):
-            values = [f'{int(r["wall_ns"])/1e6:,.3f}' for r in paired if r["language"] == lang]
-            assert page.locator(".raw tbody tr").nth(i).locator("td").all_text_contents()[1:] == values
+        check_rounds(page, root / "paired" / "trials.csv", ("before", "after"), key)
         with (root.parent / "controls.csv").open() as f:
             controls = [r for r in csv.DictReader(f) if r["host"] == host and r["case"] == key]
         assert len(controls) == 4
         assert page.locator(".variant b").all_text_contents() == [
-            f'{float(r["median_ms"]):,.3f} ms' for r in controls]
+            milliseconds(r["median_ms"]) + " ms" for r in controls]
         if host == "local":
             page.screenshot(path=folder / "speedup.png", full_page=True)
         button.click()
@@ -40,13 +62,8 @@ def exercise(page, folder):
             page.locator("#peer").select_option(peer)
             count = sum(r["language"] == peer and r["leash_decision"] == "faster" for r in records)
             assert page.locator("#counts span").first.inner_text() == f"Leash faster {count}"
-        button.click()
+        check_rounds(page, root / "trials.csv", ("leash", "c", "rust", "lua"), key)
         assert trials[0]["sha256"] in page.locator(".digest").last.inner_text()
-        rows = page.locator(".raw tbody tr")
-        assert rows.count() == 4
-        for i, lang in enumerate(("leash", "c", "rust", "lua")):
-            values = [f'{int(r["wall_ns"])/1e6:,.3f}' for r in trials if r["language"] == lang]
-            assert rows.nth(i).locator("td").all_text_contents()[1:] == values
         if host == "local":
             page.screenshot(path=folder / "bench-desktop.png", full_page=True)
         button.click()
