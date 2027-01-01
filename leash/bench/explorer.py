@@ -68,7 +68,7 @@ header{letter-spacing:.5px;font-size:10px}h1{margin-top:22px}.controls{gap:8px}n
 </style></head>
 <body><main>
 <header><span>LEASH &nbsp; / &nbsp; BENCHMARKS</span><span>LINUX &nbsp; · &nbsp; 1 CPU</span></header>
-<h1>How much faster is Leash?</h1>
+<h1>Where does Leash save time?</h1>
 <p>Compare the previous compiler (8e23e3c) with compact arrays and SIMD (f742196). Open a row for all eight rounds. Matrix, stencil and MNIST rows also show what each optimization contributed.</p>
 <noscript>Enable JavaScript to read the samples stored inside this page.</noscript>
 <div class="controls"><label>Machine <select id="host"><option value="local">Local Ubuntu · Slurm</option><option value="hosted">GitHub · Ubuntu</option></select></label>
@@ -79,6 +79,7 @@ header{letter-spacing:.5px;font-size:10px}h1{margin-top:22px}.controls{gap:8px}n
 <div><div>Wall time across 20 workloads</div><div id="bands"></div><div class="key" id="counts"></div></div>
 </section>
 <small>Faster requires a median at least 5% lower and a win in seven or more of eight matched rounds. Other differences are marked unclear. The time ratio is a geometric mean, averaging variants within each program first.</small>
+<p class="caption">C and Rust use 64-bit arrays in the main matrix and pointer tests. Open Matrix product or Chase · wide on the local machine to see how matching array widths changes the ranking.</p>
 <h2>Explore the measurements</h2>
 <nav id="tabs" aria-label="Measurements"></nav><p id="help"></p>
 <div class="box"><table id="matrix"><thead><tr><th id="kind">Workload</th><th>Leash</th><th>C</th><th>Rust</th><th>Lua</th><th class="units" id="unit"></th><th class="outcome" id="decision"></th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -123,6 +124,18 @@ function details(cell,key,item,program,values,isBuild,peer){
  const layout=program.layout;
  if(layout.logical_bytes){
   add(cell,"span","Array storage · "+number(layout.logical_bytes)+" → "+number(layout.storage_bytes)+" bytes. All arithmetic retains 64-bit semantics.","caption");
+ }
+ if(!isBuild&&item.widths){
+  add(cell,"strong","Follow-up · same array widths across languages");
+  const table=add(cell,"table",undefined,"widths"), head=add(add(table,"thead"),"tr");
+  for(const label of ["Storage","Leash","C","Rust"])add(head,"th",label);
+  const body=add(table,"tbody");
+  for(const [suffix,label] of [["64","64-bit"],["","Compact"]]){
+   const row=add(body,"tr");add(row,"td",label);
+   for(const lang of ["leash","c","rust"])add(row,"td",ms(item.widths[lang+suffix]));
+  }
+  add(cell,"span","Median milliseconds over 12 balanced rounds on the local CPU, separate from the suite. "+
+    (key==="matmul/dense"?"Compact uses 16-bit inputs and a 32-bit product array.":"Compact uses 32-bit links and a 64-bit total."),"caption");
  }
  if(paired&&item.controls){
   add(cell,"strong","Separate experiment · compact arrays and explicit SIMD");

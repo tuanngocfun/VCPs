@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import ablation
+import widths
 from fixtures import sha
 from paired import compiler_files, verify
 from replay import ARCHIVE, ROOT, comparable, replay, require
@@ -69,6 +70,10 @@ def performance(out, study=SIMD):
             data["pairs"]["before"] = dict(ratio=ratio, counts=counts)
     if study == SIMD:
         controls(current, out, baseline)
+        cpu, medians = widths.verify(SIMD / "local/widths", baseline)
+        require(cpu == current["local"]["environment"]["cpu"], "width control host differs")
+        for key, values in medians.items():
+            current["local"]["cases"][key]["widths"] = values
     return current
 
 

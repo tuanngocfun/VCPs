@@ -2,6 +2,7 @@
 import csv
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
+from statistics import median
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -20,11 +21,30 @@ def check_rounds(page, path, languages, selected):
             assert int(r["round"]) == len(row)
             row.append(milliseconds(Decimal(r["wall_ns"]) / 1_000_000))
     assert len(expected) == 20
+    widths = {}
+    if path.parent.name == "local":
+        with (path.parent / "widths/trials.csv").open() as f:
+            for r in csv.DictReader(f):
+                if int(r["round"]):
+                    widths.setdefault(r["case"], {}).setdefault(r["language"], []).append(
+                        Decimal(r["wall_ns"]) / 1_000_000)
+        assert set(widths) == {"matmul/dense", "chase/wide"}
     for key, records in expected.items():
         button = page.locator(f'#rows button[data-key="{key}"]')
         button.click()
         rows = page.locator(".raw tbody tr")
         assert rows.count() == len(languages)
+        if path.parent.name in ("local", "hosted"):
+            cells = page.locator(".widths tbody td").all_text_contents()
+            expected_cells = []
+            if key in widths:
+                for suffix, title in (("64", "64-bit"), ("", "Compact")):
+                    expected_cells.append(title)
+                    for lang in ("leash", "c", "rust"):
+                        values = widths[key][lang + suffix]
+                        assert len(values) == 12
+                        expected_cells.append(milliseconds(median(values)))
+            assert cells == expected_cells, (path, key, cells, expected_cells)
         for i, lang in enumerate(languages):
             actual = rows.nth(i).locator("td").all_text_contents()[1:]
             assert len(records[lang]) == 9 and actual == records[lang], (

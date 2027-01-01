@@ -1,6 +1,6 @@
 # Original Leash comparison with C, Rust and Lua
 
-This archive covers the compiler before the January performance update. See [the new results](../fast/) for the optimized compiler, matched trials and stream locking control.
+This archive covers the compiler before the January performance update. See [the first update](../fast/) for the stream locking control and [the second update](../simd/) for compact arrays, SIMD and matched-width trials.
 
 **[Download the original interactive results](https://github.com/tuanngocfun/VCPs/raw/67387c70377297315be22d36bddcb1fe8f809fcd/leash/benchmarks.html)** · [Full methods and rerun instructions](../../bench/) · [Technical report](../../report/leash.pdf#page=15)
 

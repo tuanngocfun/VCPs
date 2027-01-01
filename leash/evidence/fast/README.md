@@ -1,6 +1,8 @@
-# What changed when Leash recompiled the same programs?
+# First compiler update
 
-**[Download the offline viewer](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html)** · [Speedups by case](speedups.csv) · [Latest language comparison](metrics.csv) · [Builds](build-metrics.csv) · [Workload sensitivity](sensitivity.csv) · [Technical report, pp. 18–19](../../report/leash.pdf#page=18)
+This archive covers the first optimization study. See [the second study](../simd/) for compact arrays, SIMD and the matched-width comparison.
+
+**[Download the offline viewer](https://github.com/tuanngocfun/VCPs/raw/8e23e3c5e5e8e244afd5846fa4b225065b59606a/leash/benchmarks.html)** · [Speedups by case](speedups.csv) · [Language comparison](metrics.csv) · [Builds](build-metrics.csv) · [Workload sensitivity](sensitivity.csv) · [Technical report, pp. 18–19](../../report/leash.pdf#page=18)
 
 The updated compiler ran the twenty workloads **1.48× faster locally and 1.49× faster on the hosted CPU**, weighting each of ten programs equally. Every program used its original source, inputs, output protocol and work budget. Both builds returned identical output bytes and charged the same work on every timing input.
 
@@ -47,16 +49,16 @@ Leash took 1.48× Rust time and 1.72× C time locally, and 1.44× Rust time and 
 
 ## Reproduce
 
-From `leash/`, check the archives and rebuild the results without downloading the dataset.
+From `leash/` on the current branch, check the archives and regenerate the four CSV files without downloading the dataset.
 
 ```sh
-python3 -B bench/explorer.py build/comparison
+python3 -B bench/performance.py build/first-update
 python3 -B tests/compiler_ranges.py
 python3 -B native/tests/test_fast.py
 python3 -B native/tests/test_distance.py
 ```
 
-For fresh timings use the [Linux toolchain and fixture setup](../../bench/). The [workflow](../../../.github/workflows/leash-bench.yml) checks out the actual [earlier compiler](https://github.com/tuanngocfun/VCPs/commit/67387c70377297315be22d36bddcb1fe8f809fcd) next to [the updated one](https://github.com/tuanngocfun/VCPs/commit/6caa3052e968637fb15b2649134281380bc5349b). With the Git history available, create a fresh baseline directory and run the comparison.
+To time this historical version, first check out [the snapshot used in the study](https://github.com/tuanngocfun/VCPs/tree/8e23e3c5e5e8e244afd5846fa4b225065b59606a/leash). For fresh timings use the [Linux toolchain and fixture setup](../../bench/). The [workflow](../../../.github/workflows/leash-bench.yml) checks out the actual [earlier compiler](https://github.com/tuanngocfun/VCPs/commit/67387c70377297315be22d36bddcb1fe8f809fcd) next to [the updated one](https://github.com/tuanngocfun/VCPs/commit/6caa3052e968637fb15b2649134281380bc5349b). With the Git history available, create a fresh baseline directory and run the comparison.
 
 ```sh
 mkdir -p build/original-compiler

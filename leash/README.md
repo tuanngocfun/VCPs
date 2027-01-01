@@ -6,11 +6,13 @@ Leash 2 is a typed programming language with a native compiler. Its programs cou
 
 ### Leash, C, Rust and Lua
 
-**[Download the interactive results](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html)** · [All new runs](evidence/fast/) · [Original measurements](evidence/bench/) · [Programs and protocol](bench/) · [Report, pages 18–19](report/leash.pdf#page=18)
+**[Download the interactive results](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html)** · [Latest runs](evidence/simd/) · [First compiler update](evidence/fast/) · [Original measurements](evidence/bench/) · [Programs and protocol](bench/) · [Report, pages 20–21](report/leash.pdf#page=20)
 
-Recompiling the same programs produced a **1.48× speedup locally and 1.49× on the hosted CPU**. Matrix multiplication sped up 2.50× locally, and MNIST prediction sped up 2.58×. All twenty outputs and work counts matched. Rebuild existing programs to use the new defaults. For diagnostic comparisons, pass `--reference` to `leashc.py build` or `emit`.
+The new compiler sped up the same programs **1.30× locally and 1.27× on the hosted CPU** relative to the previous release. Local matrix multiplication fell from 14.19 to 4.69 ms and MNIST prediction from 61.43 to 23.88 ms. Output bytes and work counts matched for all 20 workloads. The small pointer chase took 18.2% longer on the hosted CPU.
 
-The separate four-language run gave Leash **1.72× the C time, 1.48× the Rust time and 0.080× the Lua time** locally. Open `benchmarks.html` to inspect the matched rounds and choose a language for the four-way results. Run `python3 -B bench/explorer.py build/comparison` here to verify the data and regenerate the viewer.
+Leash still took **15.1% longer than Rust locally and 16.4% longer on the hosted CPU** across the suite. The main C and Rust matrix tests use 64-bit arrays. A [follow-up with matched widths](evidence/simd/#what-happens-when-c-and-rust-also-use-smaller-arrays) put C first at 3.73 ms, Leash second at 4.83 ms and Rust third at 7.07 ms locally. Open `benchmarks.html` for the individual rounds or run `python3 -B bench/explorer.py build/comparison` here to rebuild it.
+
+Recompile existing programs to use compact storage and explicit SIMD where eligible. Run `python3 -B native/leashc.py layout bench/programs/matmul.lsh` to see the array widths and bounds. For diagnostic builds, `--no-compact` selects 64-bit arrays, `--no-simd` disables the compiler's explicit vector code and `--reference` selects the original checked path. See the [controls and reproduction guide](evidence/simd/#reproduce).
 
 ### Let the compiler choose
 

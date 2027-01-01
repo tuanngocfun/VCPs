@@ -83,10 +83,10 @@ def run(out, baseline):
 
 
 def verify(folder, baseline):
+    medians = {}
     info = json.loads((folder / "widths.json").read_bytes(), object_pairs_hook=unique)
     require(info["environment"]["affinity_count"] == 1 and info["compiler"] == compiler_files(ROOT),
             "width control environment or compiler")
-    print(info["environment"]["cpu"], "median ms (12 measured launches, 1 warmup)")
     with (folder / "trials.csv").open(newline="") as fp:
         rows = csv.DictReader(fp)
         require(rows.fieldnames == FIELDS, "trial columns")
@@ -105,8 +105,9 @@ def verify(folder, baseline):
                             and int(row["bytes"]) == ref["output_bytes"], "invalid trial")
                     if r:
                         times[config].append(int(row["wall_ns"]))
-            print(key, " ".join(f"{k}={median(v)/1e6:.3f}" for k, v in times.items()))
+            medians[key] = {k: median(v) for k, v in times.items()}
         require(next(rows, None) is None, "extra trials")
+    return info["environment"]["cpu"], medians
 
 
 if __name__ == "__main__":
@@ -120,4 +121,7 @@ if __name__ == "__main__":
     manifest = replay(ARCHIVE / "local")
     if args.out:
         run(folder, manifest)
-    verify(folder, manifest)
+    cpu, medians = verify(folder, manifest)
+    print(cpu, "median ms (12 measured launches, 1 warmup)")
+    for key, values in medians.items():
+        print(key, " ".join(f"{k}={v/1e6:.3f}" for k, v in values.items()))
