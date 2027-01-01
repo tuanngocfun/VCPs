@@ -55,6 +55,22 @@ async function checkCabinets(page) {
 }
 
 export async function runRoomE2E({ baseUrl, runWithErrorGuards }) {
+  await runWithErrorGuards("Room: painted CRT edges win over neighbouring silhouettes", {
+    viewport: { width: 600, height: 600 }
+  }, async page => {
+    await enter(page, baseUrl);
+    const hits = [];
+    for (const x of [143.009, 456.991]) {
+      const y = 232.933;
+      const hit = await page.evaluate(([x, y]) =>
+        document.elementFromPoint(x, y)?.closest("[data-cabinet]")?.dataset.cabinet, [x, y]);
+      await page.mouse.click(x, y);
+      await page.locator('[data-room][data-near]:not([data-near=""])').waitFor({ timeout: 8000 });
+      hits.push([hit, await page.locator(ROOM).getAttribute("data-near")]);
+    }
+    assert.deepEqual(hits, [["tetris", "tetris"], ["chess", "chess"]]);
+  });
+
   await runWithErrorGuards("Room: lower CRT clicks reach the visible machine across aspect ratios", DESKTOP, async page => {
     await enter(page, baseUrl);
     for (const [width, height] of [[500, 500], [600, 600], [768, 768], [1280, 800], [390, 844]]) {
