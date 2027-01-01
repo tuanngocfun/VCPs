@@ -1,5 +1,5 @@
 \pdfbookmark[1]{Four languages on two machines}{bench}
-\eyebrow{15 \enspace / \enspace CROSS-LANGUAGE BENCHMARK}
+\eyebrow{15 \enspace / \enspace ORIGINAL BENCHMARK \enspace / \enspace UPDATE ON PAGES 18--19}
 \headline{What does a checked program cost?}
 \deck{Ten programs, twenty inputs and four implementations of each program. Leash finished ahead of Lua in every case. C and Rust generally finished ahead of Leash.}
 
@@ -106,8 +106,8 @@ Lua & 1.29* & 0.56* & 20,350 & 15,072 & 6,144\\
 \bottomrule
 \end{tabular*}
 
-\sub{What would change my conclusion?}
-Leash, C and Rust all compile to native code here. Leash adds checked integer operations, index checks and a work budget. The baselines have different runtime checks, storage and I/O. To isolate one cost, I would first change only the byte reader, preserve all output and work counts, then repeat the same streaming workloads. A gain confined to tiny inputs would weaken the buffering hypothesis.
+\sub{Which costs can we isolate?}
+Leash, C and Rust all compile to native code here. Leash adds checked integer operations, index checks and a work budget. The baselines have different runtime checks, storage and I/O. Pages 18--19 report a follow-up that changes how the compiler implements those checks and measures the effect of per-byte stream locking separately.
 
 \vfill
 \note{Linux x86-64, one logical CPU per run. GCC 13.3 at \texttt{-O2} for Leash and C, Rust 1.75 at optimization level 2, Lua 5.4.6. Shared hosts can introduce noise. See \href{\repo/bench}{the protocol} for every flag and input.}

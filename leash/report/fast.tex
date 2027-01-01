@@ -1,0 +1,69 @@
+\pdfbookmark[1]{Compiler speedups}{faster}
+\eyebrow{18 \enspace / \enspace COMPILER UPDATE}
+\headline{Faster loops with the same work budget}
+\deck{The new compiler finished the matched suite $1.48\times$ faster locally and $1.49\times$ faster on the hosted CPU. Both compilers read the same programs. All twenty outputs and all twenty work counts agreed.}
+
+\sub{Prove the easy checks once}
+The compiler tracks closed integer intervals for each occurrence of an expression. It recognizes counters that start at zero and have a single increment, and tracks immutable locals. A subscript can become a direct access if the whole index range fits. Arithmetic becomes ordinary signed C only if both endpoints of the mathematical result fit. Unknown inputs keep the usual checks.
+
+Every array starts at zero. Initially propose $[-1,255]$ for every element to accommodate a byte or end of file. Remove a proposed array whenever any store, in any function, falls outside the interval or lacks a proof. Repeat until all remaining stores preserve the joint invariant. Incomplete analysis discards these assumptions.
+
+For an accumulator array updated only by adding a bounded term to an old element, each store raises the largest magnitude by at most $M$, the maximum absolute term. With budget $B$, the magnitude cannot exceed $BM$. In matrix multiplication $M=255^2$ and $B=10^8$. Even this loose bound supports native 64-bit arithmetic.
+
+\sub{Charge a counted loop once}
+If each full iteration costs $s$ ticks and $n$ iterations remain, the normal exit costs $sn+1$. The guard checks $n\leq\lfloor(b-1)/s\rfloor$ for positive remaining budget $b$. On a recognized early return the compiler charges only the completed steps and the executed prefix. A failed guard uses the original loop so partial output and the line of a budget failure remain observable.
+
+\sub{Check a whole distance calculation}
+For a contiguous squared-distance reduction, first check slice bounds, available work and accumulator headroom. Compute an unsigned candidate sum while OR-ing all input bits together. If that OR exceeds 255, discard the candidate and repeat in original order with full checks. Otherwise every term is at most $255^2$ and the accepted loop length ensures the sum fits 32 bits. Only then update the counter, sum and budget.
+
+\boxtext{Separate Linux trials restored stream locking while keeping the new loop code. Removing per-byte locks alone sped up the 8 MiB word counter $1.39\times$ locally and $1.37\times$ on the hosted CPU. The runtime is single threaded. Buffered standard I/O remains in use.}
+
+\vfill
+\note{The compiler remains trusted. Tests cover both optimized and fallback execution, including the first failing statement. Use \texttt{--reference} for the original lowering.}
+\newpage
+\pdfbookmark[1]{Matched compiler trials}{matched}
+\eyebrow{19 \enspace / \enspace PAIRED RESULTS}
+\headline{The gains depend on the workload}
+\deck{Each machine ran the old and new compiler outputs in alternating order. Times are median milliseconds. Gain divides old time by new time. Wins count faster rounds for the new executable.}
+
+{\small\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{Local \enspace / \enspace Slurm 5371} &
+\multicolumn{4}{c}{Hosted \enspace / \enspace GitHub Actions}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+Input & Old & New & Gain & Wins & Old & New & Gain & Wins\\
+\midrule
+Words, 1 KiB & 0.68 & 0.70 & 0.96$\times$ & 0/8 & 0.40 & 0.39 & 1.01$\times$ & 4/8 \\
+Words, 1 MiB & 7.43 & 5.47 & 1.36$\times$ & 8/8 & 5.15 & 3.83 & 1.35$\times$ & 8/8 \\
+Words, 8 MiB & 55.33 & 39.58 & 1.40$\times$ & 7/8 & 38.57 & 28.02 & 1.38$\times$ & 8/8 \\
+RLE, long & 9.62 & 6.93 & 1.39$\times$ & 8/8 & 4.94 & 4.71 & 1.05$\times$ & 8/8 \\
+RLE, alternating & 26.77 & 19.94 & 1.34$\times$ & 8/8 & 15.28 & 12.52 & 1.22$\times$ & 8/8 \\
+RLE, random & 26.80 & 20.16 & 1.33$\times$ & 8/8 & 15.05 & 12.57 & 1.20$\times$ & 8/8 \\
+Histogram, zero & 17.31 & 13.80 & 1.25$\times$ & 8/8 & 9.18 & 9.45 & 0.97$\times$ & 0/8 \\
+Histogram, even & 17.18 & 13.39 & 1.28$\times$ & 6/8 & 9.13 & 9.05 & 1.01$\times$ & 7/8 \\
+Matrix multiply & 35.91 & 14.39 & 2.50$\times$ & 8/8 & 20.82 & 7.97 & 2.61$\times$ & 8/8 \\
+Image stencil & 17.57 & 12.45 & 1.41$\times$ & 8/8 & 11.30 & 7.82 & 1.45$\times$ & 8/8 \\
+Chase, small & 8.45 & 8.39 & 1.01$\times$ & 7/8 & 5.91 & 5.88 & 1.00$\times$ & 6/8 \\
+Chase, blocked & 34.14 & 31.48 & 1.08$\times$ & 6/8 & 22.62 & 19.09 & 1.18$\times$ & 8/8 \\
+Chase, wide & 128.84 & 127.21 & 1.01$\times$ & 4/8 & 136.41 & 132.95 & 1.03$\times$ & 8/8 \\
+Fibonacci 26 & 2.99 & 3.09 & 0.97$\times$ & 3/8 & 1.27 & 1.27 & 1.01$\times$ & 5/8 \\
+Fibonacci 33 & 36.60 & 36.47 & 1.00$\times$ & 6/8 & 25.72 & 25.75 & 1.00$\times$ & 2/8 \\
+Sort, ordered & 28.30 & 22.49 & 1.26$\times$ & 6/8 & 16.01 & 13.14 & 1.22$\times$ & 8/8 \\
+Sort, random & 51.75 & 41.88 & 1.24$\times$ & 8/8 & 32.80 & 29.74 & 1.10$\times$ & 8/8 \\
+Sort, 8 keys & 34.24 & 27.52 & 1.24$\times$ & 7/8 & 20.78 & 17.68 & 1.18$\times$ & 8/8 \\
+MNIST, train + test & 427.60 & 208.12 & 2.05$\times$ & 8/8 & 236.83 & 85.54 & 2.77$\times$ & 8/8 \\
+MNIST, predict & 154.21 & 59.84 & 2.58$\times$ & 8/8 & 94.94 & 33.33 & 2.85$\times$ & 8/8 \\
+\bottomrule
+\end{tabular*}\par}
+
+\sub{Twelve clear gains on each machine}
+Each host saw twelve clear gains, eight unclear outcomes and zero clear regressions under the rule on page 15. The sets differ. On the hosted CPU the zero-filled histogram lost all eight rounds but its median rose only 2.9\%. Recursion and the wide memory traversal changed little. Rounds measure the same input repeatedly on shared machines.
+
+\sub{Where the native baselines still lead}
+A separate four-language rerun measured optimized Leash at $1.72\times$ C time and $1.48\times$ Rust time locally, and $1.86\times$ C and $1.44\times$ Rust on the hosted CPU. Lua took $12.55\times$ and $11.74\times$ Leash time respectively. Each program carries equal weight. Host load changes between experiments, so use the paired trials above to attribute gains to the compiler.
+
+\vfill
+\note{\href{\repo/evidence/fast}{Full trials and checks} \enspace / \enspace
+\href{https://github.com/tuanngocfun/VCPs/actions/runs/53063473327}{Hosted run 53063473327}
+\enspace / \enspace Original \texttt{67387c7}, optimized \texttt{6caa305}.}

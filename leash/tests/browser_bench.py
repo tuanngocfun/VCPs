@@ -16,11 +16,24 @@ def exercise(page, folder):
     for host in ("local", "hosted"):
         page.locator("#host").select_option(host)
         assert page.locator("#rows > tr").count() == 20
-        with (Path("evidence/bench") / host / "trials.csv").open() as f:
+        root = Path("evidence/fast") / host
+        page.locator("#peer").select_option("before")
+        button.click()
+        with (root / "paired" / "trials.csv").open() as f:
+            paired = [r for r in csv.DictReader(f) if r["case"] == key]
+        for i, lang in enumerate(("before", "after")):
+            values = [f'{int(r["wall_ns"])/1e6:,.3f}' for r in paired if r["language"] == lang]
+            assert page.locator(".raw tbody tr").nth(i).locator("td").all_text_contents()[1:] == values
+        if host == "local":
+            page.screenshot(path=folder / "speedup.png", full_page=True)
+        button.click()
+        with (root / "trials.csv").open() as f:
             trials = [r for r in csv.DictReader(f) if r["case"] == key]
+        with (root.parent / "metrics.csv").open() as f:
+            records = [r for r in csv.DictReader(f) if r["host"] == host]
         for peer in ("rust", "lua", "c"):
             page.locator("#peer").select_option(peer)
-            count = {"rust": 1, "lua": 20, "c": 0}[peer]
+            count = sum(r["language"] == peer and r["leash_decision"] == "faster" for r in records)
             assert page.locator("#counts span").first.inner_text() == f"Leash faster {count}"
         button.click()
         assert trials[0]["sha256"] in page.locator(".digest").last.inner_text()

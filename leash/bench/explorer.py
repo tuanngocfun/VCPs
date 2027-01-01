@@ -1,9 +1,9 @@
-"""Produce the portable four-language results explorer and its two CSV tables."""
+"""Explore matched compiler trials and four-language measurements offline."""
 from pathlib import Path
 import json
 import sys
 
-from summary import ARCHIVE, export
+from performance import performance
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head>
@@ -63,11 +63,11 @@ header{letter-spacing:.5px;font-size:10px}h1{margin-top:22px}.controls{gap:8px}n
 </style></head>
 <body><main>
 <header><span>LEASH &nbsp; / &nbsp; BENCHMARKS</span><span>LINUX &nbsp; · &nbsp; 1 CPU</span></header>
-<h1>Four languages, twenty workloads</h1>
-<p>Each program reads identical bytes and must return the same result. Pick a host and a comparison language, then open a row for individual measurements.</p>
+<h1>How much faster is Leash?</h1>
+<p>Compare the same twenty inputs before and after the compiler update. Open a row for all eight rounds or select another language to see the separate four-language experiment.</p>
 <noscript>Enable JavaScript to read the samples stored inside this page.</noscript>
 <div class="controls"><label>Machine <select id="host"><option value="local">Local Ubuntu · Slurm</option><option value="hosted">GitHub · Ubuntu</option></select></label>
-<label>Compare Leash with <select id="peer"><option value="c">C</option><option value="rust">Rust</option><option value="lua">Lua 5.4</option></select></label></div>
+<label>Compare Leash with <select id="peer"><option value="before">Original Leash</option><option value="c">C</option><option value="rust">Rust</option><option value="lua">Lua 5.4</option></select></label></div>
 <div id="hardware"></div>
 <section class="summary" aria-live="polite">
 <div><span id="headline"></span><strong id="ratio"></strong><span id="weight">Equal weight for each of the ten programs</span></div>
@@ -77,18 +77,19 @@ header{letter-spacing:.5px;font-size:10px}h1{margin-top:22px}.controls{gap:8px}n
 <h2>Explore the measurements</h2>
 <nav id="tabs" aria-label="Measurements"></nav><p id="help"></p>
 <div class="box"><table id="matrix"><thead><tr><th id="kind">Workload</th><th>Leash</th><th>C</th><th>Rust</th><th>Lua</th><th class="units" id="unit"></th><th class="outcome" id="decision"></th></tr></thead><tbody id="rows"></tbody></table></div>
-<footer><p>Each runtime sample includes process startup, input, computation and output. Each language runs twice in each position. The first launch is a warmup. The untimed edge suite checks another 32 inputs per language. All medians exclude warmups.</p>
+<footer><p>Each runtime sample includes startup, input, computation and output. Original and optimized Leash alternate order across eight matched rounds. The separate four-language run puts each language twice in each position. The edge suite checks another 32 inputs per language. All medians exclude warmups.</p>
 <p>Programs share algorithms and fixtures. Their runtimes, buffering and compiler checks differ. Leash counts work and checks integer arithmetic and array indices. Lua runs the source with its interpreter. Native executable sizes include different amounts of runtime code. These results apply to the implementations and hosts recorded here.</p></footer>
 </main>
 <script>
 "use strict";
 const hosts=__DATA__;
-const langs=["leash","c","rust","lua"], labels={leash:"Leash",c:"C",rust:"Rust",lua:"Lua"};
+const langs=["leash","c","rust","lua"], labels={leash:"Leash",c:"C",rust:"Rust",lua:"Lua",before:"Original",after:"Optimized"};
 const $=key=>document.getElementById(key);
 const number=(v,n=0)=>v.toLocaleString("en-US",{minimumFractionDigits:n,maximumFractionDigits:n});
 const ms=t=>number(t/1e6,3);
 const names={"wc/tiny":"Words · 1 KiB","wc/medium":"Words · 1 MiB","wc/large":"Words · 8 MiB","rle/long":"RLE · long runs","rle/alternating":"RLE · alternating","rle/random":"RLE · random","hist/zeros":"Histogram · zeros","hist/uniform":"Histogram · uniform","matmul/dense":"Matrix product","stencil/smooth":"Stencil · 64 passes","chase/l1":"Chase · small","chase/blocked":"Chase · blocked","chase/wide":"Chase · wide","fib/26":"Fibonacci · 26","fib/33":"Fibonacci · 33","sort/ordered":"Sort · ordered","sort/random":"Sort · random","sort/few":"Sort · 8 keys","centroid/train-test":"MNIST · train + test","classify/predict":"MNIST · predict"};
 const modes={
+ speed:["Speedup","ms","Matched wall times in milliseconds. Speedup divides the original median by the optimized median. Above 1× means faster. Wins count the rounds in which the optimized compiler finished first."],
  wall:["Wall time","ms","Median elapsed milliseconds. The last column compares Leash with the selected language. Open a row for the eight measured rounds and warmup."],
  cpu:["CPU time","ms","Median user and system CPU time combined. Values can be close to timer resolution on short runs."],
  rss:["Peak RSS","KiB","Median peak resident memory per fresh process. A dash means at least one sample was unavailable. This includes shared pages and runtime overhead."],
@@ -96,7 +97,7 @@ const modes={
  build:["Build time","ms","Median of four clean builds per program, in milliseconds. Lua needs no build. Its column shows a separate syntax check."],
  size:["File size","KiB","Size of the final unstripped executable or Lua source in KiB. Lua excludes the interpreter. Rust includes linked standard-library code."],
  lines:["Source lines","lines","Physical lines per standalone program, including comments. Style and formatting affect this measure."]};
-let mode="wall", active="";
+let mode="speed", active="", lastPeer="c";
 const narrow=matchMedia("(max-width:520px)"), compact=matchMedia("(max-width:790px)");
 function add(parent,tag,text,cls){
  const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;
@@ -104,20 +105,22 @@ function add(parent,tag,text,cls){
 }
 function fmt(v,key=mode){return v===null?"—":key==="lines"?number(v):key==="rate"&&v<0.01?v.toPrecision(3):number(v,["size","rss"].includes(key)?1:3)}
 function details(cell,key,item,program,values,isBuild,peer){
- const samples=isBuild?program.builds:item.runs;
+ const paired=mode==="speed", keys=paired?["before","after"]:langs;
+ const samples=paired?item.matched:isBuild?program.builds:item.runs;
  add(cell,"strong",key+" · "+modes[mode][0]);
  const maximum=Math.max(...Object.values(values).filter(x=>x!==null));
- for(const lang of langs){
+ for(const lang of keys){
   const row=add(cell,"div",undefined,"card");add(row,"span",labels[lang]);
   const val=values[lang], bar=add(add(row,"div"),"div",undefined,"runbar");
   bar.style.width=val===null?"0%":(val/maximum*100)+"%";
   add(row,"span",fmt(val)+" "+modes[mode][1]);
  }
  if(!isBuild){
-  const t=item.comparisons[peer],p=labels[peer];
+  const t=paired?item.matched:item.comparisons[peer],p=labels[peer];
   const bound=program.bound?number(program.bound):"unknown";
   add(cell,"span",number(item.input_bytes)+" input bytes · "+number(item.output_bytes)+" output bytes · Leash used "+number(item.leash_ticks)+" ticks · static bound "+bound,"caption");
-  add(cell,"span","Leash had lower wall time in "+t.wins+" of 8 rounds against "+p+". Its median was "+t.ratio.toFixed(3)+"× the "+p+" time.","caption");
+  add(cell,"span",paired?"Both compilers returned identical bytes and work counts. Optimized Leash won "+t.wins+" of 8 rounds.":"Leash had lower wall time in "+t.wins+" of 8 rounds against "+p+". Its median was "+t.ratio.toFixed(3)+"× the "+p+" time.","caption");
+  if(paired&&item.io_speedup)add(cell,"span","Stream locking control · "+item.io_speedup.toFixed(2)+"× speedup from unlocked I/O alone in a separate matched run.","caption");
   add(cell,"div","Input SHA-256 · "+item.input_sha256,"digest");
   add(cell,"div","Output SHA-256 · "+item.output_sha256,"digest");
  }
@@ -125,8 +128,8 @@ function details(cell,key,item,program,values,isBuild,peer){
  add(cell,"span",(isBuild?"Clean builds and Lua syntax checks":raw?modes[mode][0]:"Wall time")+" per launch · "+(mode==="rss"?"KiB":"ms"),"caption");
  const table=add(cell,"table",undefined,"raw"),head=add(add(table,"thead"),"tr"),body=add(table,"tbody");
  add(head,"th","Language");if(!raw)add(head,"th","Warmup");
- for(let i=1;i<=samples.c.wall_ns.length;i++)add(head,"th","R"+i);
- for(const lang of langs){
+ for(let i=1;i<=samples[keys[0]].wall_ns.length;i++)add(head,"th","R"+i);
+ for(const lang of keys){
   const tr=add(body,"tr"),s=samples[lang];add(tr,"td",labels[lang]);if(!raw)add(tr,"td",ms(s.warmup_ns));
   const cells=mode==="rss"?s.rss_kib.map(x=>x?number(x):"—"):mode==="cpu"?s.cpu_us.map(x=>number(x/1000,3)):s.wall_ns.map(ms);
   for(const value of cells)add(tr,"td",value);
@@ -136,17 +139,20 @@ function details(cell,key,item,program,values,isBuild,peer){
 function render(){
  const data=hosts[$("host").value],peer=$("peer").value,env=data.environment,ratio=data.pairs[peer].ratio,counts=data.pairs[peer].counts;
  $("hardware").textContent=env.cpu+" · GCC "+env.gcc.split(" ").at(-1)+" · Rust "+env.rust.split(" ")[1]+" · "+env.lua.split("  ")[0];
- $("headline").textContent="Leash wall time ÷ "+labels[peer]+" wall time";
- $("ratio").textContent=ratio.toFixed(3)+"×";
+ const paired=mode==="speed";
+ $("headline").textContent=paired?"Original time ÷ optimized time":"Leash wall time ÷ "+labels[peer]+" wall time";
+ $("ratio").textContent=(paired?1/ratio:ratio).toFixed(3)+"×";
+ const headings=paired?["Original","Latest","Speedup","Wins"]:langs.map(k=>labels[k]);
+ headings.forEach((t,i)=>$("matrix").tHead.rows[0].cells[i+1].textContent=t);
  $("bands").replaceChildren();$("counts").replaceChildren();
- const titles={faster:"Leash faster",unclear:"Unclear",slower:labels[peer]+" faster"};
+ const titles={faster:paired?"Optimized faster":"Leash faster",unclear:"Unclear",slower:labels[peer]+" faster"};
  for(const k of ["faster","unclear","slower"]){
   add($("bands"),"span").style.width=(counts[k]*5)+"%";add($("counts"),"span",titles[k]+" "+counts[k]);
  }
  for(const b of $("tabs").children)b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
  $("help").textContent=modes[mode][2];
  const build=["build","size","lines"].includes(mode);
- $("kind").textContent=build?"Program":"Workload";$("unit").textContent="Unit";$("decision").textContent=mode==="wall"?"vs "+labels[peer]:"";
+ $("kind").textContent=build?"Program":"Workload";$("unit").textContent="Unit";$("decision").textContent=paired?"Result":mode==="wall"?"vs "+labels[peer]:"";
  $("rows").replaceChildren();
  for(const [key,item] of Object.entries(build?data.programs:data.cases)){
   const prog=build?item:data.programs[item.program], row=add($("rows"),"tr",undefined,key===active?"active":"");
@@ -154,7 +160,13 @@ function render(){
   btn.dataset.key=key;btn.setAttribute("aria-expanded",String(active===key));
   btn.onclick=()=>{active=active===key?"":key;render();Array.from($("rows").querySelectorAll("button")).find(b=>b.dataset.key===key).focus({preventScroll:true})};
   const values={};
-  for(const lang of langs){
+  if(paired){
+   const t=item.matched;
+   for(const lang of ["before","after"]){
+    values[lang]=t[lang].median_ns/1e6;add(row,"td",fmt(values[lang]));
+   }
+   add(row,"td",(1/t.ratio).toFixed(2)+"×");add(row,"td",t.wins+"/8");
+  }else for(const lang of langs){
    const s=build?item.builds[lang]:item.runs[lang];
    const val=mode==="rate"?item.units*1000/s.median_ns:mode==="cpu"?s.median_cpu_us/1000:
      mode==="rss"?s.median_rss_kib:mode==="size"?s.bytes/1024:mode==="lines"?item.sources[lang]:s.median_ns/1e6;
@@ -162,6 +174,7 @@ function render(){
   }
   add(row,"td",mode==="rate"?"M "+item.unit+"/s":modes[mode][1],"units");
   const verdict=add(row,"td",undefined,"outcome");
+  if(paired)add(verdict,"span",titles[item.matched.decision],"tag "+item.matched.decision);
   if(mode==="wall"){const result=item.comparisons[peer].decision;add(verdict,"span",titles[result],"tag "+result)}
   if(key===active){
    const cell=add(add($("rows"),"tr",undefined,"details"),"td");
@@ -172,16 +185,22 @@ function render(){
 }
 for(const [key,config] of Object.entries(modes)){
  const btn=add($("tabs"),"button",config[0]);btn.dataset.mode=key;
- btn.onclick=()=>{mode=key;active="";render()};
+ btn.onclick=()=>{mode=key;active="";$("peer").value=mode==="speed"?"before":lastPeer;render()};
 }
 for(const query of [narrow,compact])query.addEventListener("change",render);
-$("host").onchange=$("peer").onchange=render;render();
+$("host").onchange=render;
+$("peer").onchange=()=>{
+ if($("peer").value==="before"){mode="speed";active=""}
+ else{lastPeer=$("peer").value;if(mode==="speed")mode="wall"}
+ render();
+};
+render();
 </script></body></html>
 """
 
 
 if __name__ == "__main__":
     target = Path(sys.argv[1])
-    summary = export(ARCHIVE, target)
+    summary = performance(target)
     payload = json.dumps(summary, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
     (target / "benchmarks.html").write_bytes(PAGE.replace("__DATA__", payload).encode("utf-8"))
