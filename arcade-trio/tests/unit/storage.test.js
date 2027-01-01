@@ -17,10 +17,10 @@ function withMockLocalStorage(t, mock) {
 }
 
 test("Skyline records upgrade old saves and retain independent score and height maxima", (t) => {
-  let saved = JSON.stringify({ chess: { wins: 3 } });
+  const saved = new Map([["arcade-trio:stats:v1", JSON.stringify({ chess: { wins: 3 } })]]);
   withMockLocalStorage(t, {
-    getItem() { return saved; },
-    setItem(_key, value) { saved = value; }
+    getItem(key) { return saved.get(key) ?? null; },
+    setItem(key, value) { saved.set(key, value); }
   });
   const storage = createStorage();
   assert.deepEqual(storage.getStats().skyline, { highScore: 0, bestHeight: 0 });
@@ -230,3 +230,29 @@ for (const fault of ["getItem", "setItem"]) {
     assert.equal(tb.award("sky-port"), false);
   });
 }
+
+test("preview Skyline saves migrate before a seven-cabinet client rewrites both shared keys", t => {
+  const stats = "arcade-trio:stats:v1", tokens = "arcade-trio:tokens:v1";
+  const data = new Map([
+    [stats, JSON.stringify({ skyline: { highScore: 2100, bestHeight: 15 } })],
+    [tokens, JSON.stringify({ earned: { "sky-pier": 123, "sky-chain": 321 } })],
+    ["arcade-trio:skyline:stats:v1", JSON.stringify({ highScore: 3000, bestHeight: 11 })],
+    ["arcade-trio:skyline:tokens:v1", JSON.stringify({ earned: { "sky-port": 100, "sky-chain": 120 } })]
+  ]);
+  withMockLocalStorage(t, {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value)
+  });
+  const awards = [];
+  const tray = createTokens({ onAward: token => awards.push(token.id) });
+  assert.deepEqual(createStorage().getStats().skyline, { highScore: 3000, bestHeight: 15 });
+  assert.equal(tray.count(), 3);
+  assert.deepEqual(awards, []);
+  data.set(stats, JSON.stringify({ tetris: { highScore: 10 } }));
+  data.set(tokens, JSON.stringify({ earned: { "tetris-four": 5 } }));
+  assert.deepEqual(createStorage().getStats().skyline, { highScore: 3000, bestHeight: 15 });
+  assert.equal(createTokens().count(), 4);
+  assert.equal(tray.award("sky-pier"), false);
+  assert.deepEqual(JSON.parse(data.get("arcade-trio:skyline:tokens:v1")).earned,
+    { "sky-port": 100, "sky-chain": 120, "sky-pier": 123 });
+});

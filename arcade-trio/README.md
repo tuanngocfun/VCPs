@@ -146,6 +146,10 @@ Build a neighbourhood above the harbour, one suspended apartment at a time. The 
 - Each floor scores 100 points. Consecutive perfect drops add 50 points per streak step, up to a 250-point bonus. A regular landing or a miss breaks the streak.
 - Press **P** to pause and **R** to restart. Your highest score and tallest tower are saved independently after each record landing.
 
+Skyline Shift stores records under `arcade-trio:skyline:stats:v1` and awards under `arcade-trio:skyline:tokens:v1`. Older arcade tabs can still save their own progress. Opening the updated arcade copies any Skyline records or tokens found in the earlier shared saves.
+
+If a free-play record or token cannot be saved, keep the tab open. Use **Retry save** once storage is available. Refocusing the tab also retries pending changes against the latest saved data. Closing the tab while the warning is visible can lose unsaved progress.
+
 ### Accessibility limits
 
 All eight games can be played from the keyboard. Chess, Signwright and Quarter Turn have no clock, and the buttons in the two puzzle games are at least 44 px on touch screens. Signwright announces its rules and Quarter Turn shows its lamp and turn counts as text. Skyline Shift announces landings and misses. Board positions and the moving crane guide are visual.
@@ -237,9 +241,9 @@ Open `http://127.0.0.1:8787`.
 
 ```bash
 cd arcade-trio
-npm run test:unit     # 169 unit/mock tests
+npm run test:unit     # 174 unit/mock tests
 npm run test:worker   # 11 Worker route & security-header tests
-npm run test:e2e      # 88 Playwright Chromium E2E scenarios against live wrangler dev
+npm run test:e2e      # 91 Chromium scenarios and 1 HTTP suite against live wrangler dev
 node tests/e2e.mjs skyline      # Crane timing, records, tokens, retries and touch controls
 node tests/e2e.mjs voyage       # Two tabs, storage recovery, compact keyboard navigation and all 21 stages
 node tests/e2e.mjs room action  # Focus on the arcade, Spark Rush, Tidewall and Glide Hockey

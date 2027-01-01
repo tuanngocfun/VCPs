@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { spyOnEngine } from "./engine-spy.mjs";
 
 const desktop = { viewport: { width: 1280, height: 800 } };
@@ -29,7 +30,77 @@ async function lineUp(page) {
   assert.fail("the crane never reached the gold strip");
 }
 
+// Exercise the actual seven-cabinet code when its revision is available.
+// Source archives and shallow clones can replay the same v1 snapshot writes.
+async function legacyWriter(page) {
+  const base = "93014658520656e77fc366e401f555788eea54c6";
+  for (const name of ["persist", "tokens", "storage"]) {
+    const source = spawnSync("git", ["show", base + ":arcade-trio/public/js/" + name + ".js"], { encoding: "utf8" });
+    if (source.status !== 0) return false;
+    await page.route("**/legacy/" + name + ".js", route => route.fulfill({
+      contentType: "application/javascript", body: source.stdout
+    }));
+  }
+  return true;
+}
+
 export async function runSkylineE2E({ baseUrl, runWithErrorGuards }) {
+  await runWithErrorGuards("Skyline: old and new tabs retain all records and tokens in either write order", desktop, async page => {
+    const old = await page.context().newPage();
+    await old.goto(baseUrl + "/api/health");
+    await page.goto(baseUrl + "/api/health");
+    const hasBase = await legacyWriter(old);
+    const writeOld = () => old.evaluate(async hasBase => {
+      if (hasBase) {
+        const { createStorage } = await import("/legacy/storage.js");
+        const { createTokens, TOKENS } = await import("/legacy/tokens.js");
+        const stats = createStorage(), tray = createTokens();
+        stats.updateTetris(450, 5);
+        stats.recordChess("win");
+        stats.updateAlien(160, 2);
+        stats.recordTidewall(50, 4);
+        stats.recordHockey(true);
+        stats.recordLevel("signwright", "first", 8);
+        stats.recordLevel("quarterTurn", "last", 6);
+        for (const { id } of TOKENS) tray.award(id);
+        return stats.getStats();
+      }
+      const { TOKENS } = await import("/js/tokens.js");
+      const stats = {
+        tetris: { highScore: 450, bestLines: 5 }, chess: { wins: 1, draws: 0, losses: 0 },
+        alien: { highScore: 160, bestWave: 2 }, tidewall: { bestDistance: 50, bestFloats: 4 },
+        hockey: { wins: 1, losses: 0 }, signwright: { first: 8 }, quarterTurn: { last: 6 }
+      };
+      const earned = Object.fromEntries(TOKENS.filter(t => t.game !== "skyline-shift").map(t => [t.id, 1]));
+      localStorage.setItem("arcade-trio:stats:v1", JSON.stringify(stats));
+      localStorage.setItem("arcade-trio:tokens:v1", JSON.stringify({ schemaVersion: 1, earned }));
+      return stats;
+    }, hasBase);
+    const writeNew = () => page.evaluate(async () => {
+      const { createStorage } = await import("/js/storage.js");
+      const { createTokens } = await import("/js/tokens.js");
+      createStorage().recordSkyline(3000, 15);
+      const tray = createTokens();
+      for (const id of ["sky-port", "sky-chain", "sky-pier"]) tray.award(id);
+    });
+    for (const skylineFirst of [true, false]) {
+      await page.evaluate(() => localStorage.clear());
+      if (skylineFirst) await writeNew();
+      const expected = await writeOld();
+      if (!skylineFirst) await writeNew();
+      await page.reload();
+      const actual = await page.evaluate(async () => {
+        const { createStorage } = await import("/js/storage.js");
+        const { createTokens, TOKENS } = await import("/js/tokens.js");
+        const tray = createTokens();
+        return { stats: createStorage().getStats(), count: tray.count(), duplicates: TOKENS.filter(t => tray.award(t.id)) };
+      });
+      assert.deepEqual(actual.stats, { ...expected, skyline: { highScore: 3000, bestHeight: 15 } });
+      assert.equal(actual.count, 27);
+      assert.deepEqual(actual.duplicates, []);
+    }
+  });
+
   await runWithErrorGuards("Skyline: keyboard plays through all districts, earns tokens and saves a live run", desktop, async page => {
     await start(page, baseUrl);
     await page.keyboard.press("b");

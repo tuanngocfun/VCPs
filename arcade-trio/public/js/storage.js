@@ -1,6 +1,7 @@
 import { createProgressSlot } from "./persist.js";
 
 const STORAGE_KEY = "arcade-trio:stats:v1";
+const SKYLINE_KEY = "arcade-trio:skyline:stats:v1";
 
 function defaultStats() {
   return {
@@ -10,7 +11,6 @@ function defaultStats() {
     tidewall: { bestDistance: 0, bestFloats: 0 },
     hockey: { wins: 0, losses: 0 },
     signwright: {},
-    skyline: { highScore: 0, bestHeight: 0 },
     quarterTurn: {}
   };
 }
@@ -64,10 +64,7 @@ function normalizeStats(raw) {
       wins: toNonNegInt(raw.hockey?.wins),
       losses: toNonNegInt(raw.hockey?.losses)
     },
-    skyline: {
-      highScore: toNonNegInt(raw.skyline?.highScore),
-      bestHeight: toNonNegInt(raw.skyline?.bestHeight)
-    },
+    ...(raw.skyline ? { skyline: normalizeSkyline(raw.skyline) } : {}),
     signwright: solvedLevels(raw.signwright),
     quarterTurn: solvedLevels(raw.quarterTurn)
   };
@@ -76,6 +73,7 @@ function normalizeStats(raw) {
 function combineStats(saved, delta) {
   const result = normalizeStats(saved);
   for (const [game, record] of Object.entries(delta)) {
+    result[game] ??= {};
     for (const [field, value] of Object.entries(record)) {
       const current = result[game][field] ?? 0;
       if (game === "chess" || game === "hockey") {
@@ -90,36 +88,65 @@ function combineStats(saved, delta) {
   return result;
 }
 
+function normalizeSkyline(raw) {
+  return { highScore: toNonNegInt(raw?.highScore), bestHeight: toNonNegInt(raw?.bestHeight) };
+}
+
+function combineSkyline(a, b) {
+  return { highScore: Math.max(a.highScore, b.highScore), bestHeight: Math.max(a.bestHeight, b.bestHeight) };
+}
+
 export function createStorage({ onPending } = {}) {
-  const slot = createProgressSlot(STORAGE_KEY, normalizeStats, combineStats, onPending);
+  const shared = createProgressSlot(STORAGE_KEY, normalizeStats, combineStats, onPending);
+  const skyline = createProgressSlot(SKYLINE_KEY, normalizeSkyline, combineSkyline, onPending);
+
+  // Seven-cabinet clients rewrite the shared key without any unknown fields.
+  // Copy preview records on first sight, then write new scores only in isolation.
+  function withSkyline(stats, best) {
+    const preview = stats.skyline;
+    if (preview && (preview.highScore > best.highScore || preview.bestHeight > best.bestHeight)) {
+      best = skyline.update(preview);
+    }
+    return { ...stats, skyline: best };
+  }
+
+  function update(change) {
+    skyline.retry();
+    return withSkyline(shared.update(change), skyline.read());
+  }
+
   return {
-    getStats: slot.read,
-    retry: slot.retry,
+    getStats: () => withSkyline(shared.read(), skyline.read()),
+    retry() {
+      const saved = shared.retry();
+      return skyline.retry() && saved;
+    },
     updateTetris(highScore, bestLines) {
-      return slot.update({ tetris: { highScore, bestLines } });
+      return update({ tetris: { highScore, bestLines } });
     },
     recordSprint(bestSprintMs) {
-      return slot.update({ tetris: { bestSprintMs } });
+      return update({ tetris: { bestSprintMs } });
     },
     updateAlien(highScore, bestWave) {
-      return slot.update({ alien: { highScore, bestWave } });
+      return update({ alien: { highScore, bestWave } });
     },
     recordChess(result) {
-      return slot.update({ chess: {
+      return update({ chess: {
         wins: Number(result === "win"), draws: Number(result === "draw"), losses: Number(result === "loss")
       } });
     },
     recordTidewall(bestDistance, bestFloats) {
-      return slot.update({ tidewall: { bestDistance, bestFloats } });
+      return update({ tidewall: { bestDistance, bestFloats } });
     },
     recordSkyline(highScore, bestHeight) {
-      return slot.update({ skyline: { highScore, bestHeight } });
+      shared.retry();
+      return withSkyline(shared.read(), skyline.update({ highScore, bestHeight }));
     },
     recordHockey(won) {
-      return slot.update({ hockey: { [won ? "wins" : "losses"]: 1 } });
+      return update({ hockey: { [won ? "wins" : "losses"]: 1 } });
     },
     recordLevel(game, levelId, moves) {
-      return slot.update({ [game]: { [levelId]: moves } });
+      return update({ [game]: { [levelId]: moves } });
     }
   };
 }

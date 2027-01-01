@@ -1,6 +1,7 @@
 import { createProgressSlot } from "./persist.js";
 
 const TOKENS_KEY = "arcade-trio:tokens:v1";
+const SKYLINE_KEY = "arcade-trio:skyline:tokens:v1";
 
 /** Collectible arcade tokens. Earned by play only; `secret` hides the goal until found. */
 export const TOKENS = Object.freeze([
@@ -35,11 +36,13 @@ export const TOKENS = Object.freeze([
 
 const TOKEN_IDS = new Set(TOKENS.map((token) => token.id));
 
-function normalizeTokens(raw) {
+const SKYLINE_IDS = new Set(TOKENS.filter(token => token.game === "skyline-shift").map(token => token.id));
+
+function normalizeTokens(raw, allowed = TOKEN_IDS) {
   const earned = {};
   if (raw?.earned && typeof raw.earned === "object") {
     for (const [id, at] of Object.entries(raw.earned)) {
-      if (TOKEN_IDS.has(id) && Number.isFinite(at)) earned[id] = at;
+      if (allowed.has(id) && Number.isFinite(at)) earned[id] = at;
     }
   }
   return { schemaVersion: 1, earned };
@@ -50,18 +53,39 @@ function combineTokens(saved, delta) {
 }
 
 export function createTokens({ onAward, onPending } = {}) {
-  const slot = createProgressSlot(TOKENS_KEY, normalizeTokens, combineTokens, onPending);
+  const shared = createProgressSlot(TOKENS_KEY, normalizeTokens, combineTokens, onPending);
+  const skyline = createProgressSlot(SKYLINE_KEY, raw => normalizeTokens(raw, SKYLINE_IDS), combineTokens, onPending);
+
+  function read() {
+    const legacy = shared.read();
+    const separate = skyline.read();
+    // Preserve original award dates and never replay the toast during migration.
+    for (const id of SKYLINE_IDS) {
+      if (id in legacy.earned && !(id in separate.earned)) {
+        skyline.update(legacy);
+        break;
+      }
+    }
+    return combineTokens(separate, legacy).earned;
+  }
+
+  function retry() {
+    const saved = shared.retry();
+    return skyline.retry() && saved;
+  }
+
   return {
-    retry: slot.retry,
+    retry,
     has(id) {
-      return id in slot.read().earned;
+      return id in read();
     },
     count() {
-      return Object.keys(slot.read().earned).length;
+      return Object.keys(read()).length;
     },
     award(id) {
-      const state = slot.read();
-      if (!TOKEN_IDS.has(id) || id in state.earned) return false;
+      retry();
+      if (!TOKEN_IDS.has(id) || id in read()) return false;
+      const slot = SKYLINE_IDS.has(id) ? skyline : shared;
       slot.update({ earned: { [id]: Date.now() } });
       onAward?.(TOKENS.find((token) => token.id === id));
       return true;
