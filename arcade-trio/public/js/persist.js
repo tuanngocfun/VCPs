@@ -32,34 +32,92 @@ export function createSlot(key, normalize) {
   return { read, write };
 }
 
-// Records and awards can be merged, unlike preference snapshots. Keep only
-// this tab's uncommitted changes so retries never add durable wins twice.
+// Record each batch under its own key before returning to the game. Two tabs
+// can both write successfully even if they read exactly the same snapshot.
+// Only the background compactor replaces the shared snapshot, under a Web Lock.
 export function createProgressSlot(key, normalize, combine, onPending) {
+  const prefix = key + ":delta:";
   let durable = normalize(null);
   let pending = null;
+  let scheduled = false;
+
+  function parse(raw) {
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+
+  function snapshot(store) {
+    const raw = store.getItem(key);
+    const saved = parse(raw);
+    const applied = new Set(Array.isArray(saved?.applied) ? saved.applied : []);
+    let value = normalize(saved);
+    const receipts = [];
+    // Include interrupted cleanup even if another tab adds keys during enumeration.
+    const names = new Set([...applied].filter(name => typeof name === "string" && name.startsWith(prefix)));
+    for (let i = 0, n = store.length; i < n; i++) {
+      const name = store.key(i);
+      if (name?.startsWith(prefix)) names.add(name);
+    }
+    for (const name of names) {
+      const delta = store.getItem(name);
+      if (delta == null) continue;
+      receipts.push(name);
+      if (!applied.has(name)) value = combine(value, normalize(parse(delta)));
+    }
+    return { value, receipts, raw };
+  }
+
+  function compact() {
+    const store = globalThis.localStorage;
+    const { value, receipts } = snapshot(store);
+    if (!receipts.length) return;
+    // Commit the included IDs with the total. Even closing the page between
+    // this write and cleanup cannot cause a receipt to be counted twice.
+    store.setItem(key, JSON.stringify({ ...value, applied: receipts }));
+    for (const name of receipts) store.removeItem(name);
+  }
+
+  function scheduleCompaction() {
+    if (scheduled) return;
+    try {
+      const locks = globalThis.navigator?.locks;
+      if (!locks) return;
+      scheduled = true;
+      locks.request(key, compact).catch(() => {
+        // The durable receipts remain readable if the snapshot cannot be saved.
+      }).finally(() => { scheduled = false; });
+    } catch {
+      scheduled = false;
+    }
+  }
 
   function refresh() {
-    let raw;
     try {
-      raw = globalThis.localStorage.getItem(key);
+      const store = globalThis.localStorage;
+      let state = snapshot(store);
+      // Compaction can finish while a different tab enumerates the receipts.
+      if (state.raw !== store.getItem(key)) state = snapshot(store);
+      durable = state.value;
+      if (state.receipts.length) scheduleCompaction();
+      return true;
     } catch {
       return false;
     }
-    try {
-      durable = normalize(raw ? JSON.parse(raw) : null);
-    } catch {
-      // Replace malformed JSON with the last known good state on the next save.
-    }
-    return true;
   }
 
   function flush() {
     if (!pending) return true;
-    // A failed read is not an empty save. Avoid overwriting an unseen update.
     if (!refresh()) return false;
     const merged = combine(durable, pending);
     try {
-      globalThis.localStorage.setItem(key, JSON.stringify(merged));
+      const store = globalThis.localStorage;
+      if (typeof store.key === "function") {
+        const id = globalThis.crypto.getRandomValues(new Uint32Array(4)).join("-");
+        store.setItem(prefix + id, JSON.stringify(pending));
+        scheduleCompaction();
+      } else {
+        // Single-value storage adapters have no key enumeration.
+        store.setItem(key, JSON.stringify(merged));
+      }
     } catch {
       return false;
     }
