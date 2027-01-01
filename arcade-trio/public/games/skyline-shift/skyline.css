@@ -27,6 +27,7 @@
   min-height: 44px;
 }
 
+.skyline-view .key-btn:disabled,
 .skyline-view .key-btn[aria-disabled="true"] {
   cursor: default;
   opacity: 0.65;

@@ -11,6 +11,7 @@ export function mount(container, { storage, tokens, sound, settings }) {
     world: () => SIZE,
     keys: { Space: "drop", ArrowDown: "drop", KeyB: "brake" },
     actions: { drop, brake, restart },
+    onPause: syncControls,
     isLive: () => game.phase !== "over",
     legend: [["Drop", "Space", "↓"], ["Brake", "B"], ["Pause", "P"], ["Restart", "R"]],
     panel: `
@@ -33,17 +34,37 @@ export function mount(container, { storage, tokens, sound, settings }) {
   const brakeButton = stage.$('[data-action="brake"]');
   const dropButton = stage.$('[data-action="drop"]');
 
+  const pauseButton = stage.$('.stage-panel [data-action="pause"]');
+
+  function syncControls() {
+    // Keep keyboard focus through a flight. The engine rejects repeat inputs.
+    const busy = stage.paused || game.phase !== "aim";
+    const noBrake = busy || !game.brakes || game.braking;
+    if (brakeButton.ariaDisabled !== String(noBrake)) brakeButton.ariaDisabled = String(noBrake);
+    if (dropButton.ariaDisabled !== String(busy)) dropButton.ariaDisabled = String(busy);
+    const over = game.phase === "over";
+    if (pauseButton.disabled !== over) pauseButton.disabled = over;
+  }
+
   function drop() {
-    if (!stage.paused && game.drop()) sound.play("drop");
+    if (!stage.paused && game.drop()) {
+      syncControls();
+      sound.play("drop");
+    }
   }
 
   function brake() {
-    if (game.brake()) sound.play("rotate");
+    if (game.brake()) {
+      syncControls();
+      sound.play("rotate");
+    }
   }
 
-  function restart() {
+  function restart(event) {
     game = new SkylineEngine();
     stage.hideResult();
+    syncControls();
+    if (event.detail === 0) dropButton.focus();
     stage.show("report", "New shift");
   }
 
@@ -87,11 +108,7 @@ export function mount(container, { storage, tokens, sound, settings }) {
     stage.show("best", best.highScore);
     stage.show("record", best.bestHeight);
     stage.show("brakes", game.braking ? "on" : "×" + game.brakes);
-    // Keep keyboard focus through a flight. The engine rejects repeat inputs.
-    const busy = game.phase !== "aim";
-    const noBrake = busy || !game.brakes || game.braking;
-    if (brakeButton.ariaDisabled !== String(noBrake)) brakeButton.ariaDisabled = String(noBrake);
-    if (dropButton.ariaDisabled !== String(busy)) dropButton.ariaDisabled = String(busy);
+    syncControls();
     draw(g, game, settings.get("reduceMotion"));
   });
 

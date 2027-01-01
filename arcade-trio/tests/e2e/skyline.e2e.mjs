@@ -91,6 +91,34 @@ export async function runSkylineE2E({ baseUrl, runWithErrorGuards }) {
     assert.equal(await value(page, "brakes"), "×2");
   });
 
+  await runWithErrorGuards("Skyline: paused controls, keyboard retry focus and next Space", desktop, async page => {
+    await start(page, baseUrl);
+    const panel = page.locator(".stage-panel");
+    const drop = panel.locator("[data-action=drop]");
+    const brake = panel.locator("[data-action=brake]");
+    const pause = panel.locator("[data-action=pause]");
+    await page.keyboard.press("p");
+    for (const button of [drop, brake]) {
+      assert.ok(await button.isDisabled());
+      assert.ok(await button.evaluate(el => Number(getComputedStyle(el).opacity) < 1));
+    }
+    await page.keyboard.press("p");
+    assert.ok(await drop.isEnabled());
+    assert.ok(await brake.isEnabled());
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Space");
+      await page.clock.runFor(1056);
+    }
+    assert.ok(await pause.isDisabled());
+    assert.ok(await page.getByText("Build again").evaluate(el => el === document.activeElement));
+    await page.keyboard.press("Enter");
+    assert.ok(await drop.evaluate(el => el === document.activeElement));
+    assert.ok(await pause.isEnabled());
+    await page.keyboard.press("Space");
+    await page.clock.runFor(1056);
+    assert.equal(await value(page, "lives"), "2 lives");
+  });
+
   await runWithErrorGuards("Skyline: shortcut 8, settings and the seven story routes stay separate", desktop, async page => {
     await page.goto(baseUrl);
     await page.locator("[data-room][data-ready]").waitFor();

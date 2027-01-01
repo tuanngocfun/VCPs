@@ -212,7 +212,7 @@ The room uses a fixed perspective camera. Canvas draws the scenery from 3D coord
 | Route | Method | Behavior |
 | --- | --- | --- |
 | `/api/health` | `GET`, `HEAD` | Returns `200` JSON `{ ok: true, service: "arcade-trio", games, timestamp }` |
-| `/api/games` | `GET`, `HEAD` | Returns `200` JSON array of the 7 game metadata objects |
+| `/api/games` | `GET`, `HEAD` | Returns `200` JSON array of the 8 game metadata objects |
 | `/api/*` | Any | Returns `404` JSON `{ error: "Not Found" }` |
 | Static assets | `GET`, `HEAD` | Served directly from `public/` by Workers Static Assets, with headers set via `public/_headers` |
 | `/`, `/play`, the eight named game routes (with optional trailing slash) | `GET`, `HEAD` | Serves the SPA shell with `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` |
