@@ -1,0 +1,19 @@
+budget 1000000000;
+use input;
+use output;
+
+fn fib(n: int) -> int {
+    if (n < 2) {
+        return n;
+    }
+    return fib(n - 1) + fib(n - 2);
+}
+
+fn main() -> int {
+    let n: int = read();
+    if (n < 0 || n > 35 || read() != -1) {
+        return 2;
+    }
+    print(fib(n));
+    return 0;
+}

@@ -1,0 +1,20 @@
+// One count per possible byte, emitted in ascending byte order.
+budget 1000000000;
+use input;
+use output;
+
+array bins[256];
+
+fn main() -> int {
+    let c: int = read();
+    while (c != -1) {
+        bins[c] = bins[c] + 1;
+        c = read();
+    }
+    let i: int = 0;
+    while (i < 256) {
+        print(bins[i]);
+        i = i + 1;
+    }
+    return 0;
+}

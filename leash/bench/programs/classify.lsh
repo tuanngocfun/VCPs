@@ -1,0 +1,72 @@
+// Sixteen templates per digit, then 1000 unlabeled 28x28 test images.
+budget 1000000000;
+use input;
+use output;
+
+array centers[125440];
+array image[784];
+
+fn candidateDistance(id: int, minimum: int) -> int {
+    let base: int = id * 784;
+    let distance: int = 0;
+    let row: int = 0;
+    while (row < 28) {
+        let first: int = (13 + (row % 2) * row - row / 2) * 28;
+        let col: int = 0;
+        while (col < 28) {
+            let delta: int = image[first + col] - centers[base + first + col];
+            distance = distance + delta * delta;
+            col = col + 1;
+        }
+        if (distance >= minimum) {
+            return distance;
+        }
+        row = row + 1;
+    }
+    return distance;
+}
+
+fn predict() -> int {
+    let winner: int = 0;
+    let minimum: int = 784 * 255 * 255 + 1;
+    let id: int = 0;
+    while (id < 160) {
+        let distance: int = candidateDistance(id, minimum);
+        if (distance < minimum) {
+            winner = id;
+            minimum = distance;
+        }
+        id = id + 1;
+    }
+    return winner / 16;
+}
+
+fn main() -> int {
+    let index: int = 0;
+    while (index < 125440) {
+        let value: int = read();
+        if (value < 0) {
+            return 11;
+        }
+        centers[index] = value;
+        index = index + 1;
+    }
+    let query: int = 0;
+    while (query < 1000) {
+        let pixel: int = 0;
+        while (pixel < 784) {
+            let value: int = read();
+            if (value < 0) {
+                return 13;
+            }
+            image[pixel] = value;
+            pixel = pixel + 1;
+        }
+        write(predict());
+        query = query + 1;
+    }
+    if (read() != -1) {
+        return 14;
+    }
+    return 0;
+}

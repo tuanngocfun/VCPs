@@ -1,0 +1,49 @@
+name: Leash comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/leash-checked-plans, projects]
+    paths:
+      - "leash/bench/programs/**"
+      - "leash/bench/measure.c"
+      - "leash/bench/study.py"
+      - "leash/bench/compute.py"
+      - "leash/bench/fixtures.py"
+      - "leash/bench/streams.py"
+      - ".github/workflows/leash-bench.yml"
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    defaults:
+      run:
+        working-directory: leash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Prepare matching distribution compilers and public MNIST loader
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rustc lua5.4
+          python3 -m pip install numpy==2.2.6
+      - name: Run a single-core comparison
+        run: |
+          set -o pipefail
+          mkdir -p build/archive
+          py=$(command -v python3)
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+          PATH="/usr/bin:$PATH" "$py" -B -u bench/study.py | tee build/archive/log.txt
+          cp build/bench/{bench.json,trials.csv,builds.csv} build/archive/
+          "$py" -B bench/replay.py build/archive
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: comparison
+          path: leash/build/archive/
+          retention-days: 14

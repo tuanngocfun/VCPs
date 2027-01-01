@@ -1,0 +1,60 @@
+// Exactly 2^18 little-endian unsigned 16-bit keys. Merge in signed 64-bit arrays.
+budget 1000000000;
+use input;
+use output;
+
+array keys[262144];
+array scratch[262144];
+
+fn main() -> int {
+    let pos: int = 0;
+    while (pos < 262144) {
+        let low: int = read();
+        let high: int = read();
+        if (low < 0 || high < 0) {
+            return 2;
+        }
+        keys[pos] = low + 256 * high;
+        pos = pos + 1;
+    }
+    if (read() != -1) {
+        return 2;
+    }
+
+    let width: int = 1;
+    while (width < 262144) {
+        let start: int = 0;
+        while (start < 262144) {
+            let mid: int = start + width;
+            let end: int = mid + width;
+            let left: int = start;
+            let right: int = mid;
+            let dest: int = start;
+            while (dest < end) {
+                if (right == end || (left < mid && keys[left] <= keys[right])) {
+                    scratch[dest] = keys[left];
+                    left = left + 1;
+                } else {
+                    scratch[dest] = keys[right];
+                    right = right + 1;
+                }
+                dest = dest + 1;
+            }
+            start = end;
+        }
+        pos = 0;
+        while (pos < 262144) {
+            keys[pos] = scratch[pos];
+            pos = pos + 1;
+        }
+        width = width * 2;
+    }
+
+    pos = 0;
+    while (pos < 262144) {
+        write(keys[pos] % 256);
+        write(keys[pos] / 256);
+        pos = pos + 1;
+    }
+    return 0;
+}

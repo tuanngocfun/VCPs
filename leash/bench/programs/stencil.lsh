@@ -1,0 +1,68 @@
+// Row-major 256 by 256 image inside a one-pixel halo of constant zeros.
+budget 50000000;
+use input;
+use output;
+
+array a[66564];
+array b[66564];
+
+fn aToB() -> int {
+    let row: int = 0;
+    while (row < 256) {
+        let start: int = 259 + row * 258;
+        let col: int = 0;
+        while (col < 256) {
+            let i: int = start + col;
+            b[i] = (a[i] + a[i - 1] + a[i + 1] + a[i - 258] + a[i + 258]) / 5;
+            col = col + 1;
+        }
+        row = row + 1;
+    }
+    return 0;
+}
+
+fn bToA() -> int {
+    let row: int = 0;
+    while (row < 256) {
+        let start: int = 259 + row * 258;
+        let col: int = 0;
+        while (col < 256) {
+            let i: int = start + col;
+            a[i] = (b[i] + b[i - 1] + b[i + 1] + b[i - 258] + b[i + 258]) / 5;
+            col = col + 1;
+        }
+        row = row + 1;
+    }
+    return 0;
+}
+
+fn main() -> int {
+    let y: int = 0;
+    while (y < 256) {
+        let x: int = 0;
+        while (x < 256) {
+            let value: int = read();
+            if (value < 0) { return 1; }
+            a[259 + 258 * y + x] = value;
+            x = x + 1;
+        }
+        y = y + 1;
+    }
+    if (read() != -1) { return 1; }
+    let pass: int = 0;
+    while (pass < 32) {
+        aToB();
+        bToA();
+        pass = pass + 1;
+    }
+    let row: int = 0;
+    while (row < 256) {
+        let col: int = 0;
+        while (col < 256) {
+            write(a[259 + 258 * row + col]);
+            col = col + 1;
+        }
+        row = row + 1;
+    }
+    return 0;
+}
