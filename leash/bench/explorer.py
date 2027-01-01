@@ -41,9 +41,7 @@ td:first-child,th:first-child{text-align:left}#matrix td:nth-child(2){font-weigh
 #matrix button[aria-expanded=true]::before{content:"−"}
 .tag{display:inline-block;border-radius:5px;padding:3px 7px;white-space:nowrap;background:#eef0ef;font-size:12px;color:#475c6c}
 .faster{color:#064537;background:#dbf1c6}.slower{color:#813d0a;background:#fce5cf}
-.range{display:inline-block;position:relative;width:92%;height:7px;border-radius:5px;background:#e8eeea}
-.range i{display:block;position:absolute;height:100%;border-radius:5px;background:#62828f}
-.range b{position:absolute;width:2px;height:13px;background:#076555;top:-3px}
+.digest{font:12px/1.6 monospace;overflow-wrap:anywhere;color:var(--slate)}
 #matrix .details>td{background:#fafbf7;padding:18px;border-bottom:1px solid #aec3b6}
 .caption{display:block;color:#4d626a;margin:4px 0 9px;font-size:13px}
 .raw{font-size:13px;margin:10px 0;color:#314e54}.raw th,.raw td{padding:5px 7px}
@@ -60,7 +58,8 @@ header{letter-spacing:.5px;font-size:10px}h1{margin-top:22px}.controls{gap:8px}n
 @media(max-width:520px){.units{display:none}#matrix{table-layout:fixed}#matrix th:first-child{width:32%}
 #matrix th,#matrix td{font-size:11px;padding:6px 2px}#matrix button{display:block;overflow-wrap:anywhere}
 #matrix .raw th:first-child{width:auto}#matrix .raw td,#matrix .raw th{padding:5px 7px}
-#matrix button::before{width:9px}.digits{font-size:11px}}
+#matrix button::before{width:11px}.key{gap:5px}#matrix .details>td{padding:10px}}
+@media(max-width:375px){#matrix td{font-size:10px}.key{font-size:11px}}
 </style></head>
 <body><main>
 <header><span>LEASH &nbsp; / &nbsp; BENCHMARKS</span><span>LINUX &nbsp; · &nbsp; 1 CPU</span></header>
@@ -98,6 +97,7 @@ const modes={
  size:["File size","KiB","Size of the final unstripped executable or Lua source in KiB. Lua excludes the interpreter. Rust includes linked standard-library code."],
  lines:["Source lines","lines","Physical lines per standalone program, including comments. Style and formatting affect this measure."]};
 let mode="wall", active="";
+const narrow=matchMedia("(max-width:520px)"), compact=matchMedia("(max-width:790px)");
 function add(parent,tag,text,cls){
  const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;
  parent.append(n);return n;
@@ -118,6 +118,8 @@ function details(cell,key,item,program,values,isBuild,peer){
   const bound=program.bound?number(program.bound):"unknown";
   add(cell,"span",number(item.input_bytes)+" input bytes · "+number(item.output_bytes)+" output bytes · Leash used "+number(item.leash_ticks)+" ticks · static bound "+bound,"caption");
   add(cell,"span","Leash had lower wall time in "+t.wins+" of 8 rounds against "+p+". Its median was "+t.ratio.toFixed(3)+"× the "+p+" time.","caption");
+  add(cell,"div","Input SHA-256 · "+item.input_sha256,"digest");
+  add(cell,"div","Output SHA-256 · "+item.output_sha256,"digest");
  }
  const raw=mode==="rss"||mode==="cpu";
  add(cell,"span",(isBuild?"Clean builds and Lua syntax checks":raw?modes[mode][0]:"Wall time")+" per launch · "+(mode==="rss"?"KiB":"ms"),"caption");
@@ -156,13 +158,14 @@ function render(){
    const s=build?item.builds[lang]:item.runs[lang];
    const val=mode==="rate"?item.units*1000/s.median_ns:mode==="cpu"?s.median_cpu_us/1000:
      mode==="rss"?s.median_rss_kib:mode==="size"?s.bytes/1024:mode==="lines"?item.sources[lang]:s.median_ns/1e6;
-   values[lang]=val;add(row,"td",fmt(val));
+   values[lang]=val;add(row,"td",narrow.matches&&val>=1000?number(val,mode==="lines"?0:1):fmt(val));
   }
   add(row,"td",mode==="rate"?"M "+item.unit+"/s":modes[mode][1],"units");
   const verdict=add(row,"td",undefined,"outcome");
   if(mode==="wall"){const result=item.comparisons[peer].decision;add(verdict,"span",titles[result],"tag "+result)}
   if(key===active){
-   const cell=add(add($("rows"),"tr",undefined,"details"),"td");cell.colSpan=7;
+   const cell=add(add($("rows"),"tr",undefined,"details"),"td");
+   cell.colSpan=narrow.matches?5:compact.matches?6:7;
    details(cell,key,item,prog,values,build,peer);
   }
  }
@@ -171,6 +174,7 @@ for(const [key,config] of Object.entries(modes)){
  const btn=add($("tabs"),"button",config[0]);btn.dataset.mode=key;
  btn.onclick=()=>{mode=key;active="";render()};
 }
+for(const query of [narrow,compact])query.addEventListener("change",render);
 $("host").onchange=$("peer").onchange=render;render();
 </script></body></html>
 """

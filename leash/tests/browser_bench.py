@@ -23,6 +23,7 @@ def exercise(page, folder):
             count = {"rust": 1, "lua": 20, "c": 0}[peer]
             assert page.locator("#counts span").first.inner_text() == f"Leash faster {count}"
         button.click()
+        assert trials[0]["sha256"] in page.locator(".digest").last.inner_text()
         rows = page.locator(".raw tbody tr")
         assert rows.count() == 4
         for i, lang in enumerate(("leash", "c", "rust", "lua")):
@@ -43,6 +44,9 @@ def exercise(page, folder):
     page.locator("#peer").select_option("lua")
     page.locator("#rows button").first.click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.locator(".details > td").get_attribute("colspan") == "5"
+    assert page.locator("#rows > tr.active > td").nth(4).evaluate(
+        "td => td.getBoundingClientRect().right > innerWidth - 20")
     page.screenshot(path=folder / "bench-mobile.png", full_page=True)
     assert not errors, errors
 

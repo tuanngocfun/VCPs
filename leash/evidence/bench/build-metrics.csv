@@ -1,0 +1,81 @@
+host,program,language,operation,median_ms,median_peak_kib,file_kind,file_bytes,source_lines
+local,wc,leash,build,209.9602,27136.0,executable,16592,36
+local,wc,c,build,68.694908,25088.0,executable,16232,26
+local,wc,rust,build,422.4139055,149760.0,executable,13266400,25
+local,wc,lua,syntax check,1.2612255,1792.0,script,653,21
+local,rle,leash,build,189.916824,25088.0,executable,16408,21
+local,rle,c,build,74.479207,24832.0,executable,16264,31
+local,rle,rust,build,442.9358685,147968.0,executable,13266952,28
+local,rle,lua,syntax check,1.3192855,1792.0,script,833,28
+local,hist,leash,build,193.6393985,26880.0,executable,16592,20
+local,hist,c,build,68.802488,24832.0,executable,16232,19
+local,hist,rust,build,461.067975,150656.0,executable,13267736,21
+local,hist,lua,syntax check,1.243879,1792.0,script,373,16
+local,matmul,leash,build,223.671068,27392.0,executable,16592,50
+local,matmul,c,build,89.264676,26112.0,executable,16376,35
+local,matmul,rust,build,579.685249,157440.0,executable,13271960,42
+local,matmul,lua,syntax check,1.3793945,1792.0,script,812,34
+local,stencil,leash,build,298.992688,29432.0,executable,16520,68
+local,stencil,c,build,94.2140225,26368.0,executable,16352,33
+local,stencil,rust,build,510.521461,153088.0,executable,13267448,42
+local,stencil,lua,syntax check,1.1861035,1792.0,script,737,31
+local,chase,leash,build,246.170657,28416.0,executable,16664,47
+local,chase,c,build,72.2139975,25344.0,executable,16304,29
+local,chase,rust,build,485.646179,156160.0,executable,13266888,37
+local,chase,lua,syntax check,1.3072875,1792.0,script,654,23
+local,fib,leash,build,193.54679,26496.0,executable,16616,19
+local,fib,c,build,105.359775,25600.0,executable,16080,14
+local,fib,rust,build,460.646644,151296.0,executable,13265704,13
+local,fib,lua,syntax check,1.2679365,1792.0,script,216,8
+local,sort,leash,build,266.6439755,28416.0,executable,16568,60
+local,sort,c,build,94.363449,26368.0,executable,16344,34
+local,sort,rust,build,481.5916655,155648.0,executable,13266336,42
+local,sort,lua,syntax check,1.306543,1792.0,script,1069,38
+local,centroid,leash,build,295.186526,29438.0,executable,16568,98
+local,centroid,c,build,104.7816725,27648.0,executable,16344,52
+local,centroid,rust,build,576.80311,153856.0,executable,13259912,70
+local,centroid,lua,syntax check,1.1700055,1792.0,script,1660,54
+local,classify,leash,build,276.9674435,28920.0,executable,16528,72
+local,classify,c,build,73.1280045,26624.0,executable,16304,43
+local,classify,rust,build,595.2416345,156672.0,executable,13259888,58
+local,classify,lua,syntax check,1.3346965,1792.0,script,1195,35
+hosted,wc,leash,build,96.908403,26492.0,executable,16592,36
+hosted,wc,c,build,29.6301655,24378.0,executable,16232,26
+hosted,wc,rust,build,188.064768,146342.0,executable,13266400,25
+hosted,wc,lua,syntax check,0.5441355,2030.0,script,653,21
+hosted,rle,leash,build,89.2711135,25080.0,executable,16408,21
+hosted,rle,c,build,30.883609,24362.0,executable,16264,31
+hosted,rle,rust,build,190.1587995,144754.0,executable,13266952,28
+hosted,rle,lua,syntax check,0.5646645,2094.0,script,833,28
+hosted,hist,leash,build,93.1005615,26176.0,executable,16592,20
+hosted,hist,c,build,29.2321045,24310.0,executable,16232,19
+hosted,hist,rust,build,204.172623,147328.0,executable,13267736,21
+hosted,hist,lua,syntax check,0.546071,2144.0,script,373,16
+hosted,matmul,leash,build,106.705626,27076.0,executable,16592,50
+hosted,matmul,c,build,38.4173285,25658.0,executable,16376,35
+hosted,matmul,rust,build,253.2969665,154312.0,executable,13271960,42
+hosted,matmul,lua,syntax check,0.5687025,2130.0,script,812,34
+hosted,stencil,leash,build,133.2516405,29070.0,executable,16520,68
+hosted,stencil,c,build,39.7270895,26012.0,executable,16352,33
+hosted,stencil,rust,build,226.584016,149860.0,executable,13267448,42
+hosted,stencil,lua,syntax check,0.585298,2012.0,script,737,31
+hosted,chase,leash,build,113.2959405,27910.0,executable,16664,47
+hosted,chase,c,build,31.8464385,24872.0,executable,16304,29
+hosted,chase,rust,build,215.7106705,152988.0,executable,13266888,37
+hosted,chase,lua,syntax check,0.5568415,2152.0,script,654,23
+hosted,fib,leash,build,90.541777,26138.0,executable,16616,19
+hosted,fib,c,build,44.21676,25264.0,executable,16080,14
+hosted,fib,rust,build,204.9207625,147964.0,executable,13265704,13
+hosted,fib,lua,syntax check,0.5466255,2016.0,script,216,8
+hosted,sort,leash,build,118.56264,28236.0,executable,16568,60
+hosted,sort,c,build,39.7813265,26124.0,executable,16344,34
+hosted,sort,rust,build,222.414649,152224.0,executable,13266336,42
+hosted,sort,lua,syntax check,0.5573975,2056.0,script,1069,38
+hosted,centroid,leash,build,131.6535995,29032.0,executable,16568,98
+hosted,centroid,c,build,47.1618315,27428.0,executable,16344,52
+hosted,centroid,rust,build,252.791485,150656.0,executable,13259912,70
+hosted,centroid,lua,syntax check,0.5862595,2060.0,script,1660,54
+hosted,classify,leash,build,125.7804905,28552.0,executable,16528,72
+hosted,classify,c,build,37.1938705,26120.0,executable,16304,43
+hosted,classify,rust,build,260.288303,153192.0,executable,13259888,58
+hosted,classify,lua,syntax check,0.5878,2132.0,script,1195,35

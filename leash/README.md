@@ -4,6 +4,14 @@ Leash 2 is a typed programming language with a native compiler. Its programs cou
 
 **[Optimizer results](evidence/optimizer/)** · [Scaling experiments](evidence/scale/) · [Original runs](evidence/native/) · [Write a program](native/) · [Technical report](report/leash.pdf)
 
+### Leash, C, Rust and Lua
+
+**[Download the interactive results](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html)** · [All runs](evidence/bench/) · [Programs and protocol](bench/) · [Report, pages 15–17](report/leash.pdf#page=15)
+
+Ten programs ran on twenty inputs on two Ubuntu machines. Leash used **2.70× the C time, 2.34× the Rust time and 0.115× the Lua time** on the local machine, giving each program equal weight. All 1,440 launches across both hosts matched their reference outputs, including warmups. Two memory traversals consumed exactly the same work budget but differed nearly sixfold in elapsed time on the hosted CPU.
+
+Open `benchmarks.html` locally. Select a machine and click a workload to see the measured rounds. Switch to peak memory, throughput, CPU time, build time, file size or source lines to compare other costs. Run `python3 -B bench/replay.py` here to check the saved data.
+
 ### Let the compiler choose
 
 `leashc.py optimize` generates nine versions of the prototype classifier. At 12.5 billion ticks, two exceeded the limit. Both Ubuntu hosts chose [the same program](evidence/optimizer/local/selected.lsh) using training images alone. It reduced median test time by 56.7% locally relative to the scalar scan. Against the earlier four-pixel loop it saved 4.0%. With that stronger baseline, the local tuning cost would take an estimated 955 uses to recover.
