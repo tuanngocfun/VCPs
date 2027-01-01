@@ -56,7 +56,7 @@ select{max-width:70vw}header{letter-spacing:.7px}.key{display:none}}
 </section><small id="verdict"></small>
 <div class="line"><h2>01 &nbsp; Compare implementations</h2><div class="key">Shorter is faster <i class="cal"></i> Calibration <i class="test"></i> Test</div></div>
 <div class="panel"><table><thead><tr><th>Schedule</th><th>Bound<br>ticks</th><th class="bar">Process time</th><th>Calibrate<br>ms</th><th>Test<br>ms</th><th class="decision">Decision</th></tr></thead><tbody id="ranking"></tbody></table></div>
-<p class="tip">Select a schedule to inspect its trials. Full visits every pixel. Rows starts at the top. Middle starts at the center. The number gives pixels per loop iteration. Gray dashes mean no timing was collected.</p>
+<p class="tip">Select a schedule to inspect its trials. Full visits every pixel. Rows starts at the top. Middle starts at the center. The number gives pixels per loop iteration. A dash means no timing was collected.</p>
 <div class="pair">
 <section><h2>02 &nbsp; Individual launches</h2><div id="samples" class="panel"></div></section>
 <section><h2>03 &nbsp; Cost of searching</h2><div id="cost" class="panel"></div></section>
@@ -99,7 +99,7 @@ function update(){
  let explanation="The cheapest bound is "+number(Math.min(...entries.map(([,r])=>r.bound)))+" ticks.";
  if(name){
   const best=allowed.map(x=>x[0]).sort((x,y)=>time(x)-time(y))[0];
-  explanation="Fastest eligible test median: "+best+" at "+ms(time(best))+" ms. "+
+  explanation=best+" had the lowest eligible test median at "+ms(time(best))+" ms. " +
    (best===name?"The calibration choice also won on test.":"The calibration choice took "+((time(name)/time(best)-1)*100).toFixed(1)+"% longer.");
  }
  $("verdict").textContent=explanation;

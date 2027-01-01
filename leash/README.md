@@ -2,7 +2,13 @@
 
 Leash 2 is a typed programming language with a native compiler. Its programs count words, compress binary data, solve mazes and train a handwritten digit classifier. The classifier also ran as **PID 1** in a diskless Linux guest. The original Leash 1 compiler supplies checked image filters to Leash 2 programs.
 
-**[Scaling experiments](evidence/scale/)** · [Original runs](evidence/native/) · [Write a program](native/) · [Technical report](report/leash.pdf) · [Offline prediction explorer](digits.html)
+**[Optimizer results](evidence/optimizer/)** · [Scaling experiments](evidence/scale/) · [Original runs](evidence/native/) · [Write a program](native/) · [Technical report](report/leash.pdf)
+
+### Let the compiler choose
+
+`leashc.py optimize` generates nine versions of the prototype classifier. At 12.5 billion ticks, two exceeded the limit. Both Ubuntu hosts chose [the same program](evidence/optimizer/local/selected.lsh) using training images alone. It reduced median test time by 56.7% locally relative to the scalar scan. Against the earlier four-pixel loop it saved 4.0%. With that stronger baseline, the local tuning cost would take an estimated 955 uses to recover.
+
+[Download the budget explorer](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/optimizer.html) and open it locally. Try the lowest limit, then raise the cap by one tick. Inspect [job 5356](evidence/optimizer/local/trials.log), [the hosted trials](evidence/optimizer/hosted/trials.log) and [the optimizer guide](docs/OPTIMIZER.md). Run `python3 -B tools/replay_optimizer.py` from `leash/` to check the saved results offline.
 
 ### From 10 to 160 digit templates
 

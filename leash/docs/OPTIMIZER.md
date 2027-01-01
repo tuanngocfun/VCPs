@@ -50,3 +50,11 @@ This is a restricted source-level argument under the stated byte and stream cond
 The calibration stream repeats the training block three times and uses the first 10,000 training images as prediction queries. The CLI receives no test images or test labels. After the selection process exits, the driver runs all seven admitted programs on the actual 10,000 test queries, including the copied winning executable. It uses three fresh launches in reversed, rotating order. All 135,440 output bytes must agree with [the prior native and NumPy result](../evidence/scale/models/k16.u8). The winner must also pass both [controlled inputs](../native/limits/). The comparison uses the same training portion on both streams. The test measures transfer to different queries on this one classifier and host. The test data was used in earlier studies of these algorithms.
 
 Three timings can be noisy. The observed fastest schedule on the evaluation stream serves as a retrospective comparison. It cannot change the saved choice. The frontier for smaller caps reuses the same measurements. A boundary on the graph is a change in eligibility, and its ranking assumes timing remains representative. A deployment should rerun selection with its actual budget and host.
+
+## Research context
+
+[Halide's 2019 autoscheduler](https://halide-lang.org/papers/autoscheduler2019.html) describes automatic scheduling with tree search and a learned cost model. [Exo](https://exo-lang.dev/tutorial.html) exposes scheduling transformations and checks their legality with static analysis. [Resource Aware ML](https://www.raml.co/) infers resource bounds for OCaml programs. These are precedents for separate parts of this experiment.
+
+The narrower research question here is whether the implementation with the smallest conservative work bound is also the quickest one to deploy, after charging for the search itself. This study couples an explicitly enumerable search with source-level checks, admission refusals, measurements, a prior counterexample and a reuse threshold. The two Linux runs establish a reproducible example. Priority, performance across applications and superiority over other compilers remain open questions.
+
+Inspect [every measured implementation and refusal](../evidence/optimizer/) or run `python3 -B tools/replay_optimizer.py` from the Leash directory.
