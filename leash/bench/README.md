@@ -1,6 +1,6 @@
 # Four languages on the same twenty inputs
 
-[Measurements and logs](../evidence/bench/) · [Download the offline viewer](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html) · [Technical report, pp. 15–17](../report/leash.pdf#page=15)
+[Updated results and compiler comparison](../evidence/fast/) · [Original measurements](../evidence/bench/) · [Download the offline viewer](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html) · [Technical report, pp. 15–19](../report/leash.pdf#page=15)
 
 How long does the same job take from launch to exit? How much memory does the process use? How much does it cost to build, what output did it produce, and how much work could Leash bound before execution? The suite treats those as separate questions.
 
@@ -14,7 +14,7 @@ python3 -B bench/test_summary.py
 python3 -B bench/explorer.py build/comparison
 ```
 
-Open `build/comparison/benchmarks.html` offline. Click a workload to see rounds, work counts and digests. The three CSV exports in the same folder retain more precision.
+Open `build/comparison/benchmarks.html` offline. Click a workload to see rounds, work counts and digests. Select a peer to switch between the matched compiler study and the four-language trial. The four CSV exports in the same folder retain more precision. Use [these instructions](../evidence/fast/#reproduce) to rerun the paired compiler experiment.
 
 For **fresh timings** use Linux x86-64, GCC 13.3, Rust 1.75, Lua and luac 5.4.6 and Python 3.12. [The hosted job](../../.github/workflows/leash-bench.yml) gives the Ubuntu package commands. The driver pins one allowed logical CPU. There is no GPU dependency. On a shared cluster submit this in a CPU allocation. Each run needs a new output directory.
 
@@ -69,6 +69,6 @@ The digit tasks compare with the [saved classifier outputs](../evidence/scale/).
 
 [summary.py](summary.py) uses the median wall time for each case, inclusive quartiles, median user plus system CPU time and median peak RSS in KiB. A zero RSS sample makes that aggregate unavailable. Throughput divides the workload count by median wall seconds. Each workload has its own unit. Build output sizes describe unstripped artifacts with different linkage. Lua's size refers to the script alone. Source lines include comments and blanks.
 
-For **each input**, a win requires at least a 5% smaller median and a lower wall time in seven or eight paired rounds. Anything else is unclear. For the **suite ratio**, divide Leash's median by the peer median, take the geometric mean over variants of a program, then over programs. The [omission analysis](../evidence/bench/sensitivity.csv) repeats this calculation without each program. It shows how much the selection matters. These descriptive criteria say little about tail latency or a different population of machines.
+For **each input**, a win requires at least a 5% smaller median and a lower wall time in seven or eight paired rounds. Anything else is unclear. For the **suite ratio**, divide Leash's median by the peer median, take the geometric mean over variants of a program, then over programs. The [omission analysis](../evidence/fast/sensitivity.csv) repeats this calculation without each program. It shows how much the selection matters. These descriptive criteria say little about tail latency or a different population of machines.
 
 The unit of comparison is the deployed program, including runtime policies. C, Rust and Lua have their own array, arithmetic and allocation behavior. They carry no Leash work meter. The Leash programs use single-byte calls into buffered stdio, while several peers explicitly batch reads and writes. No CPU frequency or cache controls were imposed. Both machines were shared. The suite covers single-process integer programs on Linux. It leaves open sustained server throughput, multithreading, floating point, other operating systems, JIT runtimes and the isolated cost of individual checks.

@@ -1,6 +1,8 @@
-# Leash versus C, Rust and Lua
+# Original Leash comparison with C, Rust and Lua
 
-**[Download the interactive results](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html)** · [Full methods and rerun instructions](../../bench/) · [Technical report](../../report/leash.pdf#page=15)
+This archive covers the compiler before the January performance update. See [the new results](../fast/) for the optimized compiler, matched trials and stream locking control.
+
+**[Download the original interactive results](https://github.com/tuanngocfun/VCPs/raw/67387c70377297315be22d36bddcb1fe8f809fcd/leash/benchmarks.html)** · [Full methods and rerun instructions](../../bench/) · [Technical report](../../report/leash.pdf#page=15)
 
 Open the downloaded HTML in a browser. Select a machine, a comparison language and a row for the individual rounds. For a quick text view, [local log](local/log.txt) and [hosted log](hosted/log.txt) each list every case with four medians, matched output size and the Leash work count.
 

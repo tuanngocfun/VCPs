@@ -6,11 +6,11 @@ Leash 2 is a typed programming language with a native compiler. Its programs cou
 
 ### Leash, C, Rust and Lua
 
-**[Download the interactive results](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html)** · [All runs](evidence/bench/) · [Programs and protocol](bench/) · [Report, pages 15–17](report/leash.pdf#page=15)
+**[Download the interactive results](https://github.com/tuanngocfun/VCPs/raw/refs/heads/research/leash-checked-plans/leash/benchmarks.html)** · [All new runs](evidence/fast/) · [Original measurements](evidence/bench/) · [Programs and protocol](bench/) · [Report, pages 18–19](report/leash.pdf#page=18)
 
-Ten programs ran on twenty inputs on two Ubuntu machines. Leash used **2.70× the C time, 2.34× the Rust time and 0.115× the Lua time** on the local machine, giving each program equal weight. All 1,440 launches across both hosts matched their reference outputs, including warmups. Two memory traversals consumed exactly the same work budget but differed nearly sixfold in elapsed time on the hosted CPU.
+Recompiling the same programs produced a **1.48× speedup locally and 1.49× on the hosted CPU**. Matrix multiplication sped up 2.50× locally, and MNIST prediction sped up 2.58×. All twenty outputs and work counts matched. Rebuild existing programs to use the new defaults. For diagnostic comparisons, pass `--reference` to `leashc.py build` or `emit`.
 
-Open `benchmarks.html` locally. Select a machine and click a workload to see the measured rounds. Switch to peak memory, throughput, CPU time, build time, file size or source lines to compare other costs. Run `python3 -B bench/replay.py` here to check the saved data.
+The separate four-language run gave Leash **1.72× the C time, 1.48× the Rust time and 0.080× the Lua time** locally. Open `benchmarks.html` to inspect the matched rounds and choose a language for the four-way results. Run `python3 -B bench/explorer.py build/comparison` here to verify the data and regenerate the viewer.
 
 ### Let the compiler choose
 
