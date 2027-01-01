@@ -8,8 +8,9 @@ on:
       - "leash/bench/measure.c"
       - "leash/bench/study.py"
       - "leash/bench/paired.py"
+      - "leash/bench/ablation.py"
       - "leash/native/*.py"
-      - "leash/native/runtime.h"
+      - "leash/native/*.h"
       - "leash/bench/compute.py"
       - "leash/bench/fixtures.py"
       - "leash/bench/streams.py"
@@ -29,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: 67387c70377297315be22d36bddcb1fe8f809fcd
+          ref: 8e23e3c5e5e8e244afd5846fa4b225065b59606a
           path: baseline
           persist-credentials: false
       - uses: actions/setup-python@v6
@@ -40,6 +41,19 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends rustc lua5.4
           python3 -m pip install numpy==2.2.6
+      - name: Isolate compact storage and vector instructions on the same four inputs
+        run: |
+          set -o pipefail
+          mkdir -p build/controls
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+          python3 -B -u bench/ablation.py --out build/matrix | tee build/controls/log.txt
+          cp build/matrix/{ablation.json,trials.csv} build/controls/
+          python3 -B bench/ablation.py --replay build/controls
+      - uses: actions/upload-artifact@v6
+        with:
+          name: controls
+          path: leash/build/controls/
+          retention-days: 14
       - name: Interleave old and new native builds and isolate stream locking
         run: |
           set -o pipefail

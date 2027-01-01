@@ -3,11 +3,19 @@ import csv
 import json
 from statistics import geometric_mean
 
-from paired import verify, compiler_files
+from fixtures import sha
+from paired import verify
 from replay import ARCHIVE, ROOT, comparable, replay, require
 from summary import compare, distribution, groups, export
 
 FAST = ARCHIVE.parent / "fast"
+
+
+def snapshot(folder):
+    """The preceding compiler is pinned by its original measurement hashes."""
+    return {path: digest for digest, path in (
+        line.split() for line in (folder / "local/inputs.sha256").read_text().splitlines())
+        if path.startswith("native/") and path.count("/") == 1}
 
 
 def performance(out):
@@ -24,12 +32,10 @@ def performance(out):
             verify(folder, baseline)
             report = json.loads((folder / "paired.json").read_bytes())
             files = report["compilers"]
-            require(files["after"] == compiler_files(ROOT), "different optimized compiler")
-            original = {path: digest for digest, path in (
-                row.split() for row in (ARCHIVE / "local/inputs.sha256").read_text().splitlines())}
-            for path, digest in original.items():
-                if path.startswith("native/") and path.count("/") == 1:
-                    require(files["before"][path] == digest, f"unexpected baseline {path}")
+            for key, where in (("before", ARCHIVE), ("after", FAST)):
+                expected = snapshot(where)
+                expected["tools/check_plan.py"] = sha((ROOT / "tools/check_plan.py").read_bytes())
+                require(files[key] == expected, f"{key} compiler differs from its snapshot")
             require(report["environment"]["cpu"] == data["environment"]["cpu"], "host mismatch")
             trials = groups(folder, "trials.csv")
             control = groups(folder, "io.csv")

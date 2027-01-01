@@ -39,7 +39,7 @@ def load_filters(program, specs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "bound", "emit", "build", "optimize"])
+    parser.add_argument("action", choices=["check", "bound", "layout", "emit", "build", "optimize"])
     parser.add_argument("source", type=Path)
     parser.add_argument("-o", "--out", type=Path)
     parser.add_argument("--cc", default=os.environ.get("CC", "clang" if os.name == "nt" else "cc"))
@@ -53,6 +53,10 @@ def main():
                         help="report consumed work on stderr after a normal return")
     parser.add_argument("--reference", action="store_true",
                         help="use original statement-by-statement lowering for build or emit")
+    parser.add_argument("--no-compact", action="store_true",
+                        help="keep 64-bit array storage while retaining arithmetic proofs")
+    parser.add_argument("--no-simd", action="store_true",
+                        help="disable explicit SIMD (the C compiler may still vectorize)")
     parser.add_argument("--require-bound", action="store_true",
                         help="require a static work and filter-call bound before proceeding")
     parser.add_argument("--linux-init-stream", action="store_true",
@@ -60,6 +64,10 @@ def main():
     args = parser.parse_args()
     if args.reference and args.action not in ("build", "emit"):
         parser.error("--reference requires build or emit")
+    if args.no_compact and args.action not in ("build", "emit", "layout"):
+        parser.error("--no-compact requires build, emit or layout")
+    if args.no_simd and args.action not in ("build", "emit"):
+        parser.error("--no-simd requires build or emit")
     if args.action == "optimize":
         from optimizer.search import tune
         if not args.out:
@@ -105,7 +113,12 @@ def main():
             print(f"OK {len(program.functions)} functions, {8 * sum(program.arrays.values())} array bytes,"
                   f" {program.budget} work units, {len(tables)} checked filters")
             return 0
-        c = Emitter(program, tables, optimize=not args.reference).source()
+        emitter = Emitter(program, tables, optimize=not args.reference,
+                          compact=not args.no_compact, simd=not args.no_simd)
+        if args.action == "layout":
+            print(json.dumps(emitter.layout(), indent=2))
+            return 0
+        c = emitter.source()
         if args.meter:
             c = f"#define LEASH_METER_BUDGET {program.budget}\n" + c
         if args.linux_init_stream:

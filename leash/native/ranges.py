@@ -1,5 +1,6 @@
 """Closed integer ranges for expression occurrences in checked programs."""
 from bounds import induction, Unknown
+from indices import assignments as modified, cell_counts
 
 MIN, MAX = -(1 << 63), (1 << 63) - 1
 
@@ -29,21 +30,11 @@ def arithmetic(op, x, y):
     return None
 
 
-def modified(body):
-    changed = set()
-    for s in body:
-        if s.tag == "set" and s.parts[0].tag == "var":
-            changed.add(s.parts[0].binding)
-        elif s.tag in ("if", "while"):
-            for arm in s.parts[1:]:
-                changed.update(modified(arm))
-    return changed
-
-
 def infer(program):
     """Prove joint array invariants before removing individual checks."""
     if not program.arrays:
-        return {}
+        return {}, {}
+    calls_main = False
     changed = set()
     for fn in program.functions.values():
         changed.update(modified(fn.body))
@@ -52,6 +43,9 @@ def infer(program):
         facts, stores = {}, {a: [] for a in program.arrays}
 
         def expr(e, env):
+            nonlocal calls_main
+            if e.tag == "call" and e.token.text == "main":
+                calls_main = True
             args = [expr(arg, env) for arg in e.args]
             op = e.token.text
             bounds = None
@@ -105,33 +99,49 @@ def infer(program):
 
     # Arrays start at zero. Remove candidates until all stores preserve the
     # joint invariant, including stores through calls and recursive functions.
-    small = {a: (-1, 255) for a in program.arrays}
-    for _ in range(8):
-        facts, stores = scan(small)
-        invalid = {a for a in small if any(
-            id(e) not in facts or facts[id(e)][0] < -1 or facts[id(e)][1] > 255
-            for e in stores[a])}
-        if not invalid:
-            break
-        for a in invalid:
-            del small[a]
-    else:
-        # Never use the assumptions of an unfinished fixed point.
-        return scan({})[0]
+    small = {}
+    for lo, hi in ((-1, 255), (-(1 << 31), (1 << 31) - 1)):
+        proposed = {a: (lo, hi) for a in program.arrays if a not in small}
+        for _ in range(8):
+            if not proposed:
+                break
+            facts, stores = scan(small | proposed)
+            invalid = {a for a in proposed if any(
+                id(e) not in facts or facts[id(e)][0] < lo or facts[id(e)][1] > hi
+                for e in stores[a])}
+            if not invalid:
+                small.update(proposed)
+                break
+            for a in invalid:
+                del proposed[a]
+        # If iteration stopped early, keep only previously proven invariants.
+
+    facts, stores = scan(small)
+    counts = {} if calls_main else cell_counts(program.functions["main"], changed)
 
     # If each write adds a bounded term to some previous A element, the
     # largest magnitude can grow by at most that bound per statement.
     # Use only previously proven facts independent of this new bound.
     for name in stores.keys() - small.keys():
         peak = 0
+        per_slot = 0
         for rhs in stores[name]:
             if (rhs.tag != "binary" or rhs.token.text != "+"
                     or rhs.args[0].tag != "index" or rhs.args[0].token.text != name
                     or id(rhs.args[1]) not in facts):
                 break
-            peak = max(peak, *map(abs, facts[id(rhs.args[1])]))
+            term = max(map(abs, facts[id(rhs.args[1])]))
+            peak = max(peak, term)
+            # A shifted read can propagate many prior increments in one
+            # assignment. Fall back globally if even one site lacks a proof.
+            if id(rhs) not in counts or per_slot is None:
+                per_slot = None
+            else:
+                per_slot += term * counts[id(rhs)]
         else:
             bound = peak * program.budget
+            if per_slot is not None:
+                bound = min(bound, per_slot)
             if bound <= MAX:
                 small[name] = (-bound, bound)
-    return scan(small)[0]
+    return scan(small)[0], small

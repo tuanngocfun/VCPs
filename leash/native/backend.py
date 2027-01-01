@@ -54,11 +54,20 @@ def embed_filter(name, plan):
 
 
 class Emitter:
-    def __init__(self, program, imports, optimize=True):
+    def __init__(self, program, imports, optimize=True, compact=True, simd=True):
         self.p = program
         self.imports = imports
         self.optimize = optimize
-        self.ranges = infer(program) if optimize else {}
+        self.ranges, self.invariants = infer(program) if optimize else ({}, {})
+        self.storage = dict.fromkeys(program.arrays, "Word")
+        if compact:
+            for name, (lo, hi) in self.invariants.items():
+                if -1 <= lo and hi <= 255:
+                    self.storage[name] = "int16_t"
+                elif -(1 << 31) <= lo and hi < (1 << 31):
+                    self.storage[name] = "int32_t"
+        self.simd = simd and optimize
+        self.use_simd = False
         self.batch = None
         self.output = []
         self.indent = 0
@@ -173,12 +182,22 @@ class Emitter:
                     self.line("}")
         self.indent -= 1
 
+    def layout(self):
+        sizes = {"int16_t": 2, "int32_t": 4, "Word": 8}
+        arrays = {name: dict(elements=count, storage=self.storage[name],
+                             bytes=count * sizes[self.storage[name]],
+                             interval=self.invariants.get(name))
+                  for name, count in self.p.arrays.items()}
+        return dict(logical_bytes=8 * sum(self.p.arrays.values()),
+                    storage_bytes=sum(a["bytes"] for a in arrays.values()), arrays=arrays)
+
     def source(self):
         if not self.optimize:
             self.line("#define LEASH_LOCKED_IO 1")
         self.line(Path(__file__).with_name("runtime.h").read_text(encoding="ascii"))
+        header_index = len(self.output)
         for name, size in self.p.arrays.items():
-            self.line(f"static Word array_{name}[{size}];")
+            self.line(f"static {self.storage[name]} array_{name}[{size}];")
         for name in sorted(self.imports):
             self.line(embed_filter(name, self.imports[name]))
         for fn in self.p.functions.values():
@@ -188,6 +207,8 @@ class Emitter:
             self.line(f'    if (++ls_depth > 128) ls_fail({fn.name.line}, "call depth exceeded");')
             self.block(fn.body)
             self.line("}")
+        if self.use_simd and self.simd:
+            self.output.insert(header_index, Path(__file__).with_name("simd.h").read_text(encoding="ascii"))
         self.line("int main(void) {")
         self.line("    ls_init();")
         self.line(f"    ls_budget = INT64_C({self.p.budget});")

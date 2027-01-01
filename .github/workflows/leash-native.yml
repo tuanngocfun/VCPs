@@ -41,6 +41,8 @@ jobs:
           python native/tests/call_bounds.py
           python native/tests/test_fast.py
           python native/tests/test_distance.py
+          python native/tests/test_layout.py
+          python native/tests/test_simd.py
           python native/tests/optimizer.py
       - uses: actions/upload-artifact@v6
         if: always()

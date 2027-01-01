@@ -1,4 +1,4 @@
-"""Version a pure squared-distance reduction over contiguous Word slices.
+"""Version a pure squared-distance reduction over contiguous integer slices.
 
 The fast path is speculative only over *reads*. If any guard fails, execute
 the ordinary loop from its original state, including its exact diagnostics.
@@ -23,7 +23,7 @@ def slice_access(program, expr, counter, total, count, guards):
         return None
     index = expr.args[0]
     if same(index, counter):
-        return f"array_{name}[ls_lane]"
+        return f"array_{name}"
     if not binary(index, "+") or not same(index.args[1], counter):
         return None
     base = index.args[0]
@@ -37,7 +37,31 @@ def slice_access(program, expr, counter, total, count, guards):
     offset = " + ".join(t.binding for t in terms)
     if len(terms) > 1:
         guards.append(f"{offset} <= {remaining}")
-    return f"array_{name}[{offset} + ls_lane]"
+    return f"(&array_{name}[{offset}])"
+
+
+def vector_path(emitter, operands, left, right, count):
+    """Emit an ISA-specific candidate under the same slice and work guards."""
+    if count < 16:
+        return False
+    sizes = {"int16_t": 16, "int32_t": 32, "Word": 64}
+    x, y = [sizes[emitter.storage[e.token.text]] for e in operands]
+    if x > y:
+        # The guarded byte distance is symmetric. Rejected candidates still
+        # return to the original scalar order for precise diagnostics.
+        x, y, left, right = y, x, right, left
+    emitter.use_simd = True
+    emit = emitter.line
+    emit("#ifdef LS_HAVE_AVX2")
+    if y == 16 and count < 32 and count % 4 == 0:
+        emit(f"    ls_bits = ls_short16({left}, {right}, {count}, &ls_squared);")
+        emit("#else")
+        return True
+    emit("    if (LS_HAVE_AVX2()) {")
+    emit(f"        ls_bits = ls_dist{x}_{y}({left}, {right}, {count}, &ls_squared);")
+    emit("    } else")
+    emit("#endif")
+    return False
 
 
 def emit_distance(emitter, stmt):
@@ -86,13 +110,16 @@ def emit_distance(emitter, stmt):
     emit(f"if ({guard}) {{")
     emit("    uint64_t ls_bits = 0;")
     emit("    uint32_t ls_squared = 0;")
+    close_if = vector_path(emitter, diff.args, left, right, count)
     emit(f"    for (Word ls_lane = 0; ls_lane < {count}; ++ls_lane) {{")
-    emit(f"        uint64_t ls_a = (uint64_t){left};")
-    emit(f"        uint64_t ls_b = (uint64_t){right};")
+    emit(f"        uint64_t ls_a = (uint64_t){left}[ls_lane];")
+    emit(f"        uint64_t ls_b = (uint64_t){right}[ls_lane];")
     emit("        ls_bits |= ls_a | ls_b;")
     emit("        uint32_t ls_diff = (uint32_t)(ls_a - ls_b);")
     emit("        ls_squared += ls_diff * ls_diff;")
     emit("    }")
+    if close_if:
+        emit("#endif")
     emit("    if (ls_bits <= 255) {")
     emit(f"        ls_budget -= {cost};")
     emit(f"        {total} += (Word)ls_squared;")

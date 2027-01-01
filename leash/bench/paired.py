@@ -2,7 +2,7 @@
 """Compare two native Leash compilers on identical programs and one logical CPU.
 
 From leash/, run python3 -B bench/paired.py --baseline OLD/leash --out NEW_DIR
-[--mnist INPUT1.U8]. Use the compiler at revision 67387c7 as OLD. Archive
+[--mnist INPUT1.U8]. Use the compiler at revision 8e23e3c as OLD. Archive
 paired.json, trials.csv and io.csv. Check those via bench/paired.py --replay DIR.
 The I/O experiment compares locked vs default stdio on the new compiler only.
 """
@@ -37,7 +37,8 @@ def machine():
 
 
 def compiler_files(root):
-    files = [*sorted((root / "native").glob("*.py")), root / "native/runtime.h", root / "tools/check_plan.py"]
+    files = [*sorted((root / "native").glob("*.py")), *sorted((root / "native").glob("*.h")),
+             root / "tools/check_plan.py"]
     return {str(f.relative_to(root)): sha(f.read_bytes()) for f in files}
 
 
