@@ -1,11 +1,12 @@
 /** Ground plane in world units. +X is right, +Z is toward the camera. */
 export const CABINETS = [
   { id: "signwright", x: -5.25, z: 0.65, yaw: 0.86 },
-  { id: "tidewall", x: -4.14, z: -2.35, yaw: 0.53 },
-  { id: "tetris", x: -2.1, z: -4, yaw: 0.13 },
-  { id: "alien-shooter", x: 0, z: -4, yaw: 0 },
-  { id: "chess", x: 2.1, z: -4, yaw: -0.13 },
-  { id: "glide-hockey", x: 4.14, z: -2.35, yaw: -0.53 },
+  { id: "tidewall", x: -4.42, z: -2.35, yaw: 0.53 },
+  { id: "tetris", x: -2.85, z: -4, yaw: 0.12 },
+  { id: "skyline-shift", x: -0.95, z: -4, yaw: 0 },
+  { id: "alien-shooter", x: 0.95, z: -4, yaw: 0 },
+  { id: "chess", x: 2.85, z: -4, yaw: -0.12 },
+  { id: "glide-hockey", x: 4.42, z: -2.35, yaw: -0.53 },
   { id: "quarter-turn", x: 5.25, z: 0.65, yaw: -0.86 }
 ];
 

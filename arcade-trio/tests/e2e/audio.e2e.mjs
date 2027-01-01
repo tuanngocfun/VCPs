@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-const GAMES = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn"];
-const THEME = { tetris: "tetris", "alien-shooter": "alien", chess: "chess", tidewall: "tidewall", "glide-hockey": "hockey", signwright: "signwright", "quarter-turn": "quarter" };
+const GAMES = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn", "skyline-shift"];
+const THEME = { tetris: "tetris", "alien-shooter": "alien", chess: "chess", tidewall: "tidewall", "glide-hockey": "hockey", signwright: "signwright", "quarter-turn": "quarter", "skyline-shift": "hub" };
 /** Quieter than this and a laptop speaker plays nothing you would notice. */
 const AUDIBLE_DB = -32;
 const button = (page) => page.locator('[data-action="toggle-mute"]');
@@ -98,7 +98,7 @@ const audible = (page, label) => waitForLevel(page, label, (db) => db > AUDIBLE_
 const silent = (page, label) => waitForLevel(page, label, (db) => db < -90);
 
 export async function runAudioE2E({ baseUrl, runWithErrorGuards }) {
-  await runWithErrorGuards("Sound: the menu and all seven games are audible after one click", DESKTOP, async (page) => {
+  await runWithErrorGuards("Sound: the menu and all eight games are audible after one click", DESKTOP, async (page) => {
     await tapOutput(page);
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     assert.ok((await level(page)) < -90, "nothing plays before a gesture");
@@ -115,8 +115,8 @@ export async function runAudioE2E({ baseUrl, runWithErrorGuards }) {
       await audible(page, game);
       levels[game] = await staysAudible(page, game);
       const playing = await songs(page);
-      assert.deepEqual([...new Set(playing)], [THEME[game]], `${game} plays its own song and nothing else`);
-      assert.equal(playing.length, game === "signwright" ? 1 : 2, `${game}: one source per layer`);
+      assert.deepEqual([...new Set(playing)], [THEME[game]], `${game} plays its assigned song and nothing else`);
+      assert.equal(playing.length, ["signwright", "skyline-shift"].includes(game) ? 1 : 2, `${game}: one source per layer`);
       await page.locator('[data-action="back-hub"]').click();
     }
     await page.waitForTimeout(1500);

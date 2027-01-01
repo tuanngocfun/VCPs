@@ -11,6 +11,8 @@ import { RAIL, drawGate, drawMallet, drawPuck, drawTable } from "../games/glide-
 import { SignwrightEngine, VERBS } from "../games/signwright/signwrightEngine.js";
 import { LEVELS as SIGN_LEVELS } from "../games/signwright/signwrightLevels.js";
 import { CELL, drawFloor, drawPiece, layer } from "../games/signwright/signwrightArt.js";
+import { SkylineEngine } from "../games/skyline-shift/skylineEngine.js";
+import { createSkylineArt } from "../games/skyline-shift/skylineArt.js";
 import { QuarterEngine } from "../games/quarter-turn/quarterEngine.js";
 import { LEVELS as QUARTER_LEVELS } from "../games/quarter-turn/quarterLevels.js";
 import { createScene, viewSize } from "../games/quarter-turn/quarterArt.js";
@@ -404,7 +406,33 @@ function quarterDemo() {
   return { update, draw };
 }
 
+export function skylineDemo() {
+  const render = createSkylineArt();
+  let game = new SkylineEngine();
+  function update(dt) {
+    game.update(dt);
+    if (game.phase === "over" || (game.phase === "aim" && game.height >= 24)) {
+      game = new SkylineEngine();
+    }
+    if (game.phase !== "aim") return;
+    const aim = 24 * Math.sin(game.height * 0.8);
+    if (Math.abs(game.load.landing - aim) < 15) game.drop();
+  }
+  for (let i = 0; i < 170; i++) update(1 / 20);
+  return {
+    update,
+    draw(g) {
+      g.save();
+      g.scale(H / 600, H / 600);
+      g.translate(160, 0);
+      render(g, game);
+      g.restore();
+    }
+  };
+}
+
 const DEMOS = {
+  "skyline-shift": skylineDemo,
   tetris: tetrisDemo, "alien-shooter": alienDemo, chess: chessDemo,
   tidewall: tidewallDemo, "glide-hockey": hockeyDemo, signwright: signwrightDemo, "quarter-turn": quarterDemo
 };

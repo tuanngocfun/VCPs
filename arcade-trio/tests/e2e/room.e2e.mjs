@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const ROOM = "[data-room][data-ready]";
 const PLAY = '[data-action="play-nearby"]';
-const GAMES = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn"];
+const GAMES = ["tetris", "alien-shooter", "chess", "tidewall", "glide-hockey", "signwright", "quarter-turn", "skyline-shift"];
 const cabinet = (page, game) => page.locator(`[data-cabinet="${game}"]`);
 
 async function enter(page, baseUrl) {
@@ -55,6 +55,44 @@ async function checkCabinets(page) {
 }
 
 export async function runRoomE2E({ baseUrl, runWithErrorGuards }) {
+  await runWithErrorGuards("Room: painted CRT edges win over neighbouring silhouettes", {
+    viewport: { width: 600, height: 600 }
+  }, async page => {
+    await enter(page, baseUrl);
+    const hits = [];
+    for (const x of [143.009, 456.991]) {
+      const y = 232.933;
+      const hit = await page.evaluate(([x, y]) =>
+        document.elementFromPoint(x, y)?.closest("[data-cabinet]")?.dataset.cabinet, [x, y]);
+      await page.mouse.click(x, y);
+      await page.locator('[data-room][data-near]:not([data-near=""])').waitFor({ timeout: 8000 });
+      hits.push([hit, await page.locator(ROOM).getAttribute("data-near")]);
+    }
+    assert.deepEqual(hits, [["tetris", "tetris"], ["chess", "chess"]]);
+  });
+
+  await runWithErrorGuards("Room: lower CRT clicks reach the visible machine across aspect ratios", DESKTOP, async page => {
+    await enter(page, baseUrl);
+    for (const [width, height] of [[500, 500], [600, 600], [768, 768], [1280, 800], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      for (const game of ["tetris", "chess"]) {
+        const point = await cabinet(page, game).evaluate(button => {
+          const rect = button.querySelector("canvas").getBoundingClientRect();
+          const x = innerWidth === 600 ? (button.dataset.cabinet === "tetris" ? 160.60 : 439.40) : rect.left + rect.width / 2;
+          const y = innerWidth === 600 ? 229.33 : rect.top + rect.height * 0.82;
+          return { x, y, hit: document.elementFromPoint(x, y)?.closest("[data-cabinet]")?.dataset.cabinet };
+        });
+        assert.equal(point.hit, game, width + "×" + height + " " + game);
+        await page.mouse.click(point.x, point.y);
+        await atCabinet(page, game);
+      }
+    }
+    await cabinet(page, "chess").focus();
+    await page.keyboard.press("Enter");
+    await playing(page, "chess");
+  });
+
   await runWithErrorGuards("Room: walk to a cabinet, play, and return via browser history", DESKTOP, async (page) => {
     await enter(page, baseUrl);
     const spawn = await position(page);
@@ -76,7 +114,7 @@ export async function runRoomE2E({ baseUrl, runWithErrorGuards }) {
     await playing(page, "alien-shooter");
   });
 
-  await runWithErrorGuards("Room: approach and play all seven machines with the mouse", DESKTOP, async (page) => {
+  await runWithErrorGuards("Room: approach and play all eight machines with the mouse", DESKTOP, async (page) => {
     await enter(page, baseUrl);
     await checkCabinets(page);
     for (const game of GAMES) {

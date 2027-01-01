@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { runProgressE2E } from "./e2e/progress.e2e.mjs";
 import { runPlatformE2E } from "./e2e/platform.e2e.mjs";
 import { runRoomE2E } from "./e2e/room.e2e.mjs";
 import { runVoyageE2E } from "./e2e/voyage.e2e.mjs";
@@ -11,6 +12,7 @@ import { runAlienE2E } from "./e2e/alien.e2e.mjs";
 import { runChessE2E } from "./e2e/chess.e2e.mjs";
 import { runActionE2E } from "./e2e/action.e2e.mjs";
 import { runPuzzlesE2E } from "./e2e/puzzles.e2e.mjs";
+import { runSkylineE2E } from "./e2e/skyline.e2e.mjs";
 import { runAudioE2E } from "./e2e/audio.e2e.mjs";
 import { runRegressionE2E } from "./e2e/regressions.e2e.mjs";
 import { waitForDevServerReady } from "./e2e/server-ready.mjs";
@@ -178,6 +180,7 @@ async function run() {
     // Optional filter for local iteration: `node tests/e2e.mjs tetris chess`.
     const suites = {
       platform: runPlatformE2E,
+      progress: runProgressE2E,
       room: runRoomE2E,
       voyage: runVoyageE2E,
       tetris: runTetrisE2E,
@@ -185,6 +188,7 @@ async function run() {
       chess: runChessE2E,
       action: runActionE2E,
       puzzles: runPuzzlesE2E,
+      skyline: runSkylineE2E,
       audio: runAudioE2E,
       regressions: runRegressionE2E
     };

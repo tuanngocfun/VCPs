@@ -27,6 +27,7 @@ export function renderRoom({ games, tokens, muteButton, settingsButton }) {
       <canvas class="room-scenery" aria-hidden="true"></canvas>
       ${games.map(game => `
         <button type="button" class="room-machine" data-cabinet="${game.id}" aria-label="Walk to ${game.title}">
+          <span class="room-hit" aria-hidden="true"></span>
           <canvas width="320" height="240" data-attract="${game.id}" aria-hidden="true"></canvas>
         </button>`).join("")}
       <div class="room-marker" hidden></div>

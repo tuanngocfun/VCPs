@@ -21,7 +21,7 @@ export function camera(width, height) {
   }
   function lateral(z) {
     const offset = Math.max(0, Math.min(1, (-z - 2.35) / 1.65));
-    return mix(scale(z), width * (0.066 + 0.01 * Math.max(0, -z / 2.35) + 0.047 * offset));
+    return mix(scale(z), width * (0.066 + 0.01 * Math.max(0, -z / 2.35) + 0.039 * offset));
   }
   function project(x, y, z) {
     return [mid + x * lateral(z), floor(z) - y * mix(scale(z), Math.min(0.13 * width, 0.06 * height))];

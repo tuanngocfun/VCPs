@@ -1,4 +1,7 @@
+import { createProgressSlot } from "./persist.js";
+
 const STORAGE_KEY = "arcade-trio:stats:v1";
+const SKYLINE_KEY = "arcade-trio:skyline:stats:v1";
 
 function defaultStats() {
   return {
@@ -61,105 +64,92 @@ function normalizeStats(raw) {
       wins: toNonNegInt(raw.hockey?.wins),
       losses: toNonNegInt(raw.hockey?.losses)
     },
+    ...(raw.skyline ? { skyline: normalizeSkyline(raw.skyline) } : {}),
     signwright: solvedLevels(raw.signwright),
     quarterTurn: solvedLevels(raw.quarterTurn)
   };
 }
 
-function cloneStats(stats) {
-  return Object.fromEntries(Object.entries(stats).map(([game, record]) => [game, { ...record }]));
-}
-
-export function createStorage() {
-  let memoryFallback = defaultStats();
-  let pendingWrite = false;
-
-  function read() {
-    // A failed write may leave an older value readable in localStorage. Do not
-    // overwrite the newer in-memory record until persistence succeeds again.
-    if (pendingWrite) return cloneStats(memoryFallback);
-    try {
-      const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-      if (!raw) return cloneStats(memoryFallback);
-      const parsed = JSON.parse(raw);
-      const normalized = normalizeStats(parsed);
-      memoryFallback = cloneStats(normalized);
-      return normalized;
-    } catch {
-      return cloneStats(memoryFallback);
+function combineStats(saved, delta, totals = false) {
+  const result = normalizeStats(saved);
+  for (const [game, record] of Object.entries(delta)) {
+    result[game] ??= {};
+    for (const [field, value] of Object.entries(record)) {
+      const current = result[game][field] ?? 0;
+      if (!totals && (game === "chess" || game === "hockey")) {
+        result[game][field] = current + value;
+      } else if (game === "signwright" || game === "quarterTurn" || field === "bestSprintMs") {
+        result[game][field] = current ? Math.min(current, value) : value;
+      } else {
+        result[game][field] = Math.max(current, value);
+      }
     }
   }
+  return result;
+}
 
-  function write(stats) {
-    const normalized = normalizeStats(stats);
-    memoryFallback = cloneStats(normalized);
-    try {
-      if (globalThis.localStorage) {
-        globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-        pendingWrite = false;
-      } else {
-        pendingWrite = true;
-      }
-    } catch {
-      // Ignore storage errors and keep the latest in-memory fallback.
-      pendingWrite = true;
+function normalizeSkyline(raw) {
+  return { highScore: toNonNegInt(raw?.highScore), bestHeight: toNonNegInt(raw?.bestHeight) };
+}
+
+function combineSkyline(a, b) {
+  return { highScore: Math.max(a.highScore, b.highScore), bestHeight: Math.max(a.bestHeight, b.bestHeight) };
+}
+
+export function createStorage({ onPending } = {}) {
+  // Two snapshots overlap. Take the larger cumulative outcome counts,
+  // adding only individual receipts absent from both snapshots.
+  const mergeSnapshots = (saved, checkpoint) => combineStats(saved, checkpoint, true);
+  const shared = createProgressSlot(STORAGE_KEY, normalizeStats, combineStats, onPending, mergeSnapshots);
+  const skyline = createProgressSlot(SKYLINE_KEY, normalizeSkyline, combineSkyline, onPending);
+
+  // Seven-cabinet clients rewrite the shared key without any unknown fields.
+  // Copy preview records on first sight, then write new scores only in isolation.
+  function withSkyline(stats, best) {
+    const preview = stats.skyline;
+    if (preview && (preview.highScore > best.highScore || preview.bestHeight > best.bestHeight)) {
+      best = skyline.update(preview);
     }
-    return cloneStats(normalized);
+    return { ...stats, skyline: best };
+  }
+
+  function update(change) {
+    skyline.retry();
+    return withSkyline(shared.update(change), skyline.read());
   }
 
   return {
-    getStats() {
-      return read();
+    getStats: () => withSkyline(shared.read(), skyline.read()),
+    retry() {
+      const saved = shared.retry();
+      return skyline.retry() && saved;
     },
-    updateTetris(score, lines) {
-      const stats = read();
-      const s = toNonNegInt(score);
-      const l = toNonNegInt(lines);
-      if (s > stats.tetris.highScore) stats.tetris.highScore = s;
-      if (l > stats.tetris.bestLines) stats.tetris.bestLines = l;
-      return write(stats);
+    updateTetris(highScore, bestLines) {
+      return update({ tetris: { highScore, bestLines } });
     },
-    /** Keep the fastest 40-line finish. */
-    recordSprint(elapsedMs) {
-      const stats = read();
-      const ms = toNonNegInt(elapsedMs);
-      const best = stats.tetris.bestSprintMs ?? 0;
-      if (ms > 0 && (best === 0 || ms < best)) stats.tetris.bestSprintMs = ms;
-      return write(stats);
+    recordSprint(bestSprintMs) {
+      return update({ tetris: { bestSprintMs } });
     },
-    updateAlien(score, wave) {
-      const stats = read();
-      const s = toNonNegInt(score);
-      const w = toNonNegInt(wave);
-      if (s > stats.alien.highScore) stats.alien.highScore = s;
-      if (w > stats.alien.bestWave) stats.alien.bestWave = w;
-      return write(stats);
+    updateAlien(highScore, bestWave) {
+      return update({ alien: { highScore, bestWave } });
     },
     recordChess(result) {
-      const stats = read();
-      if (result === "win") stats.chess.wins += 1;
-      else if (result === "draw") stats.chess.draws += 1;
-      else if (result === "loss") stats.chess.losses += 1;
-      return write(stats);
+      return update({ chess: {
+        wins: Number(result === "win"), draws: Number(result === "draw"), losses: Number(result === "loss")
+      } });
     },
-    recordTidewall(distance, floats) {
-      const stats = read();
-      stats.tidewall.bestDistance = Math.max(stats.tidewall.bestDistance, toNonNegInt(distance));
-      stats.tidewall.bestFloats = Math.max(stats.tidewall.bestFloats, toNonNegInt(floats));
-      return write(stats);
+    recordTidewall(bestDistance, bestFloats) {
+      return update({ tidewall: { bestDistance, bestFloats } });
+    },
+    recordSkyline(highScore, bestHeight) {
+      shared.retry();
+      return withSkyline(shared.read(), skyline.update({ highScore, bestHeight }));
     },
     recordHockey(won) {
-      const stats = read();
-      stats.hockey[won ? "wins" : "losses"] += 1;
-      return write(stats);
+      return update({ hockey: { [won ? "wins" : "losses"]: 1 } });
     },
-    /** Keep the shortest solution. `game` is "signwright" or "quarterTurn". */
     recordLevel(game, levelId, moves) {
-      const stats = read();
-      const best = stats[game][levelId];
-      const count = toNonNegInt(moves);
-      if (count > 0 && (!best || count < best)) stats[game][levelId] = count;
-      return write(stats);
+      return update({ [game]: { [levelId]: moves } });
     }
   };
 }

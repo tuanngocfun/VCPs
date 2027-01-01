@@ -268,6 +268,16 @@ input:focus-visible {
   --light: #c4f07c;
 }
 
+.cabinet[data-game="skyline-shift"] {
+  --shell: #96442d;
+  --shell-dark: #492332;
+  --light: #ffbb6e;
+}
+
+.switcher-pill.is-active[data-switch="skyline-shift"] {
+  border-bottom-color: #ffbb6e;
+}
+
 .cabinet[data-game="quarter-turn"] {
   --shell: #3a3f86;
   --shell-dark: #1d2050;
@@ -275,6 +285,9 @@ input:focus-visible {
 }
 
 .cab-tokens {
+  grid-column: 1 / -1;
+  width: min(100%, 300px);
+  justify-self: center;
   --shell: #2f3b38;
   --shell-dark: #182220;
   --light: #f3ead7;
@@ -946,6 +959,10 @@ kbd.key {
     grid-template-columns: 46% 1fr;
   }
 
+  .cab-tokens {
+    width: 100%;
+  }
+
   .cab-marquee {
     grid-column: 1 / -1;
     min-height: 48px;
@@ -1068,4 +1085,19 @@ kbd.key {
 .no-motion *::after {
   animation: none !important;
   transition: none !important;
+}
+
+.save-notice {
+  position: fixed;
+  z-index: 100;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 98vw;
+  background: var(--room-raised);
+  color: var(--cream);
+  padding: 4px 10px;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
 }

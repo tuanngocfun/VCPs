@@ -1,4 +1,4 @@
-import { JOURNEY_KEY, journey, PACES, rules, STAGES, TOTAL } from "./voyage.js";
+import { IDS, JOURNEY_KEY, journey, PACES, rules, STAGES, TOTAL } from "./voyage.js";
 
 const homecoming = "The last ferry noses up to the pier. Your father jumps ashore with two paper cups. “Told you I’d be back before the tea went cold.”";
 const intro = "Your father’s ferry vanished in a storm. Restore the harbour across seven cabinets to guide him home.";
@@ -75,7 +75,7 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
   function map(focus = "[data-dismiss]") {
     const { id, index, title, story, goal, hint, key } = selected;
     const { pace, marks } = log.state;
-    const routeButtons = games.map(game => {
+    const routeButtons = games.filter(game => IDS.includes(game.id)).map(game => {
       const count = STAGES.filter(s => s.id === game.id && s.key in marks).length;
       return `<button data-route="${game.id}" aria-pressed="${id === game.id}">${game.title}<span>${count}/3</span></button>`;
     }).join("");
@@ -190,7 +190,7 @@ export function createFerry({ games, play, pause, sound, exit, onProgress }) {
     open(id) {
       pause();
       log.refresh();
-      selected = active?.stage ?? (id ? log.next(id) : firstOpen(log) ?? STAGES[0]);
+      selected = active?.stage ?? (IDS.includes(id) ? log.next(id) : firstOpen(log) ?? STAGES[0]);
       map();
     },
     start(run, host) {

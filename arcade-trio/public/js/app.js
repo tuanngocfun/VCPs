@@ -87,6 +87,17 @@ const GAME_CATALOG = [
     description: "Turn the building until the paths join up.",
     demoLabel: "Quarter Turn playing itself on the cabinet screen",
     ctaLabel: "Play Quarter Turn"
+  },
+  {
+    id: "skyline-shift",
+    key: "8",
+    title: "Skyline Shift",
+    route: "/play/skyline-shift",
+    modulePath: "/games/skyline-shift/skylineView.js",
+    music: "hub",
+    description: "Drop rooftop homes. Chain perfect landings to refuel your brakes.",
+    demoLabel: "Skyline Shift stacking houses above the harbour",
+    ctaLabel: "Play Skyline Shift"
   }
 ];
 
@@ -132,14 +143,35 @@ function createApp() {
 
   const settings = createSettings();
   const sound = createSound({ settings });
-  const storage = createStorage();
+  const pending = new Set();
+  const saveNotice = document.createElement("div");
+  saveNotice.className = "save-notice";
+  saveNotice.hidden = true;
+  saveNotice.setAttribute("role", "status");
+  saveNotice.innerHTML = 'Progress unsaved. Keep this tab open. <button class="bar-btn">Retry save</button>';
+  document.body.append(saveNotice);
+  function onPending(key, blocked) {
+    if (blocked) pending.add(key);
+    else pending.delete(key);
+    saveNotice.hidden = pending.size === 0;
+  }
+  const storage = createStorage({ onPending });
   const toaster = createToaster();
   const tokens = createTokens({
+    onPending,
     onAward(token) {
       sound.play("token");
       toaster.showToken(token);
     }
   });
+  function retryProgress() {
+    if (!pending.size) return;
+    storage.retry();
+    tokens.retry();
+  }
+  saveNotice.querySelector("button").addEventListener("click", retryProgress);
+  window.addEventListener("focus", retryProgress);
+  window.addEventListener("storage", retryProgress);
   const walker = createWalker();
   let inRoom = true;
   let room = null;
@@ -437,7 +469,7 @@ function createApp() {
     if (pushState && window.location.pathname !== "/") {
       window.history.pushState({ screen: "hub" }, "", "/");
     }
-    document.title = "After Hours Arcade — seven browser games";
+    document.title = "After Hours Arcade — eight browser games";
     renderHub();
   }
 

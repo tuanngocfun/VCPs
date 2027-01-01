@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createTokens } from "../../public/js/tokens.js";
 import { createStorage } from "../../public/js/storage.js";
 import { createSound } from "../../public/js/sound.js";
 
@@ -14,6 +15,22 @@ function withMockLocalStorage(t, mock) {
     value: mock
   });
 }
+
+test("Skyline records upgrade old saves and retain independent score and height maxima", (t) => {
+  const saved = new Map([["arcade-trio:stats:v1", JSON.stringify({ chess: { wins: 3 } })]]);
+  withMockLocalStorage(t, {
+    getItem(key) { return saved.get(key) ?? null; },
+    setItem(key, value) { saved.set(key, value); }
+  });
+  const storage = createStorage();
+  assert.deepEqual(storage.getStats().skyline, { highScore: 0, bestHeight: 0 });
+  storage.recordSkyline(800, 4);
+  storage.recordSkyline(610, 6);
+  storage.recordSkyline(NaN, -3);
+  const stats = createStorage().getStats();
+  assert.deepEqual(stats.skyline, { highScore: 800, bestHeight: 6 });
+  assert.equal(stats.chess.wins, 3);
+});
 
 test("failed storage writes cannot replace current stats with a stale persisted record", (t) => {
   let persisted = JSON.stringify({ tetris: { highScore: 10, bestLines: 2 } });
@@ -60,6 +77,7 @@ test("storage safely handles throwing getItem and recovers in memory", (t) => {
     tidewall: { bestDistance: 0, bestFloats: 0 },
     hockey: { wins: 0, losses: 0 },
     signwright: {},
+    skyline: { highScore: 0, bestHeight: 0 },
     quarterTurn: {}
   });
   storage.recordChess("draw");
@@ -134,4 +152,107 @@ test("new games keep their best results and ignore damaged progress", (t) => {
   assert.deepEqual(stats.tidewall, { bestDistance: 320, bestFloats: 30 });
   assert.deepEqual(stats.hockey, { wins: 1, losses: 1 });
   assert.equal(stats.tetris.highScore, 7, "older records must survive");
+});
+
+for (const fault of ["getItem", "setItem"]) {
+  test("pending progress merges other tabs exactly once after failed " + fault, t => {
+    const data = new Map();
+    let blocked = false;
+    withMockLocalStorage(t, {
+      getItem(key) {
+        if (blocked && fault === "getItem") throw new Error("SecurityError");
+        return data.get(key) ?? null;
+      },
+      setItem(key, value) {
+        if (blocked && fault === "setItem") throw new Error("QuotaExceededError");
+        data.set(key, value);
+      }
+    });
+    const pending = new Set();
+    function onPending(key, failed) {
+      if (failed) pending.add(key);
+      else pending.delete(key);
+    }
+    const a = createStorage({ onPending }), b = createStorage();
+    const ta = createTokens({ onPending }), tb = createTokens();
+    a.recordSkyline(1000, 5);
+    a.recordChess("win");
+    a.recordHockey(true);
+    a.recordSprint(99000);
+    ta.award("tetris-four");
+    const before = [...data];
+    blocked = true;
+    a.recordSkyline(2000, 9);
+    a.recordChess("win");
+    a.recordHockey(false);
+    a.recordSprint(70000);
+    a.recordLevel("signwright", "map", 8);
+    a.recordLevel("quarterTurn", "tower", 4);
+    ta.award("sky-port");
+    ta.award("chess-win");
+    assert.equal(a.retry(), false);
+    assert.equal(ta.retry(), false);
+    assert.ok(pending.size > 0);
+    assert.deepEqual([...data], before);
+    assert.equal(a.getStats().chess.wins, 2);
+    assert.equal(ta.count(), 3);
+
+    blocked = false;
+    b.recordSkyline(3000, 15);
+    b.recordChess("win");
+    b.recordChess("win");
+    b.recordHockey(true);
+    b.recordSprint(80000);
+    b.recordLevel("signwright", "map", 5);
+    b.recordLevel("quarterTurn", "tower", 6);
+    tb.award("sky-pier");
+    tb.award("alien-boss");
+
+    assert.equal(a.getStats().chess.wins, 4);
+    assert.equal(a.getStats().chess.wins, 4);
+    assert.equal(ta.count(), 5);
+    a.recordSkyline(2100, 10);
+    a.recordChess("win");
+    ta.award("sky-chain");
+    for (let i = 0; i < 3; i++) {
+      assert.ok(a.retry());
+      assert.ok(ta.retry());
+    }
+    assert.equal(pending.size, 0);
+    const restored = createStorage().getStats();
+    assert.deepEqual(restored.skyline, { highScore: 3000, bestHeight: 15 });
+    assert.deepEqual(restored.chess, { wins: 5, draws: 0, losses: 0 });
+    assert.deepEqual(restored.hockey, { wins: 2, losses: 1 });
+    assert.equal(restored.tetris.bestSprintMs, 70000);
+    assert.equal(restored.signwright.map, 5);
+    assert.equal(restored.quarterTurn.tower, 4);
+    assert.equal(createTokens().count(), 6);
+    assert.equal(tb.award("sky-port"), false);
+  });
+}
+
+test("preview Skyline saves migrate before a seven-cabinet client rewrites both shared keys", t => {
+  const stats = "arcade-trio:stats:v1", tokens = "arcade-trio:tokens:v1";
+  const data = new Map([
+    [stats, JSON.stringify({ skyline: { highScore: 2100, bestHeight: 15 } })],
+    [tokens, JSON.stringify({ earned: { "sky-pier": 123, "sky-chain": 321 } })],
+    ["arcade-trio:skyline:stats:v1", JSON.stringify({ highScore: 3000, bestHeight: 11 })],
+    ["arcade-trio:skyline:tokens:v1", JSON.stringify({ earned: { "sky-port": 100, "sky-chain": 120 } })]
+  ]);
+  withMockLocalStorage(t, {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value)
+  });
+  const awards = [];
+  const tray = createTokens({ onAward: token => awards.push(token.id) });
+  assert.deepEqual(createStorage().getStats().skyline, { highScore: 3000, bestHeight: 15 });
+  assert.equal(tray.count(), 3);
+  assert.deepEqual(awards, []);
+  data.set(stats, JSON.stringify({ tetris: { highScore: 10 } }));
+  data.set(tokens, JSON.stringify({ earned: { "tetris-four": 5 } }));
+  assert.deepEqual(createStorage().getStats().skyline, { highScore: 3000, bestHeight: 15 });
+  assert.equal(createTokens().count(), 4);
+  assert.equal(tray.award("sky-pier"), false);
+  assert.deepEqual(JSON.parse(data.get("arcade-trio:skyline:tokens:v1")).earned,
+    { "sky-port": 100, "sky-chain": 120, "sky-pier": 123 });
 });

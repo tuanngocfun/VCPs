@@ -45,7 +45,7 @@ test("every awarded token exists, and every token can be awarded", () => {
 
 test("every game names a theme that exists, with a playable melody", () => {
   const themes = [...app.matchAll(/^    music: "([^"]+)"/gm)].map((match) => match[1]);
-  assert.equal(themes.length, 7);
+  assert.equal(themes.length, games.length);
   for (const name of themes) {
     const theme = THEMES[name];
     assert.ok(theme, `${name} has no theme`);

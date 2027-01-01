@@ -47,6 +47,13 @@ const GAMES = Object.freeze([
     route: "/play/quarter-turn",
     genre: "Puzzle",
     summary: "Turn impossible buildings until their paths join up, and light every lamp on the way to the door."
+  },
+  {
+    id: "skyline-shift",
+    title: "Skyline Shift",
+    route: "/play/skyline-shift",
+    genre: "Timing",
+    summary: "Build above the harbour. Brake the crane and chain perfect rooftop landings through four districts."
   }
 ]);
 
