@@ -1,0 +1,113 @@
+\pdfbookmark[1]{Four languages on two machines}{bench}
+\eyebrow{15 \enspace / \enspace CROSS-LANGUAGE BENCHMARK}
+\headline{What does a checked program cost?}
+\deck{Ten programs, twenty inputs and four implementations of each program. Leash finished ahead of Lua in every case. C and Rust generally finished ahead of Leash.}
+
+\sub{Give each program one vote}
+For each input, divide the median wall time of Leash by the other implementation's median. Take a geometric mean within each program, then another over the ten programs. This gives all three sorting inputs together the weight of one matrix product. A ratio below one favors Leash. The last column gives the range after dropping each program in turn.
+
+\begin{tabular*}{\linewidth}{@{}ll@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Host & Peer & Ratio & Leash faster & Unclear & Peer faster & Omit one\\
+\midrule
+Local & C    & 2.699 & 0 & 3 & 17 & 2.515--2.947\\
+      & Rust & 2.336 & 1 & 3 & 16 & 2.118--2.535\\
+      & Lua  & 0.115 & 20 & 0 & 0 & 0.109--0.125\\
+\addlinespace
+Hosted & C    & 2.756 & 0 & 4 & 16 & 2.592--3.048\\
+       & Rust & 2.117 & 1 & 4 & 15 & 1.917--2.288\\
+       & Lua  & 0.126 & 20 & 0 & 0 & 0.118--0.136\\
+\bottomrule
+\end{tabular*}
+
+\sub{When to call a difference}
+The three counts refer to individual inputs. The faster implementation must have a median at least 5\% lower and win at least seven of eight matched rounds. Otherwise the comparison is unclear. These are descriptive criteria. The omission range measures dependence on the workload mix. Neither yields a confidence interval.
+
+\sub{Keep correctness separate from timing}
+Every launch reads identical bytes for its case. After the process exits, the driver compares the full output with a reference. Python constructs the non-ML answers independently. The two digit tasks use earlier saved model and prediction bytes. A separate suite checks exit codes and output for 32 fixtures including truncated inputs, run boundaries and ties.
+
+\boxtext{Across two hosts, all 1,280 measured launches, 160 warmups and 256 edge checks passed. The same five of ten Leash programs also obtained a static work bound on both machines. An unknown bound leaves the runtime budget active.}
+
+\vfill
+\note{\href{\repo/bench}{Sources and protocol} \enspace / \enspace
+\href{\repo/evidence/bench}{Run archives} \enspace / \enspace
+\href{https://github.com/tuanngocfun/VCPs/actions/runs/53060682194}{Hosted run 53060682194} \enspace / \enspace Slurm 5367}
+\newpage
+\pdfbookmark[1]{Median times for the twenty inputs}{times}
+\eyebrow{16 \enspace / \enspace ELAPSED TIME}
+\headline{Where does the time go?}
+\deck{Median milliseconds per fresh process, including startup and file I/O. Read across a single row. The two machines have different processors and operating conditions.}
+
+{\small\setlength{\tabcolsep}{1.6pt}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{Local \enspace / \enspace Xeon Silver 4316} &
+\multicolumn{4}{c}{Hosted \enspace / \enspace Xeon 6975P-C}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+Input & Leash & C & Rust & Lua & Leash & C & Rust & Lua\\
+\midrule
+Words, 1 KiB & 0.98 & 0.99 & 1.31 & 1.81 & 0.39 & 0.40 & 0.53 & 0.74 \\
+Words, 1 MiB & 13.82 & 4.26 & 5.04 & 120.99 & 5.19 & 1.46 & 2.28 & 34.97 \\
+Words, 8 MiB & 100.99 & 27.60 & 31.56 & 879.59 & 38.88 & 9.00 & 14.34 & 273.22 \\
+\addlinespace[4pt]
+RLE, long & 18.18 & 3.98 & 5.78 & 204.24 & 4.98 & 1.51 & 1.84 & 58.80 \\
+RLE, alternating & 54.66 & 10.01 & 22.88 & 575.89 & 15.31 & 2.59 & 12.24 & 153.72 \\
+RLE, random & 48.12 & 9.83 & 24.27 & 580.32 & 15.28 & 2.71 & 12.18 & 167.67 \\
+Histogram, zero & 25.92 & 11.88 & 12.90 & 297.05 & 9.46 & 8.96 & 9.15 & 121.29 \\
+Histogram, even & 17.44 & 3.74 & 3.65 & 246.08 & 9.33 & 1.99 & 2.31 & 107.22 \\
+\addlinespace[4pt]
+Matrix multiply & 36.83 & 15.74 & 12.49 & 437.20 & 20.95 & 6.84 & 8.17 & 202.35 \\
+Image stencil & 17.92 & 8.19 & 14.84 & 310.27 & 11.38 & 3.90 & 7.49 & 171.28 \\
+Chase, small & 8.51 & 8.41 & 8.69 & 76.59 & 5.96 & 5.92 & 6.06 & 49.62 \\
+Chase, blocked & 35.83 & 21.94 & 24.02 & 224.25 & 23.12 & 17.45 & 20.00 & 161.30 \\
+Chase, wide & 138.67 & 125.56 & 144.73 & 419.53 & 137.32 & 133.13 & 134.30 & 274.14 \\
+\addlinespace[4pt]
+Fibonacci 26 & 1.95 & 0.99 & 1.29 & 10.67 & 1.28 & 0.58 & 0.79 & 6.57 \\
+Fibonacci 33 & 36.29 & 8.76 & 12.37 & 276.34 & 25.86 & 5.38 & 7.76 & 168.96 \\
+Sort, ordered & 28.46 & 11.45 & 13.63 & 233.70 & 16.37 & 7.59 & 8.44 & 135.31 \\
+Sort, random & 51.63 & 33.26 & 34.57 & 300.91 & 33.01 & 23.41 & 24.47 & 177.95 \\
+Sort, 8 keys & 34.62 & 19.35 & 20.53 & 252.30 & 21.06 & 12.29 & 13.34 & 147.55 \\
+\addlinespace[4pt]
+MNIST, train + test & 411.11 & 80.70 & 73.09 & 2562.76 & 236.49 & 51.30 & 45.69 & 1504.96 \\
+MNIST, predict & 151.52 & 46.01 & 36.70 & 1499.12 & 95.08 & 25.70 & 22.99 & 880.60 \\
+\bottomrule
+\end{tabular*}\par}
+
+\sub{The small-input win disappears}
+The 1 KiB word count gave Leash its only clear win over Rust on each host. At 8 MiB, Rust took about a third of Leash's time. The Leash runtime calls buffered C library functions one byte at a time. The other word counters process blocks. Startup and buffering can change the ranking without changing the algorithm.
+
+\sub{The larger task checks the whole output}
+Training computes one mean image per digit from 60,000 examples and predicts 10,000 labels. The driver checks all 7,840 model bytes and every prediction. The separate prediction task reads 160 previously learned templates and 1,000 queries. Each implementation scans from the middle rows outward and stops evaluating a losing template early.
+
+\vfill
+\note{Source revision \texttt{f3dd50b}. \href{\repo/evidence/bench/metrics.csv}{Quartiles, CPU time, throughput and peak memory} accompany the raw rounds.}
+\newpage
+\pdfbookmark[1]{Build time, memory and locality}{locality}
+\eyebrow{17 \enspace / \enspace RESOURCES AND LIMITS}
+\headline{Equal work can take six times as long}
+\deck{Follow a chain of addresses for 4,194,304 steps. Put nearby links into the same block, then scatter them across the entire table. Keep the input length, number of steps and work meter reading fixed.}
+
+\sub{One program, two access patterns}
+Both large traversals decode 1,048,576 links. A blocked traversal exhausts a 2,048-entry region before moving on. The wide traversal shuffles the entire cycle. Leash uses 26,217,484 ticks in both cases, within the same bound of 26,235,920. The weighted sum of visited indices checks the traversal.
+
+\boxtext{Changing the order raised Leash time from 35.83 to 138.67 ms locally ($3.87\times$), and from 23.12 to 137.32 ms on the hosted CPU ($5.94\times$). The slowdown is consistent with memory locality. This run collected no hardware cache counters. A work cap alone cannot promise a latency.}
+
+\sub{Resources beyond elapsed time}
+The first two columns show the median of ten per-program build medians in milliseconds. Each uses four measured builds with a fresh output file. Lua runs directly from source. Its starred values time syntax checking only. The last three columns give median peak resident memory in KiB on the local CPU.
+
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+& Local build & Hosted build & Wide chase & Random sort & Prediction\\
+\midrule
+Leash & 234.92 & 110.00 & 9,728 & 5,376 & 2,304\\
+C & 81.87 & 37.81 & 9,728 & 5,888 & 2,304\\
+Rust & 483.62 & 219.06 & 9,984 & 6,400 & 2,816\\
+Lua & 1.29* & 0.56* & 20,350 & 15,072 & 6,144\\
+\bottomrule
+\end{tabular*}
+
+\sub{What would change my conclusion?}
+Leash, C and Rust all compile to native code here. Leash adds checked integer operations, index checks and a work budget. The baselines have different runtime checks, storage and I/O. To isolate one cost, I would first change only the byte reader, preserve all output and work counts, then repeat the same streaming workloads. A gain confined to tiny inputs would weaken the buffering hypothesis.
+
+\vfill
+\note{Linux x86-64, one logical CPU per run. GCC 13.3 at \texttt{-O2} for Leash and C, Rust 1.75 at optimization level 2, Lua 5.4.6. Shared hosts can introduce noise. See \href{\repo/bench}{the protocol} for every flag and input.}

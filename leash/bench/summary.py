@@ -75,6 +75,16 @@ def export(archive, out):
         print(name, "Leash compared to each peer, lower time ratio is better")
         for peer, result in summary["pairs"].items():
             print(peer, result["counts"], f"program-balanced time ratio {result['ratio']:.4f}")
+    with (out / "sensitivity.csv").open("w", newline="") as fp:
+        writer = csv.writer(fp, lineterminator="\n")
+        writer.writerow(["host", "peer", "program_omitted", "leash_time_over_peer"])
+        for host, summary in summaries.items():
+            for peer, result in summary["pairs"].items():
+                programs = result["by_program"]
+                writer.writerow([host, peer, "none", result["ratio"]])
+                for omitted in programs:
+                    ratio = geometric_mean(v for k, v in programs.items() if k != omitted)
+                    writer.writerow([host, peer, omitted, ratio])
     with (out / "metrics.csv").open("w", newline="") as fp:
         writer = csv.writer(fp, lineterminator="\n")
         writer.writerow(["host", "case", "language", "median_ms", "q1_ms", "q3_ms", "median_cpu_ms",
