@@ -1,6 +1,6 @@
-# Vibe Coding Projects
+# Research & Engineering Studio
 
-A collection of independent software experiments and portfolio projects. Each project keeps its source code, dependencies, tests, and documentation in its own directory.
+An independent collection of research experiments, engineering prototypes, and interactive software spanning artificial intelligence, computational science, simulation, and game development. Each project keeps its source code, dependencies, tests, and documentation in its own directory.
 
 | Project | Description | Documentation |
 | --- | --- | --- |
