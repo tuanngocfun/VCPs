@@ -150,7 +150,7 @@ Skyline Shift stores records under `arcade-trio:skyline:stats:v1` and awards und
 
 If a free-play record or token cannot be saved, keep the tab open. Use **Retry save** once storage is available. Refocusing the tab also retries pending changes against the latest saved data. Closing the tab while the warning is visible can lose unsaved progress.
 
-Concurrent tabs save each batch separately before combining the batches under a Web Lock. The combined record includes the batch IDs so an interrupted cleanup cannot count a win twice. Browsers without Web Locks read the separate batches directly, which can use more local storage.
+Concurrent tabs save each batch separately before combining the batches under a Web Lock. While combining shared stats, the arcade keeps a separate copy of the totals and batch IDs until cleanup finishes. This lets an older tab save another game without making the updated arcade count a win twice. Browsers without Web Locks read the separate batches directly, which can use more local storage.
 
 ### Accessibility limits
 
@@ -243,9 +243,9 @@ Open `http://127.0.0.1:8787`.
 
 ```bash
 cd arcade-trio
-npm run test:unit     # 178 unit/mock tests
+npm run test:unit     # 179 unit/mock tests
 npm run test:worker   # 11 Worker route & security-header tests
-npm run test:e2e      # 94 Chromium scenarios and 1 HTTP suite against live wrangler dev
+npm run test:e2e      # 95 Chromium scenarios and 1 HTTP suite against live wrangler dev
 node tests/e2e.mjs progress     # Concurrent writes and simultaneous retries from two Chromium tabs
 node tests/e2e.mjs skyline      # Crane timing, records, tokens, retries and touch controls
 node tests/e2e.mjs voyage       # Two tabs, storage recovery, compact keyboard navigation and all 21 stages

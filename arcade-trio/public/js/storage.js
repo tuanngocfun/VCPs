@@ -70,13 +70,13 @@ function normalizeStats(raw) {
   };
 }
 
-function combineStats(saved, delta) {
+function combineStats(saved, delta, totals = false) {
   const result = normalizeStats(saved);
   for (const [game, record] of Object.entries(delta)) {
     result[game] ??= {};
     for (const [field, value] of Object.entries(record)) {
       const current = result[game][field] ?? 0;
-      if (game === "chess" || game === "hockey") {
+      if (!totals && (game === "chess" || game === "hockey")) {
         result[game][field] = current + value;
       } else if (game === "signwright" || game === "quarterTurn" || field === "bestSprintMs") {
         result[game][field] = current ? Math.min(current, value) : value;
@@ -97,7 +97,10 @@ function combineSkyline(a, b) {
 }
 
 export function createStorage({ onPending } = {}) {
-  const shared = createProgressSlot(STORAGE_KEY, normalizeStats, combineStats, onPending);
+  // Two snapshots overlap. Take the larger cumulative outcome counts,
+  // adding only individual receipts absent from both snapshots.
+  const mergeSnapshots = (saved, checkpoint) => combineStats(saved, checkpoint, true);
+  const shared = createProgressSlot(STORAGE_KEY, normalizeStats, combineStats, onPending, mergeSnapshots);
   const skyline = createProgressSlot(SKYLINE_KEY, normalizeSkyline, combineSkyline, onPending);
 
   // Seven-cabinet clients rewrite the shared key without any unknown fields.

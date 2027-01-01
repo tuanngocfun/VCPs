@@ -45,6 +45,62 @@ async function legacyWriter(page) {
 }
 
 export async function runSkylineE2E({ baseUrl, runWithErrorGuards }) {
+  await runWithErrorGuards("Progress: an old Tetris save cannot replay an interrupted Chess receipt", desktop, async page => {
+    const old = await page.context().newPage();
+    const url = baseUrl + "/api/health";
+    await old.goto(url);
+    const hasBase = await legacyWriter(old);
+    const key = "arcade-trio:stats:v1";
+    for (let trial = 0; trial < 5; trial++) {
+      await old.evaluate(() => localStorage.clear());
+      const current = await page.context().newPage();
+      await current.goto(url);
+      await current.evaluate(async key => {
+        const { createStorage } = await import("/js/storage.js");
+        const remove = Storage.prototype.removeItem;
+        Storage.prototype.removeItem = function (name) {
+          if (name.startsWith(key + ":delta:")) throw new Error("cleanup interrupted");
+          remove.call(this, name);
+        };
+        const stats = createStorage();
+        stats.recordChess("win");
+        stats.recordSkyline(1234, 12);
+        await navigator.locks.request(key, () => {});
+        const saved = JSON.parse(localStorage.getItem(key));
+        if (saved.chess.wins !== 1 || !saved.applied.some(id => localStorage.getItem(id))) {
+          throw new Error("test must interrupt cleanup after the snapshot includes the win");
+        }
+      }, key);
+      await current.close();
+      const legacy = await old.evaluate(async ({ hasBase, key }) => {
+        if (hasBase) {
+          const { createStorage } = await import("/legacy/storage.js");
+          createStorage().updateTetris(321, 2);
+        } else {
+          const { applied, ...saved } = JSON.parse(localStorage.getItem(key));
+          saved.tetris = { highScore: 321, bestLines: 2 };
+          localStorage.setItem(key, JSON.stringify(saved));
+        }
+        return JSON.parse(localStorage.getItem(key));
+      }, { hasBase, key });
+      assert.equal(legacy.chess.wins, 1);
+      assert.equal(legacy.applied, undefined);
+      await page.goto(url);
+      for (let i = 0; i < 2; i++) {
+        await page.reload();
+        const stats = await page.evaluate(async key => {
+          const { createStorage } = await import("/js/storage.js");
+          const snapshot = createStorage().getStats();
+          await navigator.locks.request(key, () => {});
+          return snapshot;
+        }, key);
+        assert.equal(stats.chess.wins, 1);
+        assert.deepEqual(stats.tetris, { highScore: 321, bestLines: 2 });
+        assert.deepEqual(stats.skyline, { highScore: 1234, bestHeight: 12 });
+      }
+    }
+  });
+
   await runWithErrorGuards("Skyline: old and new tabs retain all records and tokens in either write order", desktop, async page => {
     const old = await page.context().newPage();
     await old.goto(baseUrl + "/api/health");

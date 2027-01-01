@@ -77,7 +77,7 @@ test("a reload after snapshot commit but before cleanup cannot replay applied re
   a.recordChess("win");
   await drain();
   assert.equal(JSON.parse(data.get(statsKey)).chess.wins, 2);
-  assert.equal(data.size, 3);
+  assert.equal([...data.keys()].filter(name => name.startsWith(statsKey + ":delta:")).length, 2);
   storage.removeItem = remove;
   const b = createStorage();
   assert.equal(b.getStats().chess.wins, 2);
@@ -119,4 +119,34 @@ test("without Web Locks tabs still read durable deltas and retries are idempoten
     assert.ok(b.retry());
   }
   assert.equal(createStorage().getStats().chess.wins, 200);
+});
+
+test("a legacy save between checkpoint and publication keeps each win and each game's best record", async t => {
+  const { storage, data, drain } = setup(t);
+  const write = storage.setItem;
+  data.set(statsKey, JSON.stringify({ chess: { wins: 4 }, tetris: { bestSprintMs: 90000 } }));
+  storage.setItem = (key, value) => {
+    if (key === statsKey) throw new Error("interrupted before publishing stats");
+    write(key, value);
+  };
+  const current = createStorage();
+  current.recordChess("win");
+  current.recordHockey(true);
+  current.recordSprint(75000);
+  await drain();
+  const legacy = JSON.parse(data.get(statsKey));
+  assert.equal(legacy.chess.wins, 4);
+  legacy.tetris.highScore = 321;
+  legacy.chess.draws = 1;
+  write(statsKey, JSON.stringify(legacy));
+  storage.setItem = write;
+  for (let i = 0; i < 2; i++) {
+    const stats = createStorage().getStats();
+    assert.deepEqual(stats.chess, { wins: 5, draws: 1, losses: 0 });
+    assert.equal(stats.hockey.wins, 1);
+    assert.equal(stats.tetris.highScore, 321);
+    assert.equal(stats.tetris.bestSprintMs, 75000);
+    await drain();
+  }
+  assert.deepEqual([...data.keys()], [statsKey]);
 });
